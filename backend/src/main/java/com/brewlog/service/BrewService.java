@@ -15,6 +15,7 @@ import com.brewlog.repository.BrewRepository;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,9 +57,13 @@ public class BrewService {
 
     @Transactional(readOnly = true)
     public BrewPage list(BrewQuery query) {
-        Page<Brew> page = brewRepository.findAll(
+        Specification<Brew> spec = Specification.allOf(List.of(
                 BrewSpecifications.nameContains(query.q()),
-                PageRequest.of(query.page() - 1, PAGE_SIZE, BrewSort.toSort(query.sort())));
+                BrewSpecifications.methodIs(query.methodId()),
+                BrewSpecifications.roastIs(query.roast()),
+                BrewSpecifications.ratingAtLeast(query.minRating())));
+        Page<Brew> page = brewRepository.findAll(
+                spec, PageRequest.of(query.page() - 1, PAGE_SIZE, BrewSort.toSort(query.sort())));
         List<BrewResponse> items =
                 page.getContent().stream().map(BrewService::toResponse).toList();
         return new BrewPage(items, query.page(), page.getTotalPages(), page.getTotalElements(), brewRepository.count());

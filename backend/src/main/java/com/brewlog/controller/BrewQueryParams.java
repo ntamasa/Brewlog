@@ -3,6 +3,7 @@ package com.brewlog.controller;
 import com.brewlog.dto.BrewQuery;
 import com.brewlog.dto.FieldErrorDto;
 import com.brewlog.dto.SortKey;
+import com.brewlog.entity.Roast;
 import com.brewlog.exception.ErrorCode;
 import com.brewlog.exception.ValidationException;
 import java.util.List;
@@ -10,8 +11,35 @@ import java.util.List;
 public class BrewQueryParams {
 
     private String q;
+    private Long methodId;
+    private Roast roast;
+    private Integer minRating;
     private String sort;
     private int page = 1;
+
+    public Long getMethodId() {
+        return methodId;
+    }
+
+    public void setMethodId(Long methodId) {
+        this.methodId = methodId;
+    }
+
+    public Roast getRoast() {
+        return roast;
+    }
+
+    public void setRoast(Roast roast) {
+        this.roast = roast;
+    }
+
+    public Integer getMinRating() {
+        return minRating;
+    }
+
+    public void setMinRating(Integer minRating) {
+        this.minRating = minRating;
+    }
 
     public String getQ() {
         return q;
@@ -38,7 +66,7 @@ public class BrewQueryParams {
     }
 
     BrewQuery toQuery() {
-        return new BrewQuery(q, null, null, null, parseSort(sort), page);
+        return new BrewQuery(q, methodId, roast, minRating, parseSort(sort), page);
     }
 
     private static SortKey parseSort(String sort) {
