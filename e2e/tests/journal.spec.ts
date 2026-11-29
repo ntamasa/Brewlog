@@ -445,3 +445,95 @@ test.describe("journal card menu position", () => {
     await expect(trigger).toBeFocused();
   });
 });
+
+// BREW-39: delete a brew from the card menu
+test.describe("journal delete brew", () => {
+  async function createBrew(page: Page, name: string): Promise<void> {
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const otherId = methods.find((method) => method.name === "Other")?.id;
+    expect(otherId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const response = await page.request.post("/api/brews", {
+      data: {
+        name,
+        beanName: "Santos",
+        origin: "Brazil",
+        methodId: otherId,
+        roast: "LIGHT",
+        rating: 5,
+        brewDate: today,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  test("deletes a brew from its card menu, shows the toast and no card with that name remains", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Delete me`);
+    await createBrew(page, name);
+
+    await page.goto("/journal");
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    await page
+      .locator("mat-dialog-container")
+      .getByRole("button", { name: "Delete brew" })
+      .click();
+
+    await expect(page.getByText("Brew deleted")).toBeVisible();
+    await expect(
+      page.locator("app-brew-card").filter({ hasText: name }),
+    ).toHaveCount(0);
+  });
+
+  test("holds Deleting… busy and blocks Keep brew while the DELETE is in flight", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Deleting`);
+    await createBrew(page, name);
+    // Hold the DELETE 2.5 s, then let it reach the real backend.
+    await page.route("**/api/brews/*", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.continue();
+    });
+
+    await page.goto("/journal");
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await dialog.getByRole("button", { name: "Delete brew" }).click();
+
+    const deleting = dialog.getByRole("button", { name: "Deleting…" });
+    await expect(deleting).toHaveCSS("background-color", "rgb(163, 48, 42)");
+    await expect(deleting).toHaveCSS("color", "rgb(250, 246, 238)");
+    await expect(deleting).toHaveCSS("opacity", "0.75");
+    await expect(deleting).toHaveCSS("cursor", "progress");
+    await expect(deleting.locator(".spinner")).toHaveCSS("width", "16px");
+    await expect(deleting.locator(".spinner")).toHaveCSS("height", "16px");
+    await expect(deleting.locator(".spinner")).toHaveCSS(
+      "border-top-color",
+      "rgb(250, 246, 238)",
+    );
+
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    await expect(keep).toHaveCSS("opacity", "0.75");
+    await expect(keep).toHaveCSS("cursor", "default");
+    await expect(keep).toHaveCSS("pointer-events", "none");
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+
+    await expect(page.getByText("Brew deleted")).toBeVisible();
+  });
+});

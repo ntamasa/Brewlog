@@ -49,4 +49,17 @@ describe('ToastMessage', () => {
     expect(await icons[0].getName()).toBe('refresh');
     expect(fixture.nativeElement.querySelector('mat-icon[data-mat-icon-name="check"]')).toBeNull();
   });
+
+  it('shows the alert icon and the text for the brew-gone message', async () => {
+    const { fixture, loader } = await render({
+      text: 'This brew no longer exists',
+      icon: 'alert',
+    });
+    const label: HTMLElement = fixture.nativeElement.querySelector('[matSnackBarLabel]');
+
+    expect(label.textContent?.trim()).toBe('This brew no longer exists');
+    const icons = await loader.getAllHarnesses(MatIconHarness);
+    expect(icons.length).toBe(1);
+    expect(await icons[0].getName()).toBe('alert');
+  });
 });
