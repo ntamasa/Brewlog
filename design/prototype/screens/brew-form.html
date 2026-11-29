@@ -271,6 +271,13 @@
       document.querySelectorAll('.drawer-foot button[type=submit]').forEach(function (el) { el.setAttribute('aria-disabled', 'true'); });
     }
     if (state === 'saving') document.querySelectorAll('.drawer-body input, .drawer-body textarea, .drawer-body button').forEach(function (el) { el.disabled = true; });
+    if (["saving","add-method-saving"].indexOf(state) > -1) {
+      // A change request is in flight: every other control of the overlay is blocked, close, cancel, keep and back included (Esc and backdrop do nothing).
+      document.querySelectorAll('.drawer .btn, .drawer .icon-btn').forEach(function (el) {
+        if (el.hidden || el.closest('[hidden]') || el.getAttribute('aria-busy') === 'true') return;
+        el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1');
+      });
+    }
   })();
 </script>
 </body>

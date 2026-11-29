@@ -43,6 +43,7 @@
 | filters-sheet-any | Phone sheet with no min rating chosen | Like filters-sheet, but the bean picker shows 1 filled bean, legend "Any rating", primary "Show 7 brews" |
 | card-menu | ⋮ on a card | Popover menu under the ⋮: "Edit brew", "Delete brew" (error color) |
 | saved | Right after create/edit | Toast "“Kenyan Morning” saved to your journal" (4s); that card gets `brew-card-highlight` (terracotta-soft fill + terracotta border), fading back over ~1.2s |
+| delete-gone | A delete answered 404 (brew already deleted elsewhere) | Delete dialog closed; toast "This brew no longer exists" (alert icon, 4 s); list reloaded on the same page (or previous if empty); focus on the heading "Your brews" |
 | empty | No brews at all | Toolbar hidden; dashed `panel` with cup art in a circle, "Your journal is waiting", short line, `button-primary` "+ Log your first brew"; count "No brews yet" |
 | no-results | Filters/search match nothing | Toolbar + chips (incl. search chip "“panama natural”"); panel with search art, "No brews match", explanation naming the search, `button-secondary` "Clear search and filters"; count "0 of 41 brews" |
 | loading | First load / page change | 6 skeleton cards with shimmer (none under reduced motion); count is a skeleton bar; `aria-busy` |

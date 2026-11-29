@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them: Constraints, Repository and tooling, Prerequisites and CI in story BREW-4, its later Lombok sentence of Repository and tooling quoted in BREW-136; Frontend in every story with UI work except BREW-4, whose frontend subtasks are Done, BREW-17, whose open subtasks don't need it, and BREW-32, which has it in its subtask BREW-34 (its later \"Brew form focus return\" bullet quoted in BREW-132), and BREW-53, BREW-57 and BREW-69, which point to BREW-80 for it; UI implementation in subtask BREW-87 (`jira.mjs read BREW-87`), its later \"Focus rings\" and \"Icon build script\" bullets quoted in BREW-93 and BREW-91, and its busy and blocked bullets quoted in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"); Form fields in subtask BREW-100 (`jira.mjs read BREW-100`), which also adds the field classes that UI implementation → Shared helpers now lists; its later disabled-field bullets are written out in BREW-105; Backend in subtasks BREW-37 and BREW-67 (the other open backend subtasks point to BREW-37 for it); Data model in story BREW-17 (and in the code since BREW-8: `backend/src/main/resources/db/changelog/001-init.sql`); Deployment in BREW-89; Seams and tests in BREW-10 (its R48 and R49 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them); Hard logic in BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
+        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them:\n- Constraints, Repository and tooling, Prerequisites and CI: story BREW-4. Its later Lombok sentence of Repository and tooling is quoted in BREW-136.\n- Frontend: every story with UI work, except BREW-4, whose frontend subtasks are Done, BREW-17, whose open subtasks don't need it, BREW-32, which has it in its subtask BREW-34, BREW-138, which doesn't need it, and BREW-36 and BREW-57, which point to BREW-40 and BREW-80 for it.\n- Overlay focus, Brew form focus return, Brew delete and Closing blocked during a change: in the stories that use them. BREW-36 points to BREW-40 for Brew form focus return, and BREW-80 to BREW-138 for Closing blocked during a change.\n- UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`). Its later \"Focus rings\" and \"Icon build script\" bullets are quoted in BREW-93 and BREW-91. Its busy and blocked bullets are quoted in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"). The two lines that changed since are quoted in story BREW-138.\n- Form fields: subtask BREW-100 (`jira.mjs read BREW-100`), which also adds the field classes that UI implementation → Shared helpers now lists. Its later disabled-field bullets are written out in BREW-105.\n- Backend: subtasks BREW-37 and BREW-67. The other open backend subtasks point to BREW-37 for it.\n- Data model: story BREW-17, and in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`).\n- Deployment: BREW-89.\n- Seams and tests: BREW-10. Its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them.\n- Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
       },
       {
         "from": "spec.md",
@@ -1749,6 +1749,14 @@
           "heading": "R28"
         },
         {
+          "from": "spec.md",
+          "heading": "R55"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
+        },
+        {
           "text": "## Business rules"
         },
         {
@@ -1776,7 +1784,15 @@
         },
         {
           "from": "spec.md",
-          "heading": "Frontend"
+          "heading": "Overlay focus"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Brew delete"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -1789,10 +1805,12 @@
         "design/screenshots/brew-delete.deleting.mobile.png",
         "design/screenshots/brew-delete.error.desktop.png",
         "design/screenshots/brew-delete.error.mobile.png",
-        "design/screenshots/brew-delete.gone.desktop.png",
-        "design/screenshots/brew-delete.gone.mobile.png",
+        "design/screenshots/brews.delete-gone.desktop.png",
+        "design/screenshots/brews.delete-gone.mobile.png",
         "design/screenshots/brew-delete.deleting.desktop_deprecated.png",
-        "design/screenshots/brew-delete.deleting.mobile_deprecated.png"
+        "design/screenshots/brew-delete.deleting.mobile_deprecated.png",
+        "design/screenshots/brew-delete.gone.desktop_deprecated.png",
+        "design/screenshots/brew-delete.gone.mobile_deprecated.png"
       ]
     },
     {
@@ -1868,6 +1886,14 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Overlay focus"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Brew form focus return"
         }
       ],
       "blockedBy": [
@@ -2254,6 +2280,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Overlay focus"
         }
       ],
       "blockedBy": [
@@ -2359,7 +2389,8 @@
           "text": "## Technical design (from the spec)"
         },
         {
-          "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
+          "from": "spec.md",
+          "heading": "Frontend"
         }
       ],
       "blockedBy": [
@@ -2488,6 +2519,14 @@
         },
         {
           "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
+        },
+        {
+          "from": "spec.md",
+          "heading": "Overlay focus"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -2508,7 +2547,11 @@
         "design/screenshots/brew-form.method-open.desktop.png",
         "design/screenshots/brew-form.method-open.mobile.png",
         "design/screenshots/methods.adding.desktop.png",
-        "design/screenshots/methods.adding.mobile.png"
+        "design/screenshots/methods.adding.mobile.png",
+        "design/screenshots/methods.error-retrying.desktop.png",
+        "design/screenshots/methods.error-retrying.mobile.png",
+        "design/screenshots/methods.adding.desktop_deprecated.png",
+        "design/screenshots/methods.adding.mobile_deprecated.png"
       ]
     },
     {
@@ -2555,6 +2598,21 @@
       ]
     },
     {
+      "id": "S14.4",
+      "type": "subtask",
+      "key": "BREW-140",
+      "parent": "S14",
+      "summary": "Methods dialog: Done and × blocked while a change is in flight, \"Try again\" busy while reloading",
+      "description": [
+        {
+          "file": "tickets/S14.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.3"
+      ]
+    },
+    {
       "id": "S15",
       "type": "story",
       "key": "BREW-61",
@@ -2588,10 +2646,15 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
-        "S14"
+        "S14",
+        "S24"
       ],
       "attachments": [
         "design/screenshots/brew-form.add-method.desktop.png",
@@ -2599,7 +2662,9 @@
         "design/screenshots/brew-form.method-open.desktop.png",
         "design/screenshots/brew-form.method-open.mobile.png",
         "design/screenshots/brew-form.add-method-saving.desktop.png",
-        "design/screenshots/brew-form.add-method-saving.mobile.png"
+        "design/screenshots/brew-form.add-method-saving.mobile.png",
+        "design/screenshots/brew-form.add-method-saving.desktop_deprecated.png",
+        "design/screenshots/brew-form.add-method-saving.mobile_deprecated.png"
       ]
     },
     {
@@ -2684,6 +2749,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -2696,7 +2765,9 @@
         "design/screenshots/methods.duplicate.desktop.png",
         "design/screenshots/methods.duplicate.mobile.png",
         "design/screenshots/methods.rename-row-saving.desktop.png",
-        "design/screenshots/methods.rename-row-saving.mobile.png"
+        "design/screenshots/methods.rename-row-saving.mobile.png",
+        "design/screenshots/methods.rename-row-saving.desktop_deprecated.png",
+        "design/screenshots/methods.rename-row-saving.mobile_deprecated.png"
       ]
     },
     {
@@ -2773,6 +2844,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -2876,7 +2951,12 @@
           "text": "## Technical design (from the spec)"
         },
         {
-          "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
+          "from": "spec.md",
+          "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         },
         {
           "from": "spec.md",
@@ -2894,7 +2974,9 @@
         "design/screenshots/methods.default.desktop.png",
         "design/screenshots/methods.default.mobile.png",
         "design/screenshots/methods.delete-inline-deleting.desktop.png",
-        "design/screenshots/methods.delete-inline-deleting.mobile.png"
+        "design/screenshots/methods.delete-inline-deleting.mobile.png",
+        "design/screenshots/methods.delete-inline-deleting.desktop_deprecated.png",
+        "design/screenshots/methods.delete-inline-deleting.mobile_deprecated.png"
       ]
     },
     {
@@ -2971,6 +3053,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -3063,6 +3149,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
         }
       ],
       "blockedBy": [
@@ -3167,6 +3257,14 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Overlay focus"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Brew form focus return"
         }
       ],
       "blockedBy": [
@@ -3279,6 +3377,61 @@
       "description": [
         {
           "file": "tickets/S23.1.md"
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "id": "S24",
+      "type": "story",
+      "key": "BREW-138",
+      "summary": "Change: no closing the brew form while it saves",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S24.md"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R48"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
+        }
+      ],
+      "blockedBy": [
+        "S7",
+        "S8"
+      ],
+      "attachments": [
+        "design/screenshots/brew-form.saving.desktop.png",
+        "design/screenshots/brew-form.saving.mobile.png"
+      ]
+    },
+    {
+      "id": "S24.1",
+      "type": "subtask",
+      "key": "BREW-139",
+      "parent": "S24",
+      "summary": "Brew form: ×, Cancel and the brew-gone Close blocked, Esc and backdrop ignored while saving",
+      "description": [
+        {
+          "file": "tickets/S24.1.md"
         }
       ],
       "blockedBy": []

@@ -72,7 +72,7 @@
       <h1 class="t-headline-lg">Your brews</h1>
     </div>
     <p class="count t-body-sm" aria-live="polite">
-      <span data-states="default card-menu saved">41 brews</span>
+      <span data-states="default card-menu saved delete-gone">41 brews</span>
       <span data-states="many-pages">240 brews</span>
       <span data-states="filtered filters-sheet filters-sheet-any">3 of 41 brews</span>
       <span data-states="no-results">0 of 41 brews</span>
@@ -82,7 +82,7 @@
   </div>
 
   <!-- Desktop toolbar -->
-  <div class="toolbar" role="search" data-states="default card-menu saved filtered filters-sheet no-results loading error filters-sheet-any many-pages">
+  <div class="toolbar" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages">
     <div class="field">
       <label class="field-label" for="q">Search</label>
       <div class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="q" type="search" placeholder="Search brew names"></div>
@@ -106,7 +106,7 @@
   </div>
 
   <!-- Mobile toolbar -->
-  <div class="toolbar-mobile" role="search" data-states="default card-menu saved filtered filters-sheet no-results loading error filters-sheet-any many-pages">
+  <div class="toolbar-mobile" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages">
     <div class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="q-m" type="search" placeholder="Search brew names" aria-label="Search brew names"></div>
     <a class="btn btn-secondary" href="?state=filters-sheet" style="padding: 0 var(--spacing-md)"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"/></svg>Filters<span class="badge" data-states="filtered filters-sheet filters-sheet-any">3</span><span class="badge" data-states="no-results">4</span></a>
   </div>
@@ -121,8 +121,8 @@
   </div>
 
   <!-- Grid -->
-  <section class="brew-grid" aria-label="Brews" data-states="default card-menu saved filtered filters-sheet filters-sheet-any many-pages">
-      <article class="brew-card" data-highlight data-states="default card-menu saved filtered filters-sheet filters-sheet-any many-pages">
+  <section class="brew-grid" aria-label="Brews" data-states="default card-menu saved delete-gone filtered filters-sheet filters-sheet-any many-pages">
+      <article class="brew-card" data-highlight data-states="default card-menu saved delete-gone filtered filters-sheet filters-sheet-any many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pour-over"/></svg><span class="t-caps">Pour Over</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Kenyan Morning"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -142,7 +142,7 @@
           <button role="menuitem" class="danger"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"/></svg>Delete brew</button>
         </div>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-moka-pot"/></svg><span class="t-caps">Moka Pot</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Sunday Moka"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -158,7 +158,7 @@
         <p class="notes">Dark chocolate, roasted hazelnut and a little smoke. Took it off the heat at the first gurgle and it was much less bitter than last week.</p>
         <p class="date"><time>26 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-espresso"/></svg><span class="t-caps">Espresso</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Velvet Ristretto"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -174,7 +174,7 @@
         <p class="notes">18 g in, 27 g out, 26 s. Caramel and red apple, dense crema, finishes like milk chocolate. Do not change the grind.</p>
         <p class="date"><time>25 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-cold-brew"/></svg><span class="t-caps">Cold Brew</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Overnight Cold Brew"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -190,7 +190,7 @@
         <p class="notes">Steeped 16 hours, 1:8. Blueberry jam and cocoa, very smooth. A little flat after day three in the fridge.</p>
         <p class="date"><time>23 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-aeropress"/></svg><span class="t-caps">AeroPress</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Office AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -206,7 +206,7 @@
         <p class="notes">Inverted, 2 min steep. Bright and juicy but thin, grind one step finer next time.</p>
         <p class="date"><time>21 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved filtered filters-sheet filters-sheet-any many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone filtered filters-sheet filters-sheet-any many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pour-over"/></svg><span class="t-caps">Pour Over</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Gesha Experiment"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -222,7 +222,7 @@
         <p class="notes">Jasmine, bergamot and white peach. Tea-like body. Lower temperature (92 °C) really opened up the florals.</p>
         <p class="date"><time>19 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-french-press"/></svg><span class="t-caps">French Press</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Rainy Day Press"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -238,7 +238,7 @@
         <p class="notes">Earthy, cedar and dark molasses. Heavy body, some silt. Good with milk, too muddy black.</p>
         <p class="date"><time>17 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-cup"/></svg><span class="t-caps">Siphon</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Siphon Saturday"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -254,7 +254,7 @@
         <p class="notes">Clean and sweet, honey and orange zest. The theatre is half the fun.</p>
         <p class="date"><time>15 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-espresso"/></svg><span class="t-caps">Espresso</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Quick Flat White Base"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -270,7 +270,7 @@
         <p class="notes empty">No tasting notes</p>
         <p class="date"><time>12 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved filtered filters-sheet filters-sheet-any many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone filtered filters-sheet filters-sheet-any many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pour-over"/></svg><span class="t-caps">Pour Over</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Yirgacheffe Bloom"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -286,7 +286,7 @@
         <p class="notes">Lemon, black tea and honeysuckle. Slightly sour at 2:40, extend to 3:00.</p>
         <p class="date"><time>10 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-cup"/></svg><span class="t-caps">Other</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for Turkish at Grandma’s"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -302,7 +302,7 @@
         <p class="notes">Cardamom, dried fig and wine. Thick, sweet and gritty in the best way.</p>
         <p class="date"><time>7 Oct 2026</time></p>
       </article>
-      <article class="brew-card" data-states="default card-menu saved many-pages">
+      <article class="brew-card" data-states="default card-menu saved delete-gone many-pages">
         <div class="card-top">
           <div class="method"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-aeropress"/></svg><span class="t-caps">AeroPress</span></div>
           <button class="icon-btn card-menu" aria-haspopup="menu" aria-label="Actions for First Light AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -396,7 +396,7 @@
   </section>
 
   <!-- Pagination -->
-  <div class="list-foot" data-states="default card-menu saved">
+  <div class="list-foot" data-states="default card-menu saved delete-gone">
     <p class="t-body-sm">Showing 1–12 of 41</p>
     <nav class="pagination" aria-label="Pages">
       <a class="page page-nav" aria-label="Previous page" aria-disabled="true" style="opacity:.4"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></a>
@@ -428,10 +428,11 @@
   </div>
 </main>
 
-<a class="fab mobile-only" href="brew-form.html?state=create" aria-label="Add brew" data-states="default card-menu saved filtered no-results many-pages"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
+<a class="fab mobile-only" href="brew-form.html?state=create" aria-label="Add brew" data-states="default card-menu saved delete-gone filtered no-results many-pages"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
 
 <!-- Toast -->
 <div class="toast float-shadow" role="status" data-states="saved"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>“Kenyan Morning” saved to your journal</div>
+<div class="toast float-shadow" role="status" data-states="delete-gone"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>This brew no longer exists</div>
 
 <!-- Mobile filters sheet -->
 <div class="backdrop sheet-backdrop" data-states="filters-sheet filters-sheet-any"></div>

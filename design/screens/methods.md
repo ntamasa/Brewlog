@@ -34,18 +34,19 @@
 | default | Dialog opened | List as above |
 | renaming | Pencil on a row | Row turns ivory, shows a focused input with the current name, ghost "Cancel" + primary "Save". Phone: input full width, buttons below |
 | rename-confirm | Save on a rename of a method with ≥1 brew | Step view as above (example: Pour Over → Pour Over (V60), 14 brews, list scrolls) |
-| rename-saving | Rename request in flight | Primary busy: spinner + "Renaming…" at 75% (`aria-busy`), disabled; "Cancel", back and × stay enabled |
+| rename-saving | Rename request in flight | Primary busy: spinner + "Renaming…" at 75% (`aria-busy`), disabled; "Cancel", back and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable) |
 | rename-error | Rename failed on the server/network | `banner-error` "Couldn’t save the method — Nothing was changed. Try again." above the actions; primary retries |
 | delete-confirm | Trash on a method with 0 brews | Inline error-soft panel under that row: "**Delete “Kalita Wave”?** No brews use it. This can’t be undone." + "Keep" / `button-danger` "Delete method" |
 | delete-reassign | Trash on a method with ≥1 brew | Step view as above, every brew on "Other" (example: Moka Pot, 3 brews), summary "3 to Other" |
 | delete-mixed | Some brews moved elsewhere | Example: Pour Over, 14 brews, 4 rows changed (dot), summary "10 to Other · 3 to Kalita Wave · 1 to AeroPress"; list scrolls |
-| deleting | Delete request in flight | Danger button busy: spinner + "Deleting…" at 75% (`aria-busy`), disabled; selects disabled; "Keep method", back and × stay enabled |
-| adding | "+ Add" request in flight | Add input disabled with "Chemex"; "+ Add" busy (own label, no spinner, 75%, `aria-busy`, disabled); every pencil and trash in the list blocked (75%, disabled). "Done" and × stay enabled. On failure the input is enabled again with its value kept and refocused |
-| rename-row-saving | Row "Save" in flight on a method with 0 brews | Kalita Wave row in rename with "Kalita Wave 185": input disabled, "Save" busy (own label, no spinner, 75%, `aria-busy`, disabled), row "Cancel" enabled; "+ Add" and every other pencil and trash blocked. On failure the input is enabled again with its value kept and refocused |
-| delete-inline-deleting | Inline "Delete method" in flight on a method with 0 brews | delete-confirm panel under Kalita Wave: "Delete method" busy (own label, no spinner, 75%, `aria-busy`, disabled), "Keep" enabled; "+ Add" and every pencil and trash blocked |
+| deleting | Delete request in flight | Danger button busy: spinner + "Deleting…" at 75% (`aria-busy`), disabled; selects disabled; "Keep method", back and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable) |
+| adding | "+ Add" request in flight | Add input disabled with "Chemex"; "+ Add" busy (own label, no spinner, 75%, `aria-busy`, disabled); every pencil and trash in the list blocked (75%, disabled). "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable). On failure the input is enabled again with its value kept and refocused |
+| rename-row-saving | Row "Save" in flight on a method with 0 brews | Kalita Wave row in rename with "Kalita Wave 185": input disabled, "Save" busy (own label, no spinner, 75%, `aria-busy`, disabled), row "Cancel", "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); "+ Add" and every other pencil and trash blocked. On failure the input is enabled again with its value kept and refocused |
+| delete-inline-deleting | Inline "Delete method" in flight on a method with 0 brews | delete-confirm panel under Kalita Wave: "Delete method" busy (own label, no spinner, 75%, `aria-busy`, disabled), "Keep", "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); "+ Add" and every pencil and trash blocked |
 | duplicate | Add or rename to an existing name | Field error under the input: "“Pour Over” already exists. Method names must be unique." (input "pour over") |
 | added | Add succeeded | New row ("Chemex · 0 brews · added by you") briefly highlighted terracotta-soft; toast "“Chemex” added" |
 | error | Method list failed to load | Add row, list and hint are replaced by `banner-error` "We couldn’t load your methods" + "The Brewlog server didn’t respond. Check that the backend is running, then try again." with `button-primary` "Try again" (refresh icon); "Done" stays |
+| error-retrying | "Try again" GET in flight | As error; "Try again" busy (own fill and label, no spinner, 75%, `aria-busy`, `aria-disabled`, progress cursor), a second click sends nothing; "Done" and × stay enabled |
 | save-error | Add or rename failed on the server/network | Field error under the add input (or the rename input) "Couldn’t save the method. Try again."; input keeps its value ("Chemex"), error border |
 | delete-error | Delete failed on the server/network | Step view stays with the choices kept; `banner-error` "Couldn’t delete the method — Nothing was changed. Try again."; "Delete method" retries. (In the 0-brew inline panel, the text "Couldn’t delete the method. Try again." appears as a field error inside the panel.) |
 | gone | Rename or delete answered "not found" (deleted elsewhere) | Any step view or confirm closes, the list reloads without that method, toast "That method no longer exists. The list has been refreshed." The journal behind refreshes too |
@@ -59,8 +60,8 @@
 - Focus: entering a step view moves focus to its title; leaving it returns focus to the row's pencil or trash button.
 - If the brew form is open behind and its selected method was deleted, it switches to "Other" (the form's unsaved brew isn't in the reassignment list).
 - All toasts show for 4 s.
-- Done / × / Esc closes; the journal and form reload method data.
-- error: "Try again" reloads the list (back to default, or error again).
+- Done / × / Esc closes (not while a change request is in flight; during a load they still close); the journal and form reload method data.
+- error: "Try again" reloads the list (error-retrying, then default or error again).
 
 ## Design decisions
 - A dedicated "Manage methods" dialog (from the app header and from the method dropdown) plus quick-add inside the brew form's dropdown.
@@ -73,5 +74,5 @@
 - Method names unique case-insensitively, same rule as brew names (confirmed in spec); max 50 characters.
 - Predefined methods: Espresso, Pour Over, French Press, AeroPress, Moka Pot, Cold Brew, plus Other (confirmed in spec).
 - This dialog keeps its own order (predefined fixed, custom A–Z, Other last); the form dropdown and journal filter use A–Z with Other last.
-- One request at a time per dialog (spec decision): while a request is in flight its button is busy, and "+ Add", every pencil and trash, the row "Save" and the inline "Delete method" are blocked (disabled, own label, 75%); Cancel, Keep, back, ×, Done and Esc stay enabled. The input a request came from is disabled until it answers.
+- One request at a time per dialog (spec decision): while a request is in flight its button is busy, and "+ Add", every pencil and trash, the row "Save" and the inline "Delete method" are blocked (disabled, own label, 75%); while a change (POST, PATCH, PUT, DELETE) is in flight Cancel, Keep, back, ×, Done, Esc and the backdrop are blocked too, so a change can't lose its answer (spec decision, BREW-36 triage). Loads (GET) never block closing. The input a request came from is disabled until it answers.
 - Server failures appear inline in the existing slots (add/rename input, delete panel) and a load failure replaces the list with a retry banner.
