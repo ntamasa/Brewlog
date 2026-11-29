@@ -22,17 +22,15 @@
 | default | Delete chosen from card menu or detail | As above |
 | deleting | Request in flight | Danger button busy: spinner + "Deleting…" in its red fill at 75% (`aria-busy`), disabled; "Keep brew" blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); Esc and the backdrop do nothing until the answer |
 | error | Delete failed | Banner "Couldn’t delete this brew — The server didn’t respond, so nothing was removed. Try again in a moment."; "Delete brew" retries |
-| gone | The brew was already deleted elsewhere (e.g. another tab) | Banner "This brew no longer exists — It may have been deleted in another tab. Your journal has been refreshed."; "Keep brew" and "Delete brew" are replaced by one `button-primary` "Close"; the journal behind refreshes |
 
 ## Interactions
 - Initial focus on "Keep brew" (safe default). Esc / backdrop = Keep, except while deleting: then Keep, Esc and the backdrop do nothing until the server answers (success or failure unblocks).
-- After a successful delete, and after "Close" in gone, focus moves to the journal heading "Your brews" once the list has reloaded (no focus ring).
-- "Delete brew" → deleting → success: close, toast "Brew deleted", list refreshes; failure: error state; brew not found: gone state.
-- gone: focus moves to "Close"; Close / Esc / backdrop closes the dialog. No toast.
+- After a successful delete, and after a 404 (brew already gone), focus moves to the journal heading "Your brews" once the list has reloaded (no focus ring).
+- "Delete brew" → deleting → success: close, toast "Brew deleted", list refreshes; failure: error state; brew not found (404): the dialog closes at once, toast "This brew no longer exists" (4 s), the list reloads on the same page (or the previous page if it became empty).
 
 ## Design decisions
 - Confirmation dialog, then permanent delete, no undo (per intent).
 - The dialog names the brew and its key facts so the user deletes the right one.
-- Brew already gone: one "Close" button, since retrying a delete of a missing brew is pointless.
+- Brew already gone (user decision, BREW-36 triage): no in-dialog state; the dialog closes, a toast "This brew no longer exists" explains it and the list refreshes, so every way out refreshes the list and moves focus the same way.
 - While deleting, "Delete brew" is disabled so a second click or Enter sends nothing (spec decision).
 - Danger color only inside this confirmation, never on the card menu trigger itself (menu item text uses error color as a hint).

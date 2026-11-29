@@ -62,6 +62,10 @@ h1, h2, h3 { text-wrap: balance; }
 .btn-on-scrim:hover { background: color-mix(in srgb, var(--color-on-scrim) 12%, transparent); }
 .btn:disabled, .btn[aria-disabled="true"], .icon-btn:disabled, .icon-btn[aria-disabled="true"] { opacity: .75; cursor: default; }
 .btn[aria-busy="true"] { opacity: .75; cursor: progress; }
+/* Blocked (not busy) controls are not clickable, like native disabled ones. */
+.btn[aria-disabled="true"]:not([aria-busy="true"]), .icon-btn[aria-disabled="true"]:not([aria-busy="true"]) { pointer-events: none; }
+.btn[aria-busy="true"] { pointer-events: auto; }
+
 .icon-btn {
   display: inline-grid; place-items: center; width: var(--spacing-control-height); height: var(--spacing-control-height);
   border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-on-surface);
