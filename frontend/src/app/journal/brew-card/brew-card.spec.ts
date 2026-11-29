@@ -122,3 +122,23 @@ describe('BrewCard actions menu', () => {
     expect(fixture.componentInstance.edited).toHaveBeenCalledWith(KENYAN_MORNING);
   });
 });
+
+// BREW-132: focusMenu() focuses the card's Actions button
+
+describe('BrewCard focusMenu', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  it('focusMenu() moves focus to the Actions button of Kenyan Morning', async () => {
+    const fixture = await render(KENYAN_MORNING);
+
+    fixture.componentInstance.focusMenu();
+
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('button[aria-label="Actions for Kenyan Morning"]'),
+    );
+  });
+});
