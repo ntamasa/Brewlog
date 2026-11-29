@@ -409,6 +409,28 @@ describe('BrewForm', () => {
     expect(saved).toHaveBeenCalledWith(SAVED);
   });
 
+  it('with tasting notes of only spaces, sends one POST with notes null', async () => {
+    await fillValid();
+    await (await field('#notes')).setValue('   ');
+    await addToJournal();
+
+    const request = http.expectOne('/api/brews');
+    expect(request.request.body).toEqual(VALID_BODY);
+    request.flush(SAVED, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+  });
+
+  it('with tasting notes Bright padded with spaces, sends them as typed', async () => {
+    await fillValid();
+    await (await field('#notes')).setValue(' Bright ');
+    await addToJournal();
+
+    const request = http.expectOne('/api/brews');
+    expect(request.request.body).toEqual({ ...VALID_BODY, notes: ' Bright ' });
+    request.flush(SAVED, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+  });
+
   it('after a 500 the same valid form sends the same body again, and a 201 emits saved once', async () => {
     await fillValid();
     await addToJournal();
