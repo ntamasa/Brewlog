@@ -1504,7 +1504,8 @@
         "design/screenshots/brew-form.brew-gone.mobile.png",
         "design/screenshots/brews.card-menu.desktop.png",
         "design/screenshots/brews.card-menu.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S7.4",
@@ -1723,7 +1724,8 @@
       ],
       "blockedBy": [
         "S7.12"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8",
