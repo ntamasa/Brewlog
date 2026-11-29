@@ -202,7 +202,7 @@ class BrewPatchIT extends IntegrationTest {
     }
 
     @ParameterizedTest(name = "the body {0} is answered 400 with no errors and no code")
-    @ValueSource(strings = {"{\"rating\": ", "[]", "\"x\""})
+    @ValueSource(strings = {"{\"rating\": ", "[]", "\"x\"", "5", "null", ""})
     @DisplayName(
             "a malformed body or one that isn't a JSON object is answered 400 with no errors and no code (R41, R52)")
     void notAnObjectIsAnswered400(String json) throws Exception {
@@ -269,12 +269,31 @@ class BrewPatchIT extends IntegrationTest {
 
     private static Stream<Arguments> wrongTypedBodies() {
         return Stream.of(
-                Arguments.of("{\"rating\":\"4\"}", "rating"),
+                Arguments.of("{\"brewDate\":\"yesterday\"}", "brewDate"),
                 Arguments.of("{\"brewDate\":\"2026-02-30\"}", "brewDate"),
+                Arguments.of("{\"brewDate\":\"\"}", "brewDate"),
+                Arguments.of("{\"brewDate\":[2026,11,5]}", "brewDate"),
+                Arguments.of("{\"brewDate\":20261105}", "brewDate"),
+                Arguments.of("{\"methodId\":\"abc\"}", "methodId"),
+                Arguments.of("{\"methodId\":\"3\"}", "methodId"),
                 Arguments.of("{\"methodId\":3.0}", "methodId"),
+                Arguments.of("{\"methodId\":true}", "methodId"),
+                Arguments.of("{\"methodId\":99999999999999999999}", "methodId"),
+                Arguments.of("{\"rating\":\"4\"}", "rating"),
+                Arguments.of("{\"rating\":\"\"}", "rating"),
+                Arguments.of("{\"rating\":4.0}", "rating"),
+                Arguments.of("{\"rating\":4.5}", "rating"),
+                Arguments.of("{\"rating\":99999999999}", "rating"),
+                Arguments.of("{\"name\":5}", "name"),
+                Arguments.of("{\"name\":true}", "name"),
+                Arguments.of("{\"name\":[\"x\"]}", "name"),
+                Arguments.of("{\"roast\":7}", "roast"),
                 Arguments.of("{\"id\":3}", "id"),
+                Arguments.of("{\"foo\":1}", "foo"),
                 Arguments.of("{\"foo\":null}", "foo"),
-                Arguments.of("{\"foo\":1,\"rating\":\"4\",\"name\":5}", "name"),
+                Arguments.of("{\"present\":[\"name\"]}", "present"),
+                Arguments.of("{\"foo\":1,\"rating\":\"4\",\"name\":5}", "foo"),
+                Arguments.of("{\"brewDate\":\"yesterday\",\"foo\":1}", "foo"),
                 Arguments.of("{\"rating\":\"4\",\"origin\":\"" + ORIGIN_101 + "\"}", "rating"));
     }
 
@@ -305,7 +324,7 @@ class BrewPatchIT extends IntegrationTest {
 
         mvc.perform(patch("/api/brews/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rating\":99999999999,\"origin\":\"" + ORIGIN_101 + "\"}"))
+                        .content("{\"rating\":6,\"origin\":\"" + ORIGIN_101 + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(2))
                 .andExpect(jsonPath("$.errors[0].field").value("origin"))

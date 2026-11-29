@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.brewlog.dto.BrewRequest;
 import com.brewlog.dto.FieldErrorDto;
 import com.brewlog.exception.ErrorCode;
 import com.brewlog.repository.BrewMethodRepository;
@@ -317,15 +318,17 @@ class BrewValidatorTest {
             Integer rating,
             LocalDate brewDate,
             String notes) {
+        BrewRequest request = new BrewRequest();
+        request.setName(name);
+        request.setBeanName(beanName);
+        request.setOrigin(origin);
+        request.setMethodId(methodId);
+        request.setRoast(roast);
+        request.setRating(rating);
+        request.setBrewDate(brewDate == null ? null : brewDate.toString());
+        request.setNotes(notes);
         BrewDraft draft = new BrewDraft();
-        draft.name = name;
-        draft.beanName = beanName;
-        draft.origin = origin;
-        draft.methodId = methodId;
-        draft.roast = roast;
-        draft.rating = rating;
-        draft.brewDate = brewDate;
-        draft.notes = notes;
+        draft.apply(request);
         return draft;
     }
 }

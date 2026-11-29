@@ -50,22 +50,33 @@ class BrewBodyIT extends IntegrationTest {
         return Stream.of(
                 Arguments.of(body("brewDate", "\"yesterday\""), "brewDate"),
                 Arguments.of(body("brewDate", "\"2026-02-30\""), "brewDate"),
+                Arguments.of(body("brewDate", "\"\""), "brewDate"),
+                Arguments.of(body("brewDate", "[2026,11,5]"), "brewDate"),
+                Arguments.of(body("brewDate", "20261105"), "brewDate"),
                 Arguments.of(body("methodId", "\"abc\""), "methodId"),
                 Arguments.of(body("methodId", "\"3\""), "methodId"),
                 Arguments.of(body("methodId", "3.0"), "methodId"),
+                Arguments.of(body("methodId", "true"), "methodId"),
                 Arguments.of(body("methodId", "99999999999999999999"), "methodId"),
                 Arguments.of(body("rating", "\"4\""), "rating"),
+                Arguments.of(body("rating", "\"\""), "rating"),
                 Arguments.of(body("rating", "4.0"), "rating"),
                 Arguments.of(body("rating", "4.5"), "rating"),
+                Arguments.of(body("rating", "99999999999"), "rating"),
                 Arguments.of(body("name", "5"), "name"),
+                Arguments.of(body("name", "true"), "name"),
+                Arguments.of(body("name", "[\"x\"]"), "name"),
                 Arguments.of(body("roast", "7"), "roast"),
                 Arguments.of(body("id", "3"), "id"),
+                Arguments.of(body("foo", "1"), "foo"),
                 Arguments.of(body("foo", "null"), "foo"),
+                Arguments.of(body("present", "[\"name\"]"), "present"),
                 Arguments.of(
                         "{\"foo\":1,\"beanName\":\"AA Kiambu\",\"origin\":\"Kenya\",\"methodId\":2,"
                                 + "\"roast\":\"LIGHT\",\"rating\":\"4\",\"brewDate\":\"2026-10-28\","
                                 + "\"notes\":null,\"name\":5}",
-                        "name"),
+                        "foo"),
+                Arguments.of(body("brewDate", "\"yesterday\"", "foo", "1"), "foo"),
                 Arguments.of(body("rating", "\"4\"", "origin", LONG_ORIGIN), "rating"));
     }
 
@@ -98,7 +109,7 @@ class BrewBodyIT extends IntegrationTest {
     void outOfRangeRatingIsAFormatError() throws Exception {
         mvc.perform(post("/api/brews")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body("rating", "99999999999", "origin", LONG_ORIGIN)))
+                        .content(body("rating", "6", "origin", LONG_ORIGIN)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(2))
                 .andExpect(jsonPath("$.errors[0].field").value("origin"))
