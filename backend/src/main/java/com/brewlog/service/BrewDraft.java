@@ -1,5 +1,6 @@
 package com.brewlog.service;
 
+import com.brewlog.dto.BrewRequest;
 import com.brewlog.entity.Brew;
 import com.brewlog.exception.InvalidBodyException;
 import java.time.LocalDate;
@@ -33,6 +34,10 @@ class BrewDraft {
         d.brewDate = b.getBrewDate();
         d.notes = b.getNotes();
         return d;
+    }
+
+    void apply(BrewRequest r) {
+        throw new UnsupportedOperationException("BREW-134: not implemented");
     }
 
     void apply(ObjectNode body) {
