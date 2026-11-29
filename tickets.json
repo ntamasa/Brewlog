@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them: Constraints, Repository and tooling, Prerequisites and CI in story BREW-4; Frontend in every story with UI work except BREW-4, whose frontend subtasks are Done, BREW-17, whose open subtasks don't need it, and BREW-32, which has it in its subtask BREW-34; UI implementation in subtask BREW-87 (`jira.mjs read BREW-87`), its later \"Focus rings\" and \"Icon build script\" bullets quoted in BREW-93 and BREW-91, and its busy and blocked bullets quoted in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"); Form fields in subtask BREW-100 (`jira.mjs read BREW-100`), which also adds the field classes that UI implementation → Shared helpers now lists; its later disabled-field bullets are written out in BREW-105; Backend in each backend subtask that isn't Done (BREW-33, which BREW-128 also reads, BREW-37, BREW-50, BREW-54, BREW-58, BREW-64, BREW-67, BREW-70, BREW-79); Data model in story BREW-17 and subtask BREW-58 (and in the code since BREW-8: `backend/src/main/resources/db/changelog/001-init.sql`); Deployment in BREW-89; Seams and tests in BREW-10 (its R48 and R49 rows are written out in the subtasks that build them); Hard logic in BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
+        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them: Constraints, Repository and tooling, Prerequisites and CI in story BREW-4, its later Lombok sentence of Repository and tooling quoted in BREW-136; Frontend in every story with UI work except BREW-4, whose frontend subtasks are Done, BREW-17, whose open subtasks don't need it, and BREW-32, which has it in its subtask BREW-34 (its later \"Brew form focus return\" bullet quoted in BREW-132), and BREW-53, BREW-57 and BREW-69, which point to BREW-80 for it; UI implementation in subtask BREW-87 (`jira.mjs read BREW-87`), its later \"Focus rings\" and \"Icon build script\" bullets quoted in BREW-93 and BREW-91, and its busy and blocked bullets quoted in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"); Form fields in subtask BREW-100 (`jira.mjs read BREW-100`), which also adds the field classes that UI implementation → Shared helpers now lists; its later disabled-field bullets are written out in BREW-105; Backend in subtasks BREW-37 and BREW-67 (the other open backend subtasks point to BREW-37 for it); Data model in story BREW-17 (and in the code since BREW-8: `backend/src/main/resources/db/changelog/001-init.sql`); Deployment in BREW-89; Seams and tests in BREW-10 (its R48 and R49 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them); Hard logic in BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
       },
       {
         "from": "spec.md",
@@ -1441,7 +1441,15 @@
         },
         {
           "from": "spec.md",
+          "heading": "R53"
+        },
+        {
+          "from": "spec.md",
           "heading": "R52"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R54"
         },
         {
           "text": "## Business rules"
@@ -1496,7 +1504,8 @@
         "design/screenshots/brew-form.brew-gone.mobile.png",
         "design/screenshots/brews.card-menu.desktop.png",
         "design/screenshots/brews.card-menu.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S7.4",
@@ -1509,7 +1518,8 @@
           "file": "tickets/S7.4.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S7.1",
@@ -1531,7 +1541,8 @@
       ],
       "blockedBy": [
         "S7.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S7.2",
@@ -1553,7 +1564,8 @@
       ],
       "blockedBy": [
         "S7.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S7.3",
@@ -1568,7 +1580,152 @@
       ],
       "blockedBy": [
         "S7.2"
-      ]
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.5",
+      "type": "subtask",
+      "key": "BREW-129",
+      "parent": "S7",
+      "summary": "Fix: one notes rule for the POST and PATCH bodies (blank notes become null)",
+      "description": [
+        {
+          "file": "tickets/S7.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.3"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.6",
+      "type": "subtask",
+      "key": "BREW-130",
+      "parent": "S7",
+      "summary": "Fix: test the journal refresh on a gone brew and Close without aria-disabled",
+      "description": [
+        {
+          "file": "tickets/S7.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.5"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.7",
+      "type": "subtask",
+      "key": "BREW-131",
+      "parent": "S7",
+      "summary": "Fix: the brew-gone banner receives focus",
+      "description": [
+        {
+          "file": "tickets/S7.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.6"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.8",
+      "type": "subtask",
+      "key": "BREW-132",
+      "parent": "S7",
+      "summary": "Fix: focus after the brew form closes (R53)",
+      "description": [
+        {
+          "file": "tickets/S7.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.7"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.9",
+      "type": "subtask",
+      "key": "BREW-133",
+      "parent": "S7",
+      "summary": "Fix: answer Jackson binding errors with 422 INVALID_BODY on every endpoint (R52)",
+      "description": [
+        {
+          "file": "tickets/S7.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.8"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.10",
+      "type": "subtask",
+      "key": "BREW-134",
+      "parent": "S7",
+      "summary": "Fix: bind brew bodies to a BrewRequest DTO with strict Jackson binding (R52)",
+      "description": [
+        {
+          "file": "tickets/S7.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.9"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.11",
+      "type": "subtask",
+      "key": "BREW-135",
+      "parent": "S7",
+      "summary": "Fix: no consumes on the brew create and patch mappings, other Content-Types answer 415 (R54)",
+      "description": [
+        {
+          "file": "tickets/S7.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.10"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.12",
+      "type": "subtask",
+      "key": "BREW-136",
+      "parent": "S7",
+      "summary": "Fix: use Lombok for getters, setters and injection constructors in the backend",
+      "description": [
+        {
+          "file": "tickets/S7.12.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.11"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.13",
+      "type": "subtask",
+      "key": "BREW-137",
+      "parent": "S7",
+      "summary": "Fix: card ⋮ menu opens under the ⋮, right-aligned inside the card",
+      "description": [
+        {
+          "file": "tickets/S7.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.12"
+      ],
+      "done": true
     },
     {
       "id": "S8",
@@ -2202,8 +2359,7 @@
           "text": "## Technical design (from the spec)"
         },
         {
-          "from": "spec.md",
-          "heading": "Frontend"
+          "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
         }
       ],
       "blockedBy": [
@@ -2225,13 +2381,6 @@
       "description": [
         {
           "file": "tickets/S13.1.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Backend"
         }
       ],
       "blockedBy": []
@@ -2338,8 +2487,7 @@
           "text": "## Technical design (from the spec)"
         },
         {
-          "from": "spec.md",
-          "heading": "Frontend"
+          "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
         }
       ],
       "blockedBy": [
@@ -2372,17 +2520,6 @@
       "description": [
         {
           "file": "tickets/S14.1.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Data model"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Backend"
         }
       ],
       "blockedBy": []
@@ -2571,13 +2708,6 @@
       "description": [
         {
           "file": "tickets/S16.1.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Backend"
         }
       ],
       "blockedBy": []
@@ -2746,8 +2876,7 @@
           "text": "## Technical design (from the spec)"
         },
         {
-          "from": "spec.md",
-          "heading": "Frontend"
+          "text": "Technical design → Frontend: in story BREW-80 (`jira.mjs read BREW-80`). It doesn't fit this description beside the acceptance criteria and business rules."
         },
         {
           "from": "spec.md",
@@ -2777,13 +2906,6 @@
       "description": [
         {
           "file": "tickets/S18.1.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Backend"
         }
       ],
       "blockedBy": []
@@ -3018,13 +3140,6 @@
       "description": [
         {
           "file": "tickets/S21.1.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Backend"
         }
       ],
       "blockedBy": []

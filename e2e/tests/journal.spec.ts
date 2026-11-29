@@ -255,3 +255,193 @@ test.describe("journal sort", () => {
     await expect(cards).toHaveText([`${p} B`, `${p} A`, `${p} C`]);
   });
 });
+
+test.describe("journal edit brew", () => {
+  test("edits a brew from its card menu and shows the toast and the new rating on the card", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`E ${testInfo.project.name} Edit me`);
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const otherId = methods.find((method) => method.name === "Other")?.id;
+    expect(otherId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const response = await page.request.post("/api/brews", {
+      data: {
+        name,
+        beanName: "Santos",
+        origin: "Brazil",
+        methodId: otherId,
+        roast: "LIGHT",
+        rating: 5,
+        brewDate: today,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+
+    await page.goto("/journal");
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Edit brew" }).click();
+    await page.getByRole("radio", { name: "4 of 5 beans" }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(
+      page.getByText(`“${name}” saved to your journal`),
+    ).toBeVisible();
+    const card = page.locator("app-brew-card").filter({ hasText: name });
+    await expect(card.getByRole("img", { name: "4 of 5 beans" })).toBeVisible();
+  });
+});
+
+// BREW-132: the heading has no focus ring, and focus returns after the brew form closes
+
+test.describe("journal heading focus", () => {
+  test("focuses the heading with no focus ring, and still rings other links", async ({
+    page,
+  }) => {
+    await page.goto("/journal");
+    await expect(page.locator("h1")).toHaveText("Your brews");
+
+    await page.keyboard.press("Tab");
+    await page.locator("h1").focus();
+
+    await expect(page.locator("h1")).toBeFocused();
+    await expect(page.locator("h1")).toHaveCSS("outline-style", "none");
+    await page.locator("a.brand").focus();
+    await expect(page.locator("a.brand")).toHaveCSS("outline-style", "solid");
+  });
+});
+
+test.describe("journal focus after the brew form closes", () => {
+  test("returns keyboard focus to the card's Actions button after Esc and after Close without saving", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`F ${testInfo.project.name} Focus me`);
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const otherId = methods.find((method) => method.name === "Other")?.id;
+    expect(otherId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const response = await page.request.post("/api/brews", {
+      data: {
+        name,
+        beanName: "Santos",
+        origin: "Brazil",
+        methodId: otherId,
+        roast: "LIGHT",
+        rating: 5,
+        brewDate: today,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    const menu = page.getByRole("button", { name: `Actions for ${name}` });
+    const openEditByKeyboard = async () => {
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: "Edit brew" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByLabel("Brew name", { exact: true })).toBeFocused();
+    };
+    const bodyIsFocused = () =>
+      page.evaluate(() => document.activeElement === document.body);
+
+    await openEditByKeyboard();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Edit brew" })).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+
+    await openEditByKeyboard();
+    await page.getByRole("button", { name: "Close without saving" }).click();
+    await expect(page.getByRole("heading", { name: "Edit brew" })).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+  });
+});
+
+test.describe("journal card menu position", () => {
+  test("opens the card's menu under the ⋮, right-aligned with it and inside the card, and closes on Escape back to the ⋮", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`M ${testInfo.project.name} Menu me`);
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const otherId = methods.find((method) => method.name === "Other")?.id;
+    expect(otherId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const response = await page.request.post("/api/brews", {
+      data: {
+        name,
+        beanName: "Santos",
+        origin: "Brazil",
+        methodId: otherId,
+        roast: "LIGHT",
+        rating: 5,
+        brewDate: today,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+
+    if (testInfo.project.name === "desktop") {
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    const trigger = page.getByRole("button", { name: `Actions for ${name}` });
+    const card = page
+      .locator("app-brew-card mat-card")
+      .filter({ hasText: name });
+    const panel = page.getByRole("menu");
+
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      panel.getByRole("menuitem", { name: "Edit brew" }),
+    ).toBeVisible();
+
+    const triggerBox = await trigger.boundingBox();
+    const cardBox = await card.boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(cardBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    const t = triggerBox!;
+    const c = cardBox!;
+    const m = panelBox!;
+
+    expect(m.x + m.width).toBeLessThanOrEqual(c.x + c.width);
+    expect(Math.abs(m.x + m.width - (t.x + t.width))).toBeLessThanOrEqual(1);
+    expect(m.x).toBeGreaterThanOrEqual(c.x);
+    expect(m.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+    expect(m.y).toBeLessThanOrEqual(t.y + t.height + 8);
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+});

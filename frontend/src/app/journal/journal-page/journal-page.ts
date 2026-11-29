@@ -1,4 +1,16 @@
-import { Component, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +28,11 @@ import { JournalStore } from '../journal.store';
 import { Pagination } from '../pagination/pagination';
 
 const PAGE_SIZE = 12;
+
+// BREW-132: where focus goes when the brew form closes (R53)
+type FocusReturn =
+  | { kind: 'create'; opener: HTMLElement }
+  | { kind: 'edit'; brewId: number; via: 'menu' | 'detail' };
 
 @Component({
   selector: 'app-journal-page',
@@ -37,11 +54,17 @@ export class JournalPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
+  private readonly injector = inject(Injector);
+  private focusReturn: FocusReturn | null = null;
+  private readonly focusPending = signal(false);
+  private readonly cards = viewChildren(BrewCard);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   protected readonly store = inject(JournalStore);
   protected readonly methodStore = inject(MethodStore);
   protected readonly sidenav = viewChild.required(MatSidenav);
   protected readonly brewForm = viewChild(BrewForm);
   protected readonly formOpen = signal(false);
+  protected readonly editBrew = signal<Brew | null>(null);
   protected readonly skeletonCards: readonly number[] = [1, 2, 3, 4, 5, 6];
 
   protected readonly countText = computed(() =>
@@ -62,27 +85,78 @@ export class JournalPage implements OnInit {
     effect(() => {
       void this.router.navigate([], { queryParams: queryToParams(this.store.query()) });
     });
+    // a close without saving focuses at once; a save waits until the reloaded list is in
+    effect(() => {
+      if (this.focusPending() && this.store.status() !== 'loading') {
+        this.focusPending.set(false);
+        afterNextRender(() => this.returnFocus(), { injector: this.injector });
+      }
+    });
   }
 
   ngOnInit(): void {
     this.store.setQuery(queryFromParams(this.route.snapshot.queryParamMap));
   }
 
-  protected openCreate(): void {
+  protected openCreate(event: Event): void {
     if (this.methodStore.status() === 'idle') this.methodStore.load();
+    this.focusReturn = { kind: 'create', opener: event.currentTarget as HTMLElement };
+    this.editBrew.set(null);
+    this.formOpen.set(true);
+    void this.sidenav().open();
+  }
+
+  protected openEdit(brew: Brew, via: 'menu' | 'detail'): void {
+    if (this.methodStore.status() === 'idle') this.methodStore.load();
+    this.focusReturn = { kind: 'edit', brewId: brew.id, via };
+    this.editBrew.set(brew);
     this.formOpen.set(true);
     void this.sidenav().open();
   }
 
   protected onFormClosed(): void {
-    void this.sidenav().close();
+    this.closeForm();
   }
 
   protected onSaved(brew: Brew): void {
-    void this.sidenav().close();
     this.toaster.show(`“${brew.name}” saved to your journal`);
     this.store.highlight(brew.id);
     this.store.reload();
+    this.closeForm();
+  }
+
+  // the brew-gone state: the brew is no longer there to return focus to
+  protected onStale(): void {
+    this.focusReturn = null;
+    this.store.reload();
+  }
+
+  private closeForm(): void {
+    void this.sidenav()
+      .close()
+      .then(() => this.focusPending.set(true));
+  }
+
+  private returnFocus(): void {
+    const target = this.focusReturn;
+    this.focusReturn = null;
+    if (target?.kind === 'create') {
+      if (target.opener.isConnected) {
+        target.opener.focus();
+      } else {
+        this.heading().nativeElement.focus();
+      }
+      return;
+    }
+    if (target?.kind === 'edit') {
+      const card = this.cards().find((c) => c.brew().id === target.brewId);
+      if (card && target.via === 'menu') {
+        card.focusMenu();
+        return;
+      }
+      // BREW-41 adds: via 'detail' → card.focusName()
+    }
+    this.heading().nativeElement.focus();
   }
 
   protected onPageChange(page: number): void {
