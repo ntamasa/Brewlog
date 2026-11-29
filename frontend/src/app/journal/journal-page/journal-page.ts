@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { BrewForm } from '../../brew-form/brew-form';
@@ -21,6 +22,7 @@ import { Brew } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { BrewCard } from '../brew-card/brew-card';
+import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { FilterChips } from '../filter-chips/filter-chips';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
 import { queryFromParams, queryToParams } from '../journal-query';
@@ -55,6 +57,7 @@ export class JournalPage implements OnInit {
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   private readonly injector = inject(Injector);
+  private readonly dialog = inject(MatDialog);
   private focusReturn: FocusReturn | null = null;
   private readonly focusPending = signal(false);
   private readonly cards = viewChildren(BrewCard);
@@ -123,6 +126,30 @@ export class JournalPage implements OnInit {
     this.store.highlight(brew.id);
     this.store.reload();
     this.closeForm();
+  }
+
+  protected openDelete(brew: Brew): void {
+    this.dialog
+      .open<BrewDeleteDialog, { brew: Brew }, BrewDeleteResult | false>(BrewDeleteDialog, {
+        data: { brew },
+        width: '480px',
+        autoFocus: '[cdkFocusInitial]',
+        role: 'alertdialog',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result === 'deleted') {
+          this.toaster.show('Brew deleted');
+        } else if (result === 'gone') {
+          this.toaster.show('This brew no longer exists', 'alert');
+        } else {
+          return;
+        }
+        this.store.reloadAfterDelete();
+        // the heading gets focus once the reloaded list is in (R55), not the card's menu
+        this.focusReturn = null;
+        this.focusPending.set(true);
+      });
   }
 
   // the brew-gone state: the brew is no longer there to return focus to
