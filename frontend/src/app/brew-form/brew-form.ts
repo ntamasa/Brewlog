@@ -39,6 +39,7 @@ import { ApiFieldError, Brew, BrewBody, BrewMethod, Roast } from '../core/models
 import { BeanRating } from '../shared/bean-rating/bean-rating';
 import { MethodStore } from '../methods/method.store';
 import { changedFields } from './diff';
+import { notesOrNull } from './notes';
 import { BREW_VALIDATORS } from './brew-validators';
 import { MethodSelect } from './method-select/method-select';
 
@@ -346,7 +347,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
       roast: value.roast,
       rating: value.rating,
       brewDate: value.brewDate === null ? null : format(value.brewDate, 'yyyy-MM-dd'),
-      notes: value.notes === '' ? null : value.notes,
+      notes: notesOrNull(value.notes),
     };
   }
 }
