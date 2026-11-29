@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.exc.InputCoercionException;
+import tools.jackson.databind.DatabindException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -37,16 +40,30 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(InvalidBodyException.class)
     ProblemDetail handleInvalidBody(InvalidBodyException ex) {
-        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.UNPROCESSABLE_ENTITY);
-        problem.setProperty("code", ErrorCode.INVALID_BODY);
-        problem.setProperty("field", ex.field());
-        return problem;
+        return invalidBody(ex.field());
     }
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Throwable cause = ex.getCause();
+        if (cause instanceof DatabindException e
+                && !e.getPath().isEmpty()
+                && e.getPath().getFirst().getPropertyName() != null) {
+            String field = e.getPath().getFirst().getPropertyName();
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(invalidBody(field));
+        }
+        if (cause instanceof InputCoercionException e && e.processor() instanceof JsonParser parser) {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(invalidBody(parser.currentName()));
+        }
         return super.handleHttpMessageNotReadable(ex, headers, status, request);
+    }
+
+    private static ProblemDetail invalidBody(String field) {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.UNPROCESSABLE_ENTITY);
+        problem.setProperty("code", ErrorCode.INVALID_BODY);
+        problem.setProperty("field", field);
+        return problem;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
