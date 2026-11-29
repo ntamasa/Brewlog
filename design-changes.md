@@ -22,6 +22,7 @@ Points the design adds beyond the intent (pagination, method uniqueness and the 
 - **No "Last edited" date** in the edit form.
 - **Brew detail** screen (full brew incl. untruncated notes) opened by clicking a card; cards clamp notes to 3 lines.
 - **Unsaved-changes guard:** closing the form with changes asks inline "Discard changes?".
+- **Blocked closing while a change is in flight (BREW-36 triage):** while a POST, PATCH, PUT or DELETE sent from an overlay runs, every other control of that overlay is blocked with the R48 look (own label and colours at 75%, `aria-disabled`, `tabindex="-1"`, not clickable), close, cancel, keep, back and × included; Esc and the backdrop do nothing. Controls behind the overlay are untouched. Any answer unblocks. During a load (GET) closing stays possible. After a delete (and after "Close" in gone) focus goes to the heading "Your brews" once the list has reloaded.
 - **Landing photos** are three Unsplash images stored locally in `design/prototype/assets/` (hero-pour-over.jpg, beans.jpg, cup-notebook.jpg), credited in the landing footer.
 
 ## Design system changes
@@ -58,6 +59,7 @@ All screens are new. Screenshots exist for every state at both viewports: `desig
 - **New data fields:** brew name (max 100), bean name (max 100), origin (max 100), method id, roast level, rating 1–5, creation date (not after today), tasting notes (optional, max 2000).
 - **Error banner count:** "1 field needs your attention" for exactly one invalid field, otherwise "n fields need your attention".
 - **Busy and blocked (changed after review of PR #6):** saving: the primary is busy (spinner + "Saving…" in its espresso fill at 75%, disabled), "Cancel" stays enabled. New add-method-saving: the quick-add input is disabled, "Add" is busy (own label, no spinner), and "Add to journal" is blocked; both "Cancel" buttons stay enabled; on failure the input is enabled again with its value kept and refocused. Earlier screenshots of every brew-form state are kept as `design/screenshots/brew-form.<state>.<viewport>_deprecated.png`.
+- **Blocked closing (BREW-36 triage):** in saving and add-method-saving, × "Close without saving", the drawer "Cancel" and the quick-add "Cancel" are blocked (R48 look); Esc/backdrop do nothing until the answer. Before: `design/screenshots/brew-form.<state>.<viewport>_deprecated.png`.
 - **New/changed states:** create, edit, method-open, add-method, add-method-saving (new), validation-error, one-error, duplicate-name, server-error, saving (changed), field-limits, method-gone, brew-gone.
 
 ### brew-detail — new
@@ -71,6 +73,7 @@ All screens are new. Screenshots exist for every state at both viewports: `desig
 - **Changes:** 480px alert dialog: trash icon, "Delete this brew?", "It will be permanently removed from your journal. This can’t be undone.", summary of the brew (name, method · roast · date), error banner slot, "Keep brew" (initial focus) + `button-danger` "Delete brew". Success: closes, toast "Brew deleted", list reloads on the same page (previous page if it became empty). Brew already deleted elsewhere (gone): banner "This brew no longer exists — It may have been deleted in another tab. Your journal has been refreshed.", both buttons replaced by one primary "Close", the journal refreshes, no toast.
 - **New data fields:** none.
 - **Busy (changed after review of PR #6):** deleting: "Delete brew" is busy (spinner + "Deleting…" in its red fill at 75%) and disabled, so a second click or Enter sends nothing; "Keep brew" stays enabled. Earlier screenshots kept as `design/screenshots/brew-delete.<state>.<viewport>_deprecated.png`.
+- **Blocked closing (BREW-36 triage):** in deleting, "Keep brew" is blocked (R48 look) and Esc/backdrop do nothing until the answer; replaces "Keep brew stays enabled". Before: `design/screenshots/brew-delete.deleting.<viewport>_deprecated.png`.
 - **New/changed states:** default, deleting (changed), error, gone.
 
 ### methods — new
@@ -83,6 +86,7 @@ All screens are new. Screenshots exist for every state at both viewports: `desig
   - All toasts 4 s. If the brew form behind had the deleted method selected, it switches to "Other". Step views are inside the same dialog, never a second dialog; focus goes to the step title and returns to the row button.
 - **New data fields:** method name (unique, ignoring case, max 50), brew count per method, predefined/custom flag, protected flag (only "Other"), the brews of a method (name, bean, origin, date) for the step views, a target method per brew when deleting.
 - **One request at a time (changed after review of PR #6):** rename-saving and deleting: the primary / danger button is busy and disabled; "Cancel", "Keep method", back and × stay enabled. New adding ("+ Add" in flight, "Chemex" typed): the add input is disabled, "+ Add" is busy (own label, no spinner), every pencil and trash is blocked. New rename-row-saving (row "Save" in flight on a 0-brew method, Kalita Wave → "Kalita Wave 185"): the row input is disabled, "Save" busy, row "Cancel" enabled, "+ Add" and every other pencil and trash blocked. New delete-inline-deleting (inline "Delete method" in flight on a 0-brew method): "Delete method" busy, "Keep" enabled, "+ Add" and every pencil and trash blocked. On a failed add or rename the input is enabled again with its value kept and refocused. Earlier screenshots of every methods state are kept as `design/screenshots/methods.<state>.<viewport>_deprecated.png`.
-- **New/changed states:** default, renaming, rename-confirm, rename-saving (changed), rename-error, delete-confirm, delete-reassign, delete-mixed, deleting (changed), delete-error, duplicate, added, save-error, error, gone, adding (new), rename-row-saving (new), delete-inline-deleting (new).
+- **Blocked closing (BREW-36 triage):** in rename-saving, deleting, adding, rename-row-saving and delete-inline-deleting, "Cancel", "Keep method", "Keep", back, × and "Done" are blocked too (R48 look); Esc/backdrop do nothing. New state **error-retrying**: "Try again" busy (own label, no spinner, 75%, `aria-busy`), "Done" and × stay enabled. Before: `design/screenshots/methods.<state>.<viewport>_deprecated.png`.
+- **New/changed states:** default, renaming, rename-confirm, rename-saving (changed), error-retrying (new), rename-error, delete-confirm, delete-reassign, delete-mixed, deleting (changed), delete-error, duplicate, added, save-error, error, gone, adding (new), rename-row-saving (new), delete-inline-deleting (new).
 
 Everything is new; there is no earlier UI to keep unchanged.

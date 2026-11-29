@@ -79,7 +79,7 @@
 <div class="backdrop"></div>
 
 <div class="dialog methods float-shadow" role="dialog" aria-modal="true" aria-labelledby="m-title">
-  <div class="dialog-head" style="margin-bottom:0" data-states="default renaming delete-confirm duplicate added save-error gone error adding rename-row-saving delete-inline-deleting">
+  <div class="dialog-head" style="margin-bottom:0" data-states="default renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving delete-inline-deleting">
     <div>
       <h2 id="m-title" class="t-headline-md">Brew methods</h2>
       <p class="lede t-body-sm">Renaming updates every brew that uses the method. Deleting moves those brews to “Other”.</p>
@@ -97,10 +97,10 @@
     <p class="field-error" data-states="save-error"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Couldn’t save the method. Try again.</p>
   </form>
 
-  <div class="banner-error load-error" role="alert" data-states="error">
+  <div class="banner-error load-error" role="alert" data-states="error error-retrying">
     <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
     <div><strong>We couldn’t load your methods</strong>The Brewlog server didn’t respond. Check that the backend is running, then try again.
-      <div><button class="btn btn-primary"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>Try again</button></div>
+      <div><button class="btn btn-primary" id="retry"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>Try again</button></div>
     </div>
   </div>
 
@@ -140,7 +140,7 @@
   </ul>
   <p class="hint" style="margin-top:var(--spacing-md)" data-states="default renaming delete-confirm duplicate added save-error gone adding rename-row-saving delete-inline-deleting">“Other” is always available and catches brews from deleted methods.</p>
 
-  <div class="dialog-actions" data-states="default renaming delete-confirm duplicate added save-error gone error adding rename-row-saving delete-inline-deleting">
+  <div class="dialog-actions" data-states="default renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving delete-inline-deleting">
     <a class="btn btn-secondary" href="brews.html">Done</a>
   </div>
 
@@ -245,6 +245,17 @@
     }
     if (state === 'save-error') { var j = document.getElementById('new-m'); j.value = 'Chemex'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
     if (state === 'duplicate') { var i = document.getElementById('new-m'); i.value = 'pour over'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
+    if (["rename-saving","deleting","adding","rename-row-saving","delete-inline-deleting"].indexOf(state) > -1) {
+      // A change request is in flight: every other control of the overlay is blocked, close, cancel, keep and back included (Esc and backdrop do nothing).
+      document.querySelectorAll('.dialog .btn, .dialog .icon-btn').forEach(function (el) {
+        if (el.hidden || el.closest('[hidden]') || el.getAttribute('aria-busy') === 'true') return;
+        el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1');
+      });
+    }
+    if (state === 'error-retrying') {
+      // A load is in flight: only "Try again" is busy (own label, no spinner); "Done" and × stay enabled.
+      var r = document.getElementById('retry'); r.setAttribute('aria-busy', 'true'); r.setAttribute('aria-disabled', 'true');
+    }
   })();
 </script>
 </body>

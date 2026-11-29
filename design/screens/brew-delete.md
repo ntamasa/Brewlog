@@ -20,12 +20,13 @@
 | State | When | What differs |
 |---|---|---|
 | default | Delete chosen from card menu or detail | As above |
-| deleting | Request in flight | Danger button busy: spinner + "Deleting…" in its red fill at 75% (`aria-busy`), disabled; "Keep brew" stays enabled |
+| deleting | Request in flight | Danger button busy: spinner + "Deleting…" in its red fill at 75% (`aria-busy`), disabled; "Keep brew" blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); Esc and the backdrop do nothing until the answer |
 | error | Delete failed | Banner "Couldn’t delete this brew — The server didn’t respond, so nothing was removed. Try again in a moment."; "Delete brew" retries |
 | gone | The brew was already deleted elsewhere (e.g. another tab) | Banner "This brew no longer exists — It may have been deleted in another tab. Your journal has been refreshed."; "Keep brew" and "Delete brew" are replaced by one `button-primary` "Close"; the journal behind refreshes |
 
 ## Interactions
-- Initial focus on "Keep brew" (safe default). Esc / backdrop = Keep.
+- Initial focus on "Keep brew" (safe default). Esc / backdrop = Keep, except while deleting: then Keep, Esc and the backdrop do nothing until the server answers (success or failure unblocks).
+- After a successful delete, and after "Close" in gone, focus moves to the journal heading "Your brews" once the list has reloaded (no focus ring).
 - "Delete brew" → deleting → success: close, toast "Brew deleted", list refreshes; failure: error state; brew not found: gone state.
 - gone: focus moves to "Close"; Close / Esc / backdrop closes the dialog. No toast.
 

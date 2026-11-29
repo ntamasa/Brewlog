@@ -56,6 +56,13 @@
     document.querySelectorAll('[data-states]').forEach(function (el) {
       el.hidden = el.getAttribute('data-states').split(' ').indexOf(state) === -1;
     });
+    if (["deleting"].indexOf(state) > -1) {
+      // A change request is in flight: every other control of the overlay is blocked, close, cancel, keep and back included (Esc and backdrop do nothing).
+      document.querySelectorAll('.dialog .btn, .dialog .icon-btn').forEach(function (el) {
+        if (el.hidden || el.closest('[hidden]') || el.getAttribute('aria-busy') === 'true') return;
+        el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1');
+      });
+    }
   })();
 </script>
 </body>
