@@ -33,4 +33,8 @@ export class BrewApi {
   patch(id: number, changes: Partial<BrewBody>): Observable<Brew> {
     return this.http.patch<Brew>(`/api/brews/${id}`, changes);
   }
+
+  delete(id: number): Observable<void> {
+    throw new Error(`BREW-38: not implemented: delete(${id})`);
+  }
 }

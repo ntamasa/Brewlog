@@ -93,6 +93,9 @@ export const JournalStore = signalStore(
       reload(): void {
         load(store.query());
       },
+      reloadAfterDelete(): void {
+        throw new Error('BREW-38: not implemented: reloadAfterDelete()');
+      },
     };
   }),
 );
