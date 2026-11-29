@@ -40,7 +40,7 @@
   <p class="date t-body-sm muted">
     <time>{{ date() }}</time>
   </p>
-  <mat-menu #actions="matMenu">
+  <mat-menu #actions="matMenu" xPosition="before">
     <button mat-menu-item type="button" (click)="edit.emit(brew())">
       <mat-icon svgIcon="edit" aria-hidden="true" />
       <span>Edit brew</span>
