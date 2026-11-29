@@ -2,6 +2,7 @@ package com.brewlog.service;
 
 import com.brewlog.dto.BrewPage;
 import com.brewlog.dto.BrewQuery;
+import com.brewlog.dto.BrewRequest;
 import com.brewlog.dto.BrewResponse;
 import com.brewlog.dto.FieldErrorDto;
 import com.brewlog.dto.MethodRef;
@@ -18,7 +19,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class BrewService {
@@ -37,9 +37,9 @@ public class BrewService {
     }
 
     @Transactional
-    public BrewResponse create(ObjectNode body) {
+    public BrewResponse create(BrewRequest request) {
         BrewDraft draft = new BrewDraft();
-        draft.apply(body);
+        draft.apply(request);
         List<FieldErrorDto> errors = validator.validate(draft, null);
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
@@ -58,10 +58,10 @@ public class BrewService {
     }
 
     @Transactional
-    public BrewResponse patch(long id, ObjectNode body) {
+    public BrewResponse patch(long id, BrewRequest request) {
         Brew brew = brewRepository.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.BREW_NOT_FOUND));
         BrewDraft draft = BrewDraft.from(brew);
-        draft.apply(body);
+        draft.apply(request);
         List<FieldErrorDto> errors = validator.validate(draft, id);
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
