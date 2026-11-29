@@ -50,7 +50,7 @@
   }
 
   @if (brewGone()) {
-    <div class="banner-error" role="alert">
+    <div #goneBanner class="banner-error" role="alert" tabindex="-1">
       <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
       <div>
         <strong>This brew no longer exists</strong>

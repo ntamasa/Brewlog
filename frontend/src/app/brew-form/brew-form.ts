@@ -107,6 +107,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bannerEl = viewChild<ElementRef<HTMLElement>>('banner');
+  private readonly goneBanner = viewChild<ElementRef<HTMLElement>>('goneBanner');
   private readonly cancelButton = viewChild('cancelButton', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -287,6 +288,9 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
         const error = parseApiError(err);
         if (error.kind === 'notFound') {
           this.brewGone.set(true);
+          afterNextRender(() => this.goneBanner()?.nativeElement.focus(), {
+            injector: this.injector,
+          });
           this.stale.emit();
           return;
         }
