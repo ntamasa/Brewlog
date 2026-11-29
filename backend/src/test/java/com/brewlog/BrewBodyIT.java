@@ -137,4 +137,28 @@ class BrewBodyIT extends IntegrationTest {
     private static Stream<String> notAnObjectBodies() {
         return Stream.of("[]", "\"x\"", "5", "null", "", "{\"name\": ");
     }
+
+    @Test
+    @DisplayName("a valid body sent as application/merge-patch+json is read as JSON and creates the brew (R54)")
+    void mergePatchJsonBodyIsCreated() throws Exception {
+        mvc.perform(post("/api/brews")
+                        .contentType("application/merge-patch+json")
+                        .content(body()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Kenyan Morning"));
+
+        mvc.perform(get("/api/brews")).andExpect(jsonPath("$.totalCount").value(1));
+    }
+
+    @Test
+    @DisplayName("a body sent as text/plain is answered 415 with no errors and no code, and nothing is saved (R54)")
+    void plainTextBodyIsAnswered415() throws Exception {
+        mvc.perform(post("/api/brews").contentType(MediaType.TEXT_PLAIN).content("{\"rating\":4}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andExpect(jsonPath("$.code").doesNotExist());
+
+        mvc.perform(get("/api/brews")).andExpect(jsonPath("$.totalCount").value(0));
+    }
 }

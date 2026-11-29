@@ -335,4 +335,36 @@ class BrewPatchIT extends IntegrationTest {
 
         assertThat(row(id)).isEqualTo(before);
     }
+
+    @Test
+    @DisplayName("a rating-only PATCH sent as application/merge-patch+json is read as JSON and applied (R54)")
+    void mergePatchJsonBodyIsApplied() throws Exception {
+        long id = insertKenyanMorning();
+
+        mvc.perform(patch("/api/brews/{id}", id)
+                        .contentType("application/merge-patch+json")
+                        .content("{\"rating\": 4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating").value(4));
+
+        assertRow(id, "Kenyan Morning", "AA Kiambu", "Kenya", 2, "LIGHT", 4, "2026-10-28", "Bright");
+    }
+
+    @Test
+    @DisplayName(
+            "a PATCH sent as text/plain is answered 415 with no errors and no code, and the row is unchanged (R54)")
+    void plainTextBodyIsAnswered415() throws Exception {
+        long id = insertKenyanMorning();
+        Map<String, Object> before = row(id);
+
+        mvc.perform(patch("/api/brews/{id}", id)
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"rating\":4}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.errors").doesNotExist())
+                .andExpect(jsonPath("$.code").doesNotExist());
+
+        assertThat(row(id)).isEqualTo(before);
+    }
 }
