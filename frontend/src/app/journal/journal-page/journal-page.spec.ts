@@ -9,6 +9,7 @@ import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing'
 import { MATERIAL_ANIMATIONS, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 import { provideDateFnsAdapter } from '@angular/material-date-fns-adapter';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -1003,6 +1004,467 @@ describe('JournalPage', () => {
 
       expect(TestBed.inject(Router).url).toBe('/journal?sort=HIGHEST');
       expect(must(element, '.count').textContent).toContain('41 brews');
+    });
+  });
+});
+
+// BREW-35: the card's Actions menu opens the form in edit mode
+
+describe('JournalPage edit from a card', () => {
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+  });
+
+  async function openKenyanMorningEdit(): Promise<{
+    harness: RouterTestingHarness;
+    element: HTMLElement;
+    loader: HarnessLoader;
+  }> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush({
+      items: [SAVED],
+      page: 1,
+      totalPages: 1,
+      matchingCount: 1,
+      totalCount: 1,
+    });
+    await harness.fixture.whenStable();
+    const element: HTMLElement = harness.fixture.nativeElement;
+    const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+
+    const menu = await loader.getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await harness.fixture.whenStable();
+    for (const request of http.match('/api/methods')) {
+      request.flush(METHODS);
+    }
+    await harness.fixture.whenStable();
+    return { harness, element, loader };
+  }
+
+  it('Edit brew from the Actions menu opens the form in edit mode with that brew, and a 200 shows the toast, reloads and highlights the card', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+
+    expect(must(element, 'app-brew-form h2').textContent).toContain('Edit brew');
+    expect(await (await field(loader, '#name')).getValue()).toBe('Kenyan Morning');
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    http.expectOne('/api/brews/7').flush({ ...SAVED, rating: 4 });
+    await harness.fixture.whenStable();
+
+    expect(toaster.show).toHaveBeenCalledTimes(1);
+    expect(toaster.show).toHaveBeenCalledWith('“Kenyan Morning” saved to your journal');
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush({
+      items: [{ ...SAVED, rating: 4 }],
+      page: 1,
+      totalPages: 1,
+      matchingCount: 1,
+      totalCount: 1,
+    });
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => {
+      const highlighted = element.querySelectorAll('.brew-card-highlight');
+      expect(highlighted).toHaveLength(1);
+      expect(highlighted[0].querySelector('h3')!.textContent.trim()).toBe('Kenyan Morning');
+    });
+  });
+
+  it('Edit brew focuses the Brew name input, which reads Kenyan Morning, and not the card Actions button', async () => {
+    const { element } = await openKenyanMorningEdit();
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(element.querySelector('app-brew-form #name'));
+    });
+    expect((element.querySelector('app-brew-form #name') as HTMLInputElement).value).toBe(
+      'Kenyan Morning',
+    );
+  });
+
+  it('after Edit brew is cancelled, + Add brew shows Log a brew with an empty Brew name focused', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+    await expectFormClosed(element);
+
+    buttonWithText(element, 'Add brew').click();
+    await harness.fixture.whenStable();
+    for (const request of http.match('/api/methods')) {
+      request.flush(METHODS);
+    }
+    await harness.fixture.whenStable();
+
+    expect(must(element, 'app-brew-form h2').textContent).toContain('Log a brew');
+    expect(await (await field(loader, '#name')).getValue()).toBe('');
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(element.querySelector('app-brew-form #name'));
+    });
+  });
+
+  it('a PATCH answered 404 BREW_NOT_FOUND reloads the list once and keeps the form open in the brew-gone state', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    http
+      .expectOne('/api/brews/7')
+      .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+
+    http
+      .expectOne('/api/brews?sort=NEWEST&page=1')
+      .flush({ items: [], page: 1, totalPages: 0, matchingCount: 0, totalCount: 0 });
+    await harness.fixture.whenStable();
+
+    expect(cardNames(element)).toEqual([]);
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.querySelector('app-brew-form')!.textContent).toContain(
+      'This brew no longer exists',
+    );
+    await loader.getHarness(MatButtonHarness.with({ text: 'Close' })); // throws if absent
+    await loader.getHarness(MatButtonHarness.with({ text: 'Save as new brew' })); // throws if absent
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a PATCH answered 500 keeps the form open with the server banner and does not reload the list', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    http
+      .expectOne('/api/brews/7')
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await harness.fixture.whenStable();
+
+    http.expectNone('/api/brews?sort=NEWEST&page=1');
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.querySelector('app-brew-form')!.textContent).toContain(
+      'Couldn’t save your brew',
+    );
+    expect(cardNames(element)).toEqual(['Kenyan Morning']);
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+});
+
+// BREW-132: focus after the brew form closes (R53)
+
+describe('JournalPage focus after the brew form closes', () => {
+  let http: HttpTestingController;
+  const RELOAD = '/api/brews?sort=NEWEST&page=1';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function listOf(...items: Brew[]): BrewPage {
+    return { items, page: 1, totalPages: 1, matchingCount: items.length, totalCount: items.length };
+  }
+
+  async function openJournal(list: BrewPage): Promise<{
+    harness: RouterTestingHarness;
+    element: HTMLElement;
+    loader: HarnessLoader;
+  }> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne(RELOAD).flush(list);
+    await harness.fixture.whenStable();
+    return {
+      harness,
+      element: harness.fixture.nativeElement,
+      loader: TestbedHarnessEnvironment.loader(harness.fixture),
+    };
+  }
+
+  async function flushMethods(harness: RouterTestingHarness): Promise<void> {
+    await harness.fixture.whenStable();
+    for (const request of http.match('/api/methods')) {
+      request.flush(METHODS);
+    }
+    await harness.fixture.whenStable();
+  }
+
+  // Opens the edit form from a card's Actions menu, as the edit describe above does.
+  async function openEditFrom(
+    list: BrewPage,
+    name: string,
+  ): Promise<{ harness: RouterTestingHarness; element: HTMLElement; loader: HarnessLoader }> {
+    const opened = await openJournal(list);
+    const menu = await opened.loader.getHarness(
+      MatMenuHarness.with({ selector: `[aria-label="Actions for ${name}"]` }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await flushMethods(opened.harness);
+    return opened;
+  }
+
+  function openKenyanMorningEdit(): Promise<{
+    harness: RouterTestingHarness;
+    element: HTMLElement;
+    loader: HarnessLoader;
+  }> {
+    return openEditFrom(listOf(SAVED), 'Kenyan Morning');
+  }
+
+  async function changeRatingAndSave(
+    harness: RouterTestingHarness,
+    loader: HarnessLoader,
+    element: HTMLElement,
+  ): Promise<void> {
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    await harness.fixture.whenStable();
+  }
+
+  // The PATCH answers 404 and the reload still lists the brew: the brew-gone state.
+  async function goneAfterSave(
+    harness: RouterTestingHarness,
+    loader: HarnessLoader,
+    element: HTMLElement,
+  ): Promise<void> {
+    await changeRatingAndSave(harness, loader, element);
+    http
+      .expectOne('/api/brews/7')
+      .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(listOf(SAVED));
+    await harness.fixture.whenStable();
+  }
+
+  async function saveNewBrew(
+    harness: RouterTestingHarness,
+    loader: HarnessLoader,
+    element: HTMLElement,
+  ): Promise<void> {
+    await fillValid(loader, element);
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
+    http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+  }
+
+  async function expectFocusOn(target: () => Element): Promise<void> {
+    await vi.waitFor(() => expect(document.activeElement).toBe(target()));
+    expect(document.activeElement).not.toBe(document.body);
+  }
+
+  const kenyanMenu = (element: HTMLElement): HTMLElement =>
+    must(element, '[aria-label="Actions for Kenyan Morning"]');
+
+  describe('happy path', () => {
+    it("Cancel on the edit form from the card menu returns focus to that card's Actions button", async () => {
+      const { element, loader } = await openKenyanMorningEdit();
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it("the × Close without saving returns focus to the card's Actions button", async () => {
+      const { element, loader } = await openKenyanMorningEdit();
+
+      await (
+        await loader.getHarness(
+          MatButtonHarness.with({ selector: '[aria-label="Close without saving"]' }),
+        )
+      ).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it("Esc closes the edit form and returns focus to the card's Actions button", async () => {
+      const { element, loader } = await openKenyanMorningEdit();
+
+      await (await (await field(loader, '#name')).host()).sendKeys(TestKey.ESCAPE);
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it("a backdrop click with nothing changed returns focus to the card's Actions button", async () => {
+      const { element } = await openKenyanMorningEdit();
+
+      must(element, '.mat-drawer-backdrop').click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it("Discard after a change returns focus to the card's Actions button", async () => {
+      const { element, loader } = await openKenyanMorningEdit();
+      await (await field(loader, '#origin')).setValue('Nyeri');
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Discard' }))).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it("a save whose reload lists the brew again focuses the re-rendered card's Actions button", async () => {
+      const { harness, element, loader } = await openKenyanMorningEdit();
+      await changeRatingAndSave(harness, loader, element);
+      http.expectOne('/api/brews/7').flush({ ...SAVED, rating: 4 });
+      await harness.fixture.whenStable();
+      http.expectOne(RELOAD).flush(listOf({ ...SAVED, rating: 4 }));
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => kenyanMenu(element));
+    });
+
+    it('Cancel focuses the Actions button of the edited card, not the first card', async () => {
+      const { element, loader } = await openEditFrom(listOf(brewAt(1), brewAt(2)), 'Brew 2');
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => must(element, '[aria-label="Actions for Brew 2"]'));
+    });
+
+    it('saving the first brew from "+ Log your first brew" focuses the heading once the list reloads', async () => {
+      const { harness, element, loader } = await openJournal(empty());
+      const trigger = buttonWithText(element, 'Log your first brew');
+      trigger.focus();
+      await (
+        await loader.getHarness(MatButtonHarness.with({ text: 'Log your first brew' }))
+      ).click();
+      await flushMethods(harness);
+      await saveNewBrew(harness, loader, element);
+      http.expectOne(RELOAD).flush(listOf(SAVED));
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+
+    it('(guard) saving a brew from "+ Add brew" returns focus to "+ Add brew"', async () => {
+      const { harness, element, loader } = await openJournal(threeBrews());
+      const trigger = buttonWithText(element, 'Add brew');
+      trigger.focus();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add brew' }))).click();
+      await flushMethods(harness);
+      await saveNewBrew(harness, loader, element);
+      http.expectOne(RELOAD).flush(listOf(SAVED));
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => buttonWithText(element, 'Add brew'));
+    });
+
+    it('(guard) Cancel on the form opened from "+ Add brew" focuses "+ Add brew", not the heading', async () => {
+      const { harness, element, loader } = await openJournal(threeBrews());
+      const trigger = buttonWithText(element, 'Add brew');
+      trigger.focus();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add brew' }))).click();
+      await flushMethods(harness);
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => trigger);
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
+    });
+
+    it('(guard) saving from the FAB returns focus to the FAB', async () => {
+      const { harness, element, loader } = await openJournal(threeBrews());
+      const fab = showFab(element);
+      fab.focus();
+      await (
+        await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Add brew"]' }))
+      ).click();
+      await flushMethods(harness);
+      await saveNewBrew(harness, loader, element);
+      http.expectOne(RELOAD).flush(listOf(SAVED));
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => fab);
+    });
+  });
+
+  describe('negative', () => {
+    it('a save whose reload no longer lists the brew focuses the heading', async () => {
+      const { harness, element, loader } = await openKenyanMorningEdit();
+      await changeRatingAndSave(harness, loader, element);
+      http.expectOne('/api/brews/7').flush(SAVED);
+      await harness.fixture.whenStable();
+      http.expectOne(RELOAD).flush(threeBrews());
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+
+    it('a save whose reload fails shows "We couldn’t load your brews" and focuses the heading', async () => {
+      const { harness, element, loader } = await openKenyanMorningEdit();
+      await changeRatingAndSave(harness, loader, element);
+      http.expectOne('/api/brews/7').flush(SAVED);
+      await harness.fixture.whenStable();
+      http.expectOne(RELOAD).flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      expect(element.textContent).toContain('We couldn’t load your brews');
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+
+    it("Close in the brew-gone state focuses the heading, not the card's Actions button", async () => {
+      const { harness, element, loader } = await openKenyanMorningEdit();
+      await goneAfterSave(harness, loader, element);
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Close' }))).click();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+
+    it('a successful "Save as new brew" in the brew-gone state focuses the heading', async () => {
+      const { harness, element, loader } = await openKenyanMorningEdit();
+      await goneAfterSave(harness, loader, element);
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Save as new brew' }))).click();
+      http
+        .expectOne('/api/brews')
+        .flush({ ...SAVED, id: 9 }, { status: 201, statusText: 'Created' });
+      await harness.fixture.whenStable();
+      http.expectOne(RELOAD).flush(listOf({ ...SAVED, id: 9 }));
+      await harness.fixture.whenStable();
+
+      await expectFormClosed(element);
+      await expectFocusOn(() => must(element, 'h1'));
     });
   });
 });

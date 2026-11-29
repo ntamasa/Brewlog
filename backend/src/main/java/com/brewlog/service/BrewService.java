@@ -9,16 +9,20 @@ import com.brewlog.dto.MethodRef;
 import com.brewlog.entity.Brew;
 import com.brewlog.entity.BrewMethod;
 import com.brewlog.entity.Roast;
+import com.brewlog.exception.ErrorCode;
+import com.brewlog.exception.NotFoundException;
 import com.brewlog.exception.ValidationException;
 import com.brewlog.repository.BrewMethodRepository;
 import com.brewlog.repository.BrewRepository;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class BrewService {
 
     static final int PAGE_SIZE = 12;
@@ -27,16 +31,10 @@ public class BrewService {
     private final BrewMethodRepository brewMethodRepository;
     private final BrewValidator validator;
 
-    public BrewService(
-            BrewRepository brewRepository, BrewMethodRepository brewMethodRepository, BrewValidator validator) {
-        this.brewRepository = brewRepository;
-        this.brewMethodRepository = brewMethodRepository;
-        this.validator = validator;
-    }
-
     @Transactional
     public BrewResponse create(BrewRequest request) {
-        BrewDraft draft = BrewDraft.from(request);
+        BrewDraft draft = new BrewDraft();
+        draft.apply(request);
         List<FieldErrorDto> errors = validator.validate(draft, null);
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
@@ -48,9 +46,30 @@ public class BrewService {
                 draft.origin,
                 method,
                 Roast.valueOf(draft.roast),
-                draft.rating,
+                draft.rating.shortValue(),
                 draft.brewDate,
                 draft.notes);
+        return toResponse(brewRepository.saveAndFlush(brew));
+    }
+
+    @Transactional
+    public BrewResponse patch(long id, BrewRequest request) {
+        Brew brew = brewRepository.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.BREW_NOT_FOUND));
+        BrewDraft draft = BrewDraft.from(brew);
+        draft.apply(request);
+        List<FieldErrorDto> errors = validator.validate(draft, id);
+        if (!errors.isEmpty()) {
+            throw new ValidationException(errors);
+        }
+        BrewMethod method = brewMethodRepository.getReferenceById(draft.methodId);
+        brew.setName(draft.name);
+        brew.setBeanName(draft.beanName);
+        brew.setOrigin(draft.origin);
+        brew.setMethod(method);
+        brew.setRoast(Roast.valueOf(draft.roast));
+        brew.setRating(draft.rating.shortValue());
+        brew.setBrewDate(draft.brewDate);
+        brew.setNotes(draft.notes);
         return toResponse(brewRepository.saveAndFlush(brew));
     }
 

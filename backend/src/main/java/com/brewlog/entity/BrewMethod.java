@@ -6,9 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "brew_method")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BrewMethod {
 
     @Id
@@ -29,30 +34,4 @@ public class BrewMethod {
 
     @Column(name = "position")
     private Integer position;
-
-    protected BrewMethod() {}
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getIconKey() {
-        return iconKey;
-    }
-
-    public boolean isPredefined() {
-        return predefined;
-    }
-
-    public boolean isProtected() {
-        return isProtected;
-    }
-
-    public Integer getPosition() {
-        return position;
-    }
 }
