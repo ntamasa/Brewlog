@@ -1,0 +1,47 @@
+<div class="icon-circle" aria-hidden="true">
+  <mat-icon svgIcon="trash" class="icon" />
+</div>
+<h2 class="t-headline-md">Delete this brew?</h2>
+<p class="muted">It will be permanently removed from your journal. This can’t be undone.</p>
+<div class="summary">
+  <p class="t-headline-sm">{{ name }}</p>
+  <p class="t-body-sm muted">{{ summary }}</p>
+</div>
+@if (state() === 'error') {
+  <div class="banner-error" role="alert" tabindex="-1">
+    <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
+    <div>
+      <strong>Couldn’t delete this brew</strong>
+      The server didn’t respond, so nothing was removed. Try again in a moment.
+    </div>
+  </div>
+}
+<div class="actions">
+  <button
+    matButton="outlined"
+    type="button"
+    class="btn-secondary"
+    cdkFocusInitial
+    [disabled]="state() === 'deleting'"
+    disabledInteractive
+    [tabIndex]="state() === 'deleting' ? -1 : 0"
+    (click)="keep()"
+  >
+    Keep brew
+  </button>
+  <button
+    matButton="filled"
+    type="button"
+    class="btn-danger"
+    [disabled]="state() === 'deleting'"
+    disabledInteractive
+    [attr.aria-busy]="state() === 'deleting' ? 'true' : null"
+    (click)="deleteBrew()"
+  >
+    @if (state() === 'deleting') {
+      <span class="spinner" aria-hidden="true"></span>Deleting…
+    } @else {
+      Delete brew
+    }
+  </button>
+</div>

@@ -35,6 +35,6 @@ export class BrewApi {
   }
 
   delete(id: number): Observable<void> {
-    throw new Error(`BREW-38: not implemented: delete(${id})`);
+    return this.http.delete<void>(`/api/brews/${id}`);
   }
 }

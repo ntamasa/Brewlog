@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { EMPTY, catchError, debounceTime, filter, pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, debounceTime, filter, map, of, pipe, switchMap, tap } from 'rxjs';
 import { BrewApi } from '../core/brew-api';
 import { Brew, BrewQuery, DEFAULT_QUERY, SortKey } from '../core/models';
 import { FilterKey, isFiltered } from './journal-query';
@@ -36,12 +36,21 @@ export const JournalStore = signalStore(
     const api = inject(BrewApi);
     let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const load = rxMethod<BrewQuery>(
+    // afterDelete: a page that came back empty shows the previous page instead, and the empty answer isn't applied
+    const load = rxMethod<{ query: BrewQuery; afterDelete?: boolean }>(
       pipe(
-        tap((query) => patchState(store, { query, status: 'loading' })),
-        switchMap((query) =>
+        tap(({ query }) => patchState(store, { query, status: 'loading' })),
+        switchMap(({ query, afterDelete }) =>
           api.list(query).pipe(
-            tap((result) =>
+            switchMap((answer) => {
+              if (!afterDelete || answer.items.length > 0 || query.page <= 1) {
+                return of({ query, result: answer });
+              }
+              const previous = { ...query, page: query.page - 1 };
+              patchState(store, { query: previous });
+              return api.list(previous).pipe(map((result) => ({ query: previous, result })));
+            }),
+            tap(({ result }) =>
               patchState(store, {
                 items: result.items,
                 page: result.page,
@@ -64,7 +73,7 @@ export const JournalStore = signalStore(
       pipe(
         debounceTime(250),
         filter((text) => text !== store.query().q),
-        tap((text) => load({ ...store.query(), q: text, page: 1 })),
+        tap((text) => load({ query: { ...store.query(), q: text, page: 1 } })),
       ),
     );
 
@@ -76,25 +85,25 @@ export const JournalStore = signalStore(
         highlightTimer = setTimeout(() => patchState(store, { highlightId: null }), 1200);
       },
       setQuery(query: BrewQuery): void {
-        load(query);
+        load({ query });
       },
       setSort(sort: SortKey): void {
-        load({ ...store.query(), sort, page: 1 });
+        load({ query: { ...store.query(), sort, page: 1 } });
       },
       clearFilters(): void {
-        load({ ...DEFAULT_QUERY, sort: store.query().sort });
+        load({ query: { ...DEFAULT_QUERY, sort: store.query().sort } });
       },
       removeFilter(key: FilterKey): void {
-        load({ ...store.query(), [key]: DEFAULT_QUERY[key], page: 1 });
+        load({ query: { ...store.query(), [key]: DEFAULT_QUERY[key], page: 1 } });
       },
       setPage(page: number): void {
-        load({ ...store.query(), page });
+        load({ query: { ...store.query(), page } });
       },
       reload(): void {
-        load(store.query());
+        load({ query: store.query() });
       },
       reloadAfterDelete(): void {
-        throw new Error('BREW-38: not implemented: reloadAfterDelete()');
+        load({ query: store.query(), afterDelete: true });
       },
     };
   }),
