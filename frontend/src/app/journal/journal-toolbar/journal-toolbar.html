@@ -15,6 +15,58 @@
       />
     </mat-form-field>
   </div>
+  <div class="field">
+    <span class="field-label" id="f-method-label">Method</span>
+    <mat-form-field>
+      <mat-select
+        id="f-method"
+        aria-labelledby="f-method-label"
+        [value]="query().methodId ?? ''"
+        (selectionChange)="pickMethod($event.value)"
+      >
+        <mat-option value="">All methods</mat-option>
+        @for (method of sortedMethods(); track method.id) {
+          <mat-option [value]="method.id">{{ method.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+    </mat-form-field>
+  </div>
+  <div class="field">
+    <span class="field-label" id="f-roast-label">Roast</span>
+    <mat-form-field>
+      <mat-select
+        id="f-roast"
+        aria-labelledby="f-roast-label"
+        [value]="query().roast ?? ''"
+        (selectionChange)="pickRoast($event.value)"
+      >
+        <mat-option value="">All roasts</mat-option>
+        <mat-option value="LIGHT">Light</mat-option>
+        <mat-option value="MEDIUM">Medium</mat-option>
+        <mat-option value="DARK">Dark</mat-option>
+      </mat-select>
+      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+    </mat-form-field>
+  </div>
+  <div class="field">
+    <span class="field-label" id="f-min-label">Min. rating</span>
+    <mat-form-field>
+      <mat-select
+        id="f-min"
+        aria-labelledby="f-min-label"
+        [value]="query().minRating ?? ''"
+        (selectionChange)="pickMinRating($event.value)"
+      >
+        <mat-option value="">Any rating</mat-option>
+        <mat-option [value]="2">2+ beans</mat-option>
+        <mat-option [value]="3">3+ beans</mat-option>
+        <mat-option [value]="4">4+ beans</mat-option>
+        <mat-option [value]="5">5 beans only</mat-option>
+      </mat-select>
+      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+    </mat-form-field>
+  </div>
   <div class="field desktop-only">
     <span class="field-label" id="f-sort-label">Sort</span>
     <mat-form-field>

@@ -32,7 +32,12 @@ export const JournalStore = signalStore(
   withComputed(({ query }) => ({
     isFiltered: computed(() => isFiltered(query())),
     activeFilterCount: computed((): number => {
-      throw new Error('BREW-51: not implemented: activeFilterCount()');
+      const current = query();
+      const search = current.q.trim() !== '' ? 1 : 0;
+      const filters = [current.methodId, current.roast, current.minRating].filter(
+        (value) => value !== null,
+      ).length;
+      return search + filters;
     }),
   })),
   withMethods((store) => {
@@ -85,7 +90,7 @@ export const JournalStore = signalStore(
         load({ ...store.query(), sort, page: 1 });
       },
       setFilter(partial: Partial<BrewQuery>): void {
-        throw new Error(`BREW-51: not implemented: setFilter(${JSON.stringify(partial)})`);
+        load({ ...store.query(), ...partial, page: 1 });
       },
       clearFilters(): void {
         load({ ...DEFAULT_QUERY, sort: store.query().sort });

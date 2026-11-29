@@ -1,13 +1,43 @@
 @if (isFiltered()) {
   <div class="chips chips-row" aria-label="Active filters">
-    <span class="chip"
-      >“{{ query().q.trim() }}”<button
-        type="button"
-        aria-label="Clear search"
-        (click)="remove.emit('q')"
-      >
-        <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
-    ></span>
+    @if (search() !== '') {
+      <span class="chip"
+        >“{{ search() }}”<button type="button" aria-label="Clear search" (click)="remove.emit('q')">
+          <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
+      ></span>
+    }
+    @if (query().methodId !== null) {
+      <span class="chip"
+        >{{ methodName()
+        }}<button
+          type="button"
+          [attr.aria-label]="'Remove method filter ' + methodName()"
+          (click)="remove.emit('methodId')"
+        >
+          <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
+      ></span>
+    }
+    @if (query().roast !== null) {
+      <span class="chip"
+        >{{ roastLabel() }} roast<button
+          type="button"
+          [attr.aria-label]="'Remove roast filter ' + roastLabel()"
+          (click)="remove.emit('roast')"
+        >
+          <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
+      ></span>
+    }
+    @if (query().minRating !== null) {
+      <span class="chip"
+        >{{ ratingLabel()
+        }}<button
+          type="button"
+          aria-label="Remove minimum rating filter"
+          (click)="remove.emit('minRating')"
+        >
+          <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
+      ></span>
+    }
     <button matButton="text" type="button" (click)="clearAll.emit()">Clear all</button>
   </div>
 }

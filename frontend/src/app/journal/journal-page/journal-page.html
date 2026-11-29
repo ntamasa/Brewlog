@@ -54,6 +54,7 @@
           [methods]="methodStore.methods()"
           (searchChange)="store.setSearch($event)"
           (sort)="store.setSort($event)"
+          (filter)="store.setFilter($event)"
         />
         <app-filter-chips
           [query]="store.query()"
