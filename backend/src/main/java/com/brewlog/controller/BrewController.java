@@ -29,13 +29,13 @@ public class BrewController {
         return brewService.list(params.toQuery());
     }
 
-    @PostMapping(consumes = "application/json")
+    @PostMapping
     public ResponseEntity<BrewResponse> create(@RequestBody BrewRequest request) {
         BrewResponse created = brewService.create(request);
         return ResponseEntity.created(URI.create("/api/brews/" + created.id())).body(created);
     }
 
-    @PatchMapping(value = "/{id}", consumes = "application/json")
+    @PatchMapping("/{id}")
     public BrewResponse patch(@PathVariable long id, @RequestBody BrewRequest request) {
         return brewService.patch(id, request);
     }
