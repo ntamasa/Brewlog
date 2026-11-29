@@ -1121,4 +1121,46 @@ describe('JournalPage edit from a card', () => {
       expect(document.activeElement).toBe(element.querySelector('app-brew-form #name'));
     });
   });
+
+  it('a PATCH answered 404 BREW_NOT_FOUND reloads the list once and keeps the form open in the brew-gone state', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    http
+      .expectOne('/api/brews/7')
+      .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+
+    http
+      .expectOne('/api/brews?sort=NEWEST&page=1')
+      .flush({ items: [], page: 1, totalPages: 0, matchingCount: 0, totalCount: 0 });
+    await harness.fixture.whenStable();
+
+    expect(cardNames(element)).toEqual([]);
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.querySelector('app-brew-form')!.textContent).toContain(
+      'This brew no longer exists',
+    );
+    await loader.getHarness(MatButtonHarness.with({ text: 'Close' })); // throws if absent
+    await loader.getHarness(MatButtonHarness.with({ text: 'Save as new brew' })); // throws if absent
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a PATCH answered 500 keeps the form open with the server banner and does not reload the list', async () => {
+    const { harness, element, loader } = await openKenyanMorningEdit();
+    element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[3].click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }))).click();
+    http
+      .expectOne('/api/brews/7')
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await harness.fixture.whenStable();
+
+    http.expectNone('/api/brews?sort=NEWEST&page=1');
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.querySelector('app-brew-form')!.textContent).toContain(
+      'Couldn’t save your brew',
+    );
+    expect(cardNames(element)).toEqual(['Kenyan Morning']);
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
 });

@@ -1626,7 +1626,7 @@ describe('BrewForm in edit mode', () => {
     expect(host.saved).toHaveBeenCalledTimes(1);
   });
 
-  it('while Save as new brew is unflushed it is busy, Close is not disabled, and a second click sends no second POST', async () => {
+  it('while Save as new brew is unflushed it is busy, Close has neither disabled nor aria-disabled, and a second click sends no second POST', async () => {
     await brewGone();
     await (await button('Save as new brew')).click();
     fixture.detectChanges();
@@ -1634,6 +1634,7 @@ describe('BrewForm in edit mode', () => {
     expect(primary().textContent).toContain('Saving…');
     expect(primary().getAttribute('aria-busy')).toBe('true');
     expect(await (await button('Close')).isDisabled()).toBe(false);
+    expect(await (await (await button('Close')).host()).getAttribute('aria-disabled')).toBeNull();
 
     await (await button('Saving…')).click();
     fixture.detectChanges();
