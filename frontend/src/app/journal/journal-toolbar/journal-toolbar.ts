@@ -3,7 +3,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { BrewQuery, SortKey } from '../../core/models';
+import { BrewMethod, BrewQuery, SortKey } from '../../core/models';
 
 @Component({
   selector: 'app-journal-toolbar',
@@ -15,4 +15,6 @@ export class JournalToolbar {
   query = input.required<BrewQuery>();
   searchChange = output<string>();
   sort = output<SortKey>();
+  methods = input.required<BrewMethod[]>();
+  filter = output<Partial<BrewQuery>>();
 }

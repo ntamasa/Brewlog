@@ -51,11 +51,13 @@
       @if (!isEmpty()) {
         <app-journal-toolbar
           [query]="store.query()"
+          [methods]="methodStore.methods()"
           (searchChange)="store.setSearch($event)"
           (sort)="store.setSort($event)"
         />
         <app-filter-chips
           [query]="store.query()"
+          [methods]="methodStore.methods()"
           (remove)="store.removeFilter($event)"
           (clearAll)="store.clearFilters()"
         />
