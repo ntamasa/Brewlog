@@ -14,7 +14,7 @@
         [methods]="methodStore.methods()"
         (saved)="onSaved($event)"
         (closed)="onFormClosed()"
-        (stale)="store.reload()"
+        (stale)="onStale()"
       />
     }
   </mat-sidenav>
@@ -27,7 +27,7 @@
           ><span class="brand-name">Brewlog</span></a
         >
         <span class="spacer"></span>
-        <button matButton="filled" type="button" class="desktop-only" (click)="openCreate()">
+        <button matButton="filled" type="button" class="desktop-only" (click)="openCreate($event)">
           <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true"></mat-icon>Add brew
         </button>
       </div>
@@ -37,7 +37,7 @@
       <div class="page-head">
         <div>
           <p class="t-caps eyebrow">Tasting journal</p>
-          <h1 class="t-headline-lg">Your brews</h1>
+          <h1 #heading tabindex="-1" class="t-headline-lg">Your brews</h1>
         </div>
         <p class="count t-body-sm" aria-live="polite">
           @if (store.status() === 'loading') {
@@ -109,7 +109,7 @@
                 Log the cup you’re drinking right now. Every brew you add here is one you can find,
                 compare and brew again.
               </p>
-              <button matButton="filled" type="button" (click)="openCreate()">
+              <button matButton="filled" type="button" (click)="openCreate($event)">
                 <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true"></mat-icon>Log your
                 first brew
               </button>
@@ -140,7 +140,7 @@
                   <app-brew-card
                     [brew]="brew"
                     [highlighted]="brew.id === store.highlightId()"
-                    (edit)="openEdit($event)"
+                    (edit)="openEdit($event, 'menu')"
                   />
                 }
               </div>
@@ -159,7 +159,13 @@
       }
     </main>
 
-    <button matFab type="button" class="mobile-only" aria-label="Add brew" (click)="openCreate()">
+    <button
+      matFab
+      type="button"
+      class="mobile-only"
+      aria-label="Add brew"
+      (click)="openCreate($event)"
+    >
       <mat-icon svgIcon="plus" class="icon" aria-hidden="true"></mat-icon>
     </button>
   </mat-sidenav-content>

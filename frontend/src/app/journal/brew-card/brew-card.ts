@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,8 +20,9 @@ export class BrewCard {
   edit = output<Brew>();
 
   protected readonly date = computed(() => formatDate(this.brew().brewDate));
+  private readonly menuButton = viewChild.required('menuButton', { read: ElementRef });
 
   focusMenu(): void {
-    throw new Error('BREW-132: not implemented: focusMenu()');
+    this.menuButton().nativeElement.focus();
   }
 }

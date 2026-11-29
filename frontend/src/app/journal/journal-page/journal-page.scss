@@ -64,6 +64,11 @@ mat-sidenav {
   margin-bottom: var(--spacing-sm);
 }
 
+// BREW-132: the heading takes focus after a close, and shows no ring (R53)
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 .count {
   color: var(--color-on-surface-muted);
 }
