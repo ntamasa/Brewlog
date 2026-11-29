@@ -1691,7 +1691,8 @@
       ],
       "blockedBy": [
         "S7.10"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S7.12",
@@ -1706,6 +1707,22 @@
       ],
       "blockedBy": [
         "S7.11"
+      ],
+      "done": true
+    },
+    {
+      "id": "S7.13",
+      "type": "subtask",
+      "key": "BREW-137",
+      "parent": "S7",
+      "summary": "Fix: card ⋮ menu opens under the ⋮, right-aligned inside the card",
+      "description": [
+        {
+          "file": "tickets/S7.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S7.12"
       ]
     },
     {
