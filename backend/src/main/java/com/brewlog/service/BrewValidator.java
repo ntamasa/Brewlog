@@ -10,9 +10,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 class BrewValidator {
 
     private static final int NAME_MAX = 100;
@@ -21,12 +23,6 @@ class BrewValidator {
     private final Clock clock;
     private final BrewRepository brewRepository;
     private final BrewMethodRepository brewMethodRepository;
-
-    BrewValidator(Clock clock, BrewRepository brewRepository, BrewMethodRepository brewMethodRepository) {
-        this.clock = clock;
-        this.brewRepository = brewRepository;
-        this.brewMethodRepository = brewMethodRepository;
-    }
 
     List<FieldErrorDto> validate(BrewDraft draft, Long selfId) {
         draft.name = strip(draft.name);

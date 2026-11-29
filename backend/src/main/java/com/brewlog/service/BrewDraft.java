@@ -24,21 +24,21 @@ class BrewDraft {
         d.origin = b.getOrigin();
         d.methodId = b.getMethod().getId();
         d.roast = b.getRoast().name();
-        d.rating = b.getRating();
+        d.rating = (int) b.getRating();
         d.brewDate = b.getBrewDate();
         d.notes = b.getNotes();
         return d;
     }
 
     void apply(BrewRequest r) {
-        if (r.has("name")) name = r.name();
-        if (r.has("beanName")) beanName = r.beanName();
-        if (r.has("origin")) origin = r.origin();
-        if (r.has("methodId")) methodId = r.methodId();
-        if (r.has("roast")) roast = r.roast();
-        if (r.has("rating")) rating = r.rating();
-        if (r.has("brewDate")) brewDate = r.brewDate() == null ? null : parseDate(r.brewDate());
-        if (r.has("notes")) notes = r.notes();
+        if (r.has("name")) name = r.getName();
+        if (r.has("beanName")) beanName = r.getBeanName();
+        if (r.has("origin")) origin = r.getOrigin();
+        if (r.has("methodId")) methodId = r.getMethodId();
+        if (r.has("roast")) roast = r.getRoast();
+        if (r.has("rating")) rating = r.getRating();
+        if (r.has("brewDate")) brewDate = r.getBrewDate() == null ? null : parseDate(r.getBrewDate());
+        if (r.has("notes")) notes = r.getNotes();
     }
 
     private static LocalDate parseDate(String s) {

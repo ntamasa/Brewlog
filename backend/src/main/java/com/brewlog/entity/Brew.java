@@ -13,39 +13,53 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.Generated;
 
 @Entity
 @Table(name = "brew")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Brew {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Setter
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 
+    @Setter
     @Column(name = "bean_name", nullable = false, length = 100)
     private String beanName;
 
+    @Setter
     @Column(name = "origin", nullable = false, length = 100)
     private String origin;
 
+    @Setter
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "method_id", nullable = false)
     private BrewMethod method;
 
+    @Setter
     @Enumerated(EnumType.STRING)
     @Column(name = "roast", nullable = false, length = 6)
     private Roast roast;
 
+    @Setter
     @Column(name = "rating", nullable = false)
     private short rating;
 
+    @Setter
     @Column(name = "brew_date", nullable = false)
     private LocalDate brewDate;
 
+    @Setter
     @Column(name = "notes", length = 2000)
     private String notes;
 
@@ -53,15 +67,13 @@ public class Brew {
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
-    protected Brew() {}
-
     public Brew(
             String name,
             String beanName,
             String origin,
             BrewMethod method,
             Roast roast,
-            int rating,
+            short rating,
             LocalDate brewDate,
             String notes) {
         this.name = name;
@@ -69,80 +81,8 @@ public class Brew {
         this.origin = origin;
         this.method = method;
         this.roast = roast;
-        this.rating = (short) rating;
+        this.rating = rating;
         this.brewDate = brewDate;
         this.notes = notes;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getBeanName() {
-        return beanName;
-    }
-
-    public String getOrigin() {
-        return origin;
-    }
-
-    public BrewMethod getMethod() {
-        return method;
-    }
-
-    public Roast getRoast() {
-        return roast;
-    }
-
-    public int getRating() {
-        return rating;
-    }
-
-    public LocalDate getBrewDate() {
-        return brewDate;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public void setBeanName(String beanName) {
-        this.beanName = beanName;
-    }
-
-    public void setOrigin(String origin) {
-        this.origin = origin;
-    }
-
-    public void setMethod(BrewMethod method) {
-        this.method = method;
-    }
-
-    public void setRoast(Roast roast) {
-        this.roast = roast;
-    }
-
-    public void setRating(int rating) {
-        this.rating = (short) rating;
-    }
-
-    public void setBrewDate(LocalDate brewDate) {
-        this.brewDate = brewDate;
-    }
-
-    public void setNotes(String notes) {
-        this.notes = notes;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

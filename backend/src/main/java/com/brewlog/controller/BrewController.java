@@ -5,6 +5,7 @@ import com.brewlog.dto.BrewRequest;
 import com.brewlog.dto.BrewResponse;
 import com.brewlog.service.BrewService;
 import java.net.URI;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,13 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/brews")
+@RequiredArgsConstructor
 public class BrewController {
 
     private final BrewService brewService;
-
-    public BrewController(BrewService brewService) {
-        this.brewService = brewService;
-    }
 
     @GetMapping
     public BrewPage list(BrewQueryParams params) {

@@ -6,35 +6,19 @@ import com.brewlog.dto.SortKey;
 import com.brewlog.exception.ErrorCode;
 import com.brewlog.exception.ValidationException;
 import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 public class BrewQueryParams {
 
     private String q;
     private String sort;
     private int page = 1;
 
-    public String getQ() {
-        return q;
-    }
-
     public void setQ(String q) {
         this.q = q == null || q.isBlank() ? null : q.strip();
-    }
-
-    public String getSort() {
-        return sort;
-    }
-
-    public void setSort(String sort) {
-        this.sort = sort;
-    }
-
-    public int getPage() {
-        return page;
-    }
-
-    public void setPage(int page) {
-        this.page = page;
     }
 
     BrewQuery toQuery() {

@@ -138,6 +138,7 @@ class BrewDraftTest {
 
         assertThatThrownBy(() -> new BrewDraft().apply(r))
                 .isInstanceOfSatisfying(
-                        InvalidBodyException.class, e -> assertThat(e.field()).isEqualTo("brewDate"));
+                        InvalidBodyException.class,
+                        e -> assertThat(e.getField()).isEqualTo("brewDate"));
     }
 }

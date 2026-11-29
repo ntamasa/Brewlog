@@ -27,20 +27,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ValidationException.class)
     ProblemDetail handleValidation(ValidationException ex) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-        problem.setProperty("errors", ex.errors());
+        problem.setProperty("errors", ex.getErrors());
         return problem;
     }
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
-        problem.setProperty("code", ex.code());
+        problem.setProperty("code", ex.getCode());
         return problem;
     }
 
     @ExceptionHandler(InvalidBodyException.class)
     ProblemDetail handleInvalidBody(InvalidBodyException ex) {
-        return invalidBody(ex.field());
+        return invalidBody(ex.getField());
     }
 
     @Override

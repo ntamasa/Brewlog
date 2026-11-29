@@ -1,5 +1,8 @@
 package com.brewlog.exception;
 
+import lombok.Getter;
+
+@Getter
 public class InvalidBodyException extends RuntimeException {
 
     private final String field;
@@ -7,9 +10,5 @@ public class InvalidBodyException extends RuntimeException {
     public InvalidBodyException(String field) {
         super("Invalid brew body field: " + field);
         this.field = field;
-    }
-
-    public String field() {
-        return field;
     }
 }

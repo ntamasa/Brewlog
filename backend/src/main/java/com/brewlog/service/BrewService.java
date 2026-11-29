@@ -15,12 +15,14 @@ import com.brewlog.exception.ValidationException;
 import com.brewlog.repository.BrewMethodRepository;
 import com.brewlog.repository.BrewRepository;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class BrewService {
 
     static final int PAGE_SIZE = 12;
@@ -28,13 +30,6 @@ public class BrewService {
     private final BrewRepository brewRepository;
     private final BrewMethodRepository brewMethodRepository;
     private final BrewValidator validator;
-
-    public BrewService(
-            BrewRepository brewRepository, BrewMethodRepository brewMethodRepository, BrewValidator validator) {
-        this.brewRepository = brewRepository;
-        this.brewMethodRepository = brewMethodRepository;
-        this.validator = validator;
-    }
 
     @Transactional
     public BrewResponse create(BrewRequest request) {
@@ -51,7 +46,7 @@ public class BrewService {
                 draft.origin,
                 method,
                 Roast.valueOf(draft.roast),
-                draft.rating,
+                draft.rating.shortValue(),
                 draft.brewDate,
                 draft.notes);
         return toResponse(brewRepository.saveAndFlush(brew));
@@ -72,7 +67,7 @@ public class BrewService {
         brew.setOrigin(draft.origin);
         brew.setMethod(method);
         brew.setRoast(Roast.valueOf(draft.roast));
-        brew.setRating(draft.rating);
+        brew.setRating(draft.rating.shortValue());
         brew.setBrewDate(draft.brewDate);
         brew.setNotes(draft.notes);
         return toResponse(brewRepository.saveAndFlush(brew));

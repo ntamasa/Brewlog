@@ -2,7 +2,10 @@ package com.brewlog.dto;
 
 import java.util.HashSet;
 import java.util.Set;
+import lombok.AccessLevel;
+import lombok.Getter;
 
+@Getter
 public class BrewRequest {
 
     private String name;
@@ -13,6 +16,8 @@ public class BrewRequest {
     private Integer rating;
     private String brewDate;
     private String notes;
+
+    @Getter(AccessLevel.NONE)
     private final Set<String> present = new HashSet<>();
 
     public void setName(String name) {
@@ -53,38 +58,6 @@ public class BrewRequest {
     public void setNotes(String notes) {
         this.notes = notes;
         present.add("notes");
-    }
-
-    public String name() {
-        return name;
-    }
-
-    public String beanName() {
-        return beanName;
-    }
-
-    public String origin() {
-        return origin;
-    }
-
-    public Long methodId() {
-        return methodId;
-    }
-
-    public String roast() {
-        return roast;
-    }
-
-    public Integer rating() {
-        return rating;
-    }
-
-    public String brewDate() {
-        return brewDate;
-    }
-
-    public String notes() {
-        return notes;
     }
 
     public boolean has(String key) {
