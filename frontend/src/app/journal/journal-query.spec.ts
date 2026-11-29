@@ -1,6 +1,39 @@
 import { convertToParamMap } from '@angular/router';
 import { DEFAULT_QUERY } from '../core/models';
-import { queryFromParams, queryToParams } from './journal-query';
+import { isFiltered, queryFromParams, queryToParams } from './journal-query';
+
+describe('filters in the URL', () => {
+  it('reads methodId as a number, and roast and minRating from ?methodId=2&roast=LIGHT&minRating=4', () => {
+    const query = queryFromParams(
+      convertToParamMap({ methodId: '2', roast: 'LIGHT', minRating: '4' }),
+    );
+    expect(query.methodId).toBe(2);
+    expect(query.roast).toBe('LIGHT');
+    expect(query.minRating).toBe(4);
+  });
+
+  it('reads no method, roast or minimum rating when the params are absent', () => {
+    const query = queryFromParams(convertToParamMap({}));
+    expect(query.methodId).toBeNull();
+    expect(query.roast).toBeNull();
+    expect(query.minRating).toBeNull();
+  });
+
+  it('writes methodId as a number, and roast and minRating as they are', () => {
+    expect(queryToParams({ ...DEFAULT_QUERY, methodId: 2, roast: 'LIGHT', minRating: 4 })).toEqual({
+      methodId: 2,
+      roast: 'LIGHT',
+      minRating: 4,
+    });
+  });
+
+  it('counts a method, roast or minimum rating as a filter, and the sort alone as none', () => {
+    expect(isFiltered({ ...DEFAULT_QUERY, methodId: 2 })).toBe(true);
+    expect(isFiltered({ ...DEFAULT_QUERY, roast: 'DARK' })).toBe(true);
+    expect(isFiltered({ ...DEFAULT_QUERY, minRating: 2 })).toBe(true);
+    expect(isFiltered({ ...DEFAULT_QUERY, sort: 'LOWEST' })).toBe(false);
+  });
+});
 
 describe('queryFromParams', () => {
   it('reads page 2 from ?page=2', () => {

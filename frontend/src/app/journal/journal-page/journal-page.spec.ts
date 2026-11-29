@@ -1006,6 +1006,147 @@ describe('JournalPage', () => {
       expect(must(element, '.count').textContent).toContain('41 brews');
     });
   });
+
+  describe('filters', () => {
+    const THREE_MATCHES: BrewPage = {
+      items: [brewAt(1), brewAt(2), brewAt(3)],
+      page: 1,
+      totalPages: 1,
+      matchingCount: 3,
+      totalCount: 41,
+    };
+
+    async function openJournal(
+      url: string,
+      request: string,
+      body: BrewPage,
+    ): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url, JournalPage);
+      http.expectOne(request).flush(body);
+      http.expectOne('/api/methods').flush(METHODS);
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function choose(harness: RouterTestingHarness, selector: string, text: string) {
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatSelectHarness.with({ selector }))).clickOptions({ text });
+    }
+
+    function chipTexts(element: HTMLElement): string[] {
+      return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
+    }
+
+    it('sends each filter and the sort chosen in the toolbar, then shows the matches, the count, the footer, the chips, no pagination and the URL', async () => {
+      const harness = await openJournal(
+        '/journal?page=2',
+        '/api/brews?sort=NEWEST&page=2',
+        page(13, 12, 2),
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await choose(harness, '#f-method', 'Pour Over');
+      http.expectOne('/api/brews?methodId=2&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await choose(harness, '#f-roast', 'Light');
+      http.expectOne('/api/brews?methodId=2&roast=LIGHT&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await choose(harness, '#f-min', '4+ beans');
+      http
+        .expectOne('/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=NEWEST&page=1')
+        .flush(page(1, 12, 1));
+      await choose(harness, '#f-sort', 'Highest rated');
+      http
+        .expectOne('/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1')
+        .flush(THREE_MATCHES);
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(cardNames(element)).toEqual(['Brew 1', 'Brew 2', 'Brew 3']);
+      expect(must(element, '.count').textContent).toContain('3 of 41 brews');
+      expect(element.textContent).toContain('Showing 1–3 of 3');
+      expect(element.querySelector('app-pagination nav')).toBeNull();
+      expect(element.querySelectorAll('app-pagination button')).toHaveLength(0);
+      expect(chipTexts(element)).toEqual(['Pour Over', 'Light roast', '4+ beans']);
+      const params = TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
+      expect(params).toEqual({ methodId: '2', roast: 'LIGHT', minRating: '4', sort: 'HIGHEST' });
+    });
+
+    it('removes only the roast when its chip is clicked, and keeps the other filters and the sort', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST',
+        '/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1',
+        THREE_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      must(element, 'button[aria-label="Remove roast filter Light"]').click();
+      http.expectOne('/api/brews?methodId=2&minRating=4&sort=HIGHEST&page=1').flush(THREE_MATCHES);
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(chipTexts(element)).toEqual(['Pour Over', '4+ beans']);
+      expect(TestBed.inject(Router).url).not.toContain('roast');
+    });
+
+    it('clears the search and every filter with Clear all, and keeps the sort', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST',
+        '/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1',
+        THREE_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      vi.useFakeTimers();
+      try {
+        const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+        await (await loader.getHarness(MatInputHarness.with({ selector: '#q' }))).setValue('kenya');
+        vi.advanceTimersByTime(250);
+        http
+          .expectOne('/api/brews?q=kenya&methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1')
+          .flush(THREE_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        buttonWithText(element, 'Clear all').click();
+        http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toBe('/journal?sort=HIGHEST');
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(must(element, '.count').textContent).toContain('41 brews');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('counts exactly one match as "1 of 41 brews"', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2',
+        '/api/brews?methodId=2&sort=NEWEST&page=1',
+        { items: [brewAt(1)], page: 1, totalPages: 1, matchingCount: 1, totalCount: 41 },
+      );
+
+      expect(must(harness.fixture.nativeElement, '.count').textContent).toContain('1 of 41 brews');
+    });
+
+    it('shows no chips row and the total count when only the sort is changed', async () => {
+      const harness = await openJournal(
+        '/journal',
+        '/api/brews?sort=NEWEST&page=1',
+        page(1, 12, 1),
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await choose(harness, '#f-sort', 'Highest rated');
+      http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.querySelector('.chips-row')).toBeNull();
+      expect(must(element, '.count').textContent).toContain('41 brews');
+    });
+  });
 });
 
 // BREW-35: the card's Actions menu opens the form in edit mode

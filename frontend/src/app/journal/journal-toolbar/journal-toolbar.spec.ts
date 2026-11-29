@@ -7,12 +7,37 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
-import { BrewQuery, DEFAULT_QUERY } from '../../core/models';
+import { BrewMethod, BrewQuery, DEFAULT_QUERY } from '../../core/models';
 import { JournalToolbar } from './journal-toolbar';
+
+// the seeded methods (Other is last in the seed) plus a custom one, in no particular order
+function method(id: number, name: string, predefined: boolean): BrewMethod {
+  return {
+    id,
+    name,
+    iconKey: 'cup',
+    predefined,
+    protected: name === 'Other',
+    position: null,
+    brewCount: 0,
+  };
+}
+
+const METHODS: BrewMethod[] = [
+  method(1, 'Espresso', true),
+  method(2, 'Pour Over', true),
+  method(3, 'French Press', true),
+  method(4, 'AeroPress', true),
+  method(5, 'Moka Pot', true),
+  method(6, 'Cold Brew', true),
+  method(99, 'Other', true),
+  method(7, 'chemex', false),
+];
 
 function render(query: BrewQuery): ComponentFixture<JournalToolbar> {
   const fixture = TestBed.createComponent(JournalToolbar);
   fixture.componentRef.setInput('query', query);
+  fixture.componentRef.setInput('methods', METHODS);
   fixture.detectChanges();
   return fixture;
 }
@@ -90,5 +115,96 @@ describe('JournalToolbar', () => {
     ).clickOptions({ text: 'Highest rated' });
 
     expect(sort).toHaveBeenLastCalledWith('HIGHEST');
+  });
+
+  it('lists All methods, then the methods A–Z ignoring case, with Other last', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '#f-method' }));
+
+    expect(await select.getValueText()).toBe('All methods');
+    await select.open();
+    const options = await select.getOptions();
+    const texts = await Promise.all(options.map((option) => option.getText()));
+    expect(texts).toEqual([
+      'All methods',
+      'AeroPress',
+      'chemex',
+      'Cold Brew',
+      'Espresso',
+      'French Press',
+      'Moka Pot',
+      'Pour Over',
+      'Other',
+    ]);
+    await select.close();
+  });
+
+  it('emits the method id of the chosen method, and null for All methods', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    const filter = vi.fn();
+    fixture.componentInstance.filter.subscribe(filter);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '#f-method' }));
+
+    await select.clickOptions({ text: 'Pour Over' });
+    expect(filter).toHaveBeenLastCalledWith({ methodId: 2 });
+
+    await select.clickOptions({ text: 'All methods' });
+    expect(filter).toHaveBeenLastCalledWith({ methodId: null });
+  });
+
+  it('emits the roast, the minimum rating, and null for All roasts', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    const filter = vi.fn();
+    fixture.componentInstance.filter.subscribe(filter);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+    ).clickOptions({ text: 'Light' });
+    expect(filter).toHaveBeenLastCalledWith({ roast: 'LIGHT' });
+
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#f-min' }))
+    ).clickOptions({ text: '4+ beans' });
+    expect(filter).toHaveBeenLastCalledWith({ minRating: 4 });
+
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+    ).clickOptions({ text: 'All roasts' });
+    expect(filter).toHaveBeenLastCalledWith({ roast: null });
+  });
+
+  it('labels the Method, Roast and Min. rating selects and lists the roast and rating options', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    const element: HTMLElement = fixture.nativeElement;
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+
+    expect(element.querySelector('span.field-label#f-method-label')!.textContent.trim()).toBe(
+      'Method',
+    );
+    expect(element.querySelector('span.field-label#f-roast-label')!.textContent.trim()).toBe(
+      'Roast',
+    );
+    expect(element.querySelector('span.field-label#f-min-label')!.textContent.trim()).toBe(
+      'Min. rating',
+    );
+
+    const roast = await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }));
+    await roast.open();
+    const roastOptions = await Promise.all(
+      (await roast.getOptions()).map((option) => option.getText()),
+    );
+    expect(roastOptions).toEqual(['All roasts', 'Light', 'Medium', 'Dark']);
+    await roast.close();
+
+    const min = await loader.getHarness(MatSelectHarness.with({ selector: '#f-min' }));
+    await min.open();
+    const minOptions = await Promise.all(
+      (await min.getOptions()).map((option) => option.getText()),
+    );
+    expect(minOptions).toEqual(['Any rating', '2+ beans', '3+ beans', '4+ beans', '5 beans only']);
+    await min.close();
   });
 });
