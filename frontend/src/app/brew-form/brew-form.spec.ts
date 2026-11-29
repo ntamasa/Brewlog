@@ -1703,4 +1703,42 @@ describe('BrewForm in edit mode', () => {
     await button('Close');
     await button('Save as new brew');
   });
+
+  function goneBannerEl(): HTMLElement | null {
+    const banners = Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll('.banner-error'),
+    );
+    return (
+      banners.find(
+        (banner) =>
+          banner.querySelector('strong')?.textContent?.trim() === 'This brew no longer exists',
+      ) ?? null
+    );
+  }
+
+  it('after a PATCH answered 404, focus is on the brew-gone banner, which is an alert with tabindex -1', async () => {
+    await brewGone();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(goneBannerEl()));
+    expect(goneBannerEl()!.getAttribute('role')).toBe('alert');
+    expect(goneBannerEl()!.getAttribute('tabindex')).toBe('-1');
+    expect(goneBannerEl()!.textContent).toContain('This brew no longer exists');
+  });
+
+  it('after a DUPLICATE answer to Save as new brew, focus is on the duplicate-name banner, not the brew-gone banner', async () => {
+    await brewGone();
+    await (await button('Save as new brew')).click();
+    fixture.detectChanges();
+    http
+      .expectOne('/api/brews')
+      .flush(
+        { errors: [{ field: 'name', code: 'DUPLICATE' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(bannerEl()));
+    expect(bannerTitle()).toBe('Couldn’t save your changes');
+    expect(goneBannerEl()).not.toBeNull();
+  });
 });
