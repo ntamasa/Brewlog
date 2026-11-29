@@ -20,4 +20,8 @@ export class BrewCard {
   edit = output<Brew>();
 
   protected readonly date = computed(() => formatDate(this.brew().brewDate));
+
+  focusMenu(): void {
+    throw new Error('BREW-132: not implemented: focusMenu()');
+  }
 }
