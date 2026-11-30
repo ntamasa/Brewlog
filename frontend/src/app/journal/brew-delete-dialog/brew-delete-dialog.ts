@@ -5,12 +5,10 @@ import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle } from '@angular/material
 import { MatIconModule } from '@angular/material/icon';
 import { parseApiError } from '../../core/api-error';
 import { BrewApi } from '../../core/brew-api';
-import { formatDate } from '../../core/format';
-import { Brew, Roast } from '../../core/models';
+import { formatDate, ROAST_LABELS } from '../../core/format';
+import { Brew } from '../../core/models';
 
 export type BrewDeleteResult = 'deleted' | 'gone';
-
-const ROAST_LABELS: Record<Roast, string> = { LIGHT: 'Light', MEDIUM: 'Medium', DARK: 'Dark' };
 
 @Component({
   selector: 'app-brew-delete-dialog',

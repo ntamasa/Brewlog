@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns';
-import { BrewMethod } from './models';
+import { BrewMethod, Roast } from './models';
 
 export function methodsAz(methods: BrewMethod[]): BrewMethod[] {
   return [...methods].sort(
@@ -16,3 +16,9 @@ export function formatDate(iso: string): string {
 export function brewCount(n: number): string {
   return n === 1 ? '1 brew' : `${n} brews`;
 }
+
+export const ROAST_LABELS: Record<Roast, string> = {
+  LIGHT: 'Light',
+  MEDIUM: 'Medium',
+  DARK: 'Dark',
+};

@@ -1,4 +1,4 @@
-import { brewCount, formatDate, methodsAz } from './format';
+import { brewCount, formatDate, methodsAz, ROAST_LABELS } from './format';
 import { BrewMethod } from './models';
 
 function method(name: string, protectedMethod = false): BrewMethod {
@@ -47,5 +47,11 @@ describe('brewCount', () => {
 
   it('uses the plural for zero brews', () => {
     expect(brewCount(0)).toBe('0 brews');
+  });
+});
+
+describe('ROAST_LABELS', () => {
+  it('maps each roast to its label', () => {
+    expect(ROAST_LABELS).toEqual({ LIGHT: 'Light', MEDIUM: 'Medium', DARK: 'Dark' });
   });
 });
