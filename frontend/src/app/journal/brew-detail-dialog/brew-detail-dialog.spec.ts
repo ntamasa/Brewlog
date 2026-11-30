@@ -136,4 +136,32 @@ describe('BrewDetailDialog', () => {
     await settle();
     expect(closedByClose).toHaveBeenCalledWith(undefined);
   });
+
+  it('shows the Rating beans and the "5 of 5" label in one nowrap line', async () => {
+    openDialog(KENYAN_MORNING);
+    await settle();
+
+    const rating = dialogContainer().querySelector<HTMLElement>('.facts dd');
+    if (rating === null) {
+      throw new Error('no Rating value in the dialog');
+    }
+    const label = rating.querySelector<HTMLElement>('.rating-text');
+    if (label === null) {
+      throw new Error('no .rating-text in the Rating value');
+    }
+    expect(rating.querySelector('app-bean-rating')).not.toBeNull();
+    expect(label.textContent.trim()).toBe('5 of 5');
+    expect(getComputedStyle(label).whiteSpace).toBe('nowrap');
+  });
+
+  it('keeps the notes line breaks as pre-line, not nowrap', async () => {
+    openDialog(KENYAN_MORNING);
+    await settle();
+
+    const notes = dialogContainer().querySelector<HTMLElement>('.body');
+    if (notes === null) {
+      throw new Error('no .body with the notes');
+    }
+    expect(getComputedStyle(notes).whiteSpace).toBe('pre-line');
+  });
 });

@@ -919,4 +919,59 @@ test.describe("journal brew detail", () => {
     );
     expect(scrollWidth).toBeLessThanOrEqual(390);
   });
+
+  test("keeps the Rating beans and the label on one line inside the Rating cell", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Rating`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const cell = page.locator("app-brew-detail-dialog .facts > div").first();
+    const beans = cell.locator("app-bean-rating");
+    const label = cell.locator(".rating-text");
+    await expect(label).toHaveText("2 of 5");
+
+    const labelBox = await label.boundingBox();
+    const beansBox = await beans.boundingBox();
+    const cellBox = await cell.boundingBox();
+    expect(labelBox).not.toBeNull();
+    expect(beansBox).not.toBeNull();
+    expect(cellBox).not.toBeNull();
+    const l = labelBox!;
+    const b = beansBox!;
+    const c = cellBox!;
+    expect(l.height).toBeLessThanOrEqual(20);
+    const centre = l.y + l.height / 2;
+    expect(centre).toBeGreaterThanOrEqual(b.y);
+    expect(centre).toBeLessThanOrEqual(b.y + b.height);
+    expect(l.x).toBeGreaterThan(b.x + b.width);
+    expect(l.x + l.width).toBeLessThanOrEqual(c.x + c.width);
+  });
+
+  test("pads the detail 24 px on phone and 48 px on desktop", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Pad`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    if (testInfo.project.name === "phone") {
+      await expect(detail).toHaveCSS("padding-left", "24px");
+      await expect(detail).toHaveCSS("padding-right", "24px");
+      await expect(detail).toHaveCSS("padding-bottom", "24px");
+    } else {
+      await expect(detail).toHaveCSS("padding-top", "48px");
+      await expect(detail).toHaveCSS("padding-right", "48px");
+      await expect(detail).toHaveCSS("padding-bottom", "48px");
+      await expect(detail).toHaveCSS("padding-left", "48px");
+    }
+  });
 });
