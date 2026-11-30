@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { parseApiError } from '../../core/api-error';
 import { BrewApi } from '../../core/brew-api';
@@ -14,7 +14,7 @@ const ROAST_LABELS: Record<Roast, string> = { LIGHT: 'Light', MEDIUM: 'Medium', 
 
 @Component({
   selector: 'app-brew-delete-dialog',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatDialogTitle, MatIconModule],
   templateUrl: './brew-delete-dialog.html',
   styleUrl: './brew-delete-dialog.scss',
 })

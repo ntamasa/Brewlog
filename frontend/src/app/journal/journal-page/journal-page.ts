@@ -137,6 +137,8 @@ export class JournalPage implements OnInit {
         width: '480px',
         autoFocus: '[cdkFocusInitial]',
         role: 'alertdialog',
+        ariaModal: true,
+        ariaDescribedBy: 'del-desc',
       })
       .afterClosed()
       .subscribe((result) => {

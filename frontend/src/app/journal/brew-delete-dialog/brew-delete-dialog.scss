@@ -14,6 +14,22 @@
   margin-bottom: var(--spacing-lg);
 }
 
+// mat-dialog-title (it names the alertdialog, R27) brings Material's title box and type: undo them
+h2.mat-mdc-dialog-title {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-family: var(--font-headline-md), Georgia, serif;
+  font-size: var(--text-headline-md);
+  font-weight: var(--font-weight-headline-md);
+  line-height: 1.15;
+  letter-spacing: inherit;
+}
+
+h2.mat-mdc-dialog-title::before {
+  content: none;
+}
+
 .description {
   margin-top: var(--spacing-sm);
 }
