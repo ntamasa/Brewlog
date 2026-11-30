@@ -96,4 +96,18 @@
   :host {
     padding: var(--spacing-lg);
   }
+
+  .name {
+    font-size: var(--text-headline-md);
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-sm);
+  }
+
+  .actions button {
+    width: 100%;
+  }
 }
