@@ -1915,6 +1915,21 @@
       "done": true
     },
     {
+      "id": "S8.9",
+      "type": "subtask",
+      "key": "BREW-150",
+      "parent": "S8",
+      "summary": "Fix: delete dialog action layout tests wait for the opening animation to end",
+      "description": [
+        {
+          "file": "tickets/S8.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S8.6"
+      ]
+    },
+    {
       "id": "S8.7",
       "type": "subtask",
       "key": "BREW-147",
@@ -1926,7 +1941,7 @@
         }
       ],
       "blockedBy": [
-        "S8.6"
+        "S8.9"
       ]
     },
     {
