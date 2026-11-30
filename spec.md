@@ -250,7 +250,7 @@ Applies to `POST /api/brews` and `PATCH /api/brews/{id}` alike. The body's keys 
 - **Screens:** `brew-form` (brew-gone)
 
 ### R26 — Brew detail
-**Given** a card is clicked, **then** a dialog (bottom sheet on phone) shows the method, the name, "Bean · Origin", Rating ("5 of 5"), Roast, Method, "Brewed on" and the full notes with their line breaks. Empty notes show "No tasting notes yet. Edit this brew to add some.". "Edit brew" opens R22; "Delete" opens R27. ×, Esc or the backdrop closes it and returns focus to the card.
+**Given** a card is clicked, **then** a dialog (bottom sheet on phone) shows the method, the name, "Bean · Origin", Rating ("5 of 5"), Roast, Method, "Brewed on" and the full notes with their line breaks. Empty notes show "No tasting notes yet. Edit this brew to add some.". "Edit brew" opens R22; "Delete" opens R27. ×, Esc or the backdrop closes it and returns focus to the card. **Given** 1440 px, **then** the detail has 48 px padding on every side. **Given** 390 px, **then** the detail sheet has 24 px padding at the left, right and bottom and 8 px at the top, above the 36×4 px sheet handle: the handle's top is 16 px below the sheet's top, and the method row starts 36 px below it.
 - **Screens:** `brew-detail` (default, no-notes)
 
 ### R27 — Delete a brew
@@ -521,6 +521,7 @@ Under `frontend/src/app/`, by feature:
   5. Write `public/icons.svg` as before: `<svg xmlns="http://www.w3.org/2000/svg"><defs>` + per key `<symbol id="<key>" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">…</symbol>` + `</defs></svg>` and a final newline.
   `frontend/src/app/core/icons-sprite.spec.ts` also guards the committed sprite: parsed with `DOMParser`, every element is `svg`, `defs`, `symbol`, `path`, `circle`, `ellipse` or `rect`, and every attribute is one of the step 4 list, `xmlns` on `svg`, or `id`, `viewBox`, `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` on `symbol`.
 - Landing photos: `design/prototype/assets/*.jpg` copied to `frontend/public/images/`.
+- Brew detail phone padding (R26, from grilling): the prototype (`design/prototype/screens/brew-detail.html` lines 29–33, 47) is the source. Below 768 px the `BrewDetailDialog` `:host` has `padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg)`, and a handle row (`<div class="handle-host"><span class="sheet-handle" aria-hidden="true"></span></div>`, hidden at 768 px and up) sits above the kicker with `margin-bottom: var(--spacing-md)`. The handle's own `margin: var(--spacing-sm) auto 0` comes from `components.css` line 206. The handle and the 8 px top come with the phone bottom sheet. Until then, the phone detail is a dialog without a handle, with 24 px (`var(--spacing-lg)`) padding on all four sides, and only its left, right and bottom padding are asserted.
 - Material mapping: buttons → `matButton` / `matIconButton` / `matFab` (above); text inputs and textareas → `matInput`, all in an outlined `mat-form-field` (Technical design → Form fields); selects → mat-select; roast → mat-button-toggle-group; card ⋮ → mat-menu; toast → MatSnackBar; dialogs → MatDialog; phone sheets → MatBottomSheet; date → mat-datepicker with `[max]` = today.
 
 ### Form fields

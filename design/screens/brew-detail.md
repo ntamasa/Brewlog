@@ -4,7 +4,7 @@
 **Prototype:** `../prototype/screens/brew-detail.html`
 
 ## Layout
-`dialog` over the journal with `modal-backdrop`; 640px wide, 48px padding on desktop. Phone: bottom sheet (90% max height, `sheet-handle`, 24px padding).
+`dialog` over the journal with `modal-backdrop`; 640px wide, 48px padding on desktop. Phone: bottom sheet (90% max height, `sheet-handle`), padding 24px at the left, right and bottom and 8px at the top, above the handle row; the handle's top is 16px below the sheet's top, with 16px between the handle row and the kicker row (content starts 36px down).
 1. Kicker row: 40px method icon (terracotta) + method name `label-caps`; close `icon-button` at the right.
 2. Brew name `headline-lg` (phone `headline-md`) and "Bean · Origin" muted.
 3. Facts grid 2×2 with hairlines (`dl`): RATING (beans + "5 of 5"), ROAST (swatch + word), METHOD, BREWED ON (date). Labels `label-caps` muted.
