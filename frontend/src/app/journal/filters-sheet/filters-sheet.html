@@ -1,0 +1,88 @@
+<div class="sheet-head">
+  <h2 class="t-headline-md">Filter &amp; sort</h2>
+  <button matIconButton type="button" aria-label="Close filters" cdkFocusInitial (click)="close()">
+    <mat-icon svgIcon="close" class="icon" aria-hidden="true"></mat-icon>
+  </button>
+</div>
+
+<div class="sheet-body">
+  <div class="field">
+    <span class="field-label" id="s-method-label">Method</span>
+    <mat-form-field>
+      <mat-select
+        id="s-method"
+        aria-labelledby="s-method-label"
+        [value]="store.query().methodId ?? ''"
+        (selectionChange)="pickMethod($event.value)"
+      >
+        <mat-option value="">All methods</mat-option>
+        @for (method of sortedMethods(); track method.id) {
+          <mat-option [value]="method.id">{{ method.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+    </mat-form-field>
+  </div>
+
+  <fieldset class="field">
+    <legend class="field-label">Roast</legend>
+    <mat-button-toggle-group
+      class="segmented"
+      hideSingleSelectionIndicator
+      [value]="store.query().roast ?? ''"
+      (change)="pickRoast($event.value)"
+    >
+      <mat-button-toggle value="">All</mat-button-toggle>
+      <mat-button-toggle value="LIGHT"
+        ><span class="swatch swatch-light" aria-hidden="true"></span>Light</mat-button-toggle
+      >
+      <mat-button-toggle value="MEDIUM"
+        ><span class="swatch swatch-medium" aria-hidden="true"></span>Medium</mat-button-toggle
+      >
+      <mat-button-toggle value="DARK"
+        ><span class="swatch swatch-dark" aria-hidden="true"></span>Dark</mat-button-toggle
+      >
+    </mat-button-toggle-group>
+  </fieldset>
+
+  <fieldset class="field">
+    <legend class="field-label">
+      Minimum rating <span class="opt">{{ minRatingLegend(store.query().minRating) }}</span>
+    </legend>
+    <app-bean-rating
+      mode="input"
+      groupLabel="Minimum rating"
+      [showText]="false"
+      [beanLabels]="beanLabels"
+      [ngModel]="store.query().minRating ?? 1"
+      (ngModelChange)="onMinRating($event)"
+    />
+  </fieldset>
+
+  <div class="field">
+    <span class="field-label" id="s-sort-label">Sort by</span>
+    <mat-form-field>
+      <mat-select
+        id="s-sort"
+        aria-labelledby="s-sort-label"
+        [value]="store.query().sort"
+        (selectionChange)="pickSort($event.value)"
+      >
+        <mat-option value="NEWEST">Newest first</mat-option>
+        <mat-option value="OLDEST">Oldest first</mat-option>
+        <mat-option value="HIGHEST">Highest rated</mat-option>
+        <mat-option value="LOWEST">Lowest rated</mat-option>
+      </mat-select>
+      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+    </mat-form-field>
+  </div>
+</div>
+
+<div class="sheet-foot">
+  <button matButton="outlined" type="button" class="btn-secondary" (click)="store.clearFilters()">
+    Clear all
+  </button>
+  <button matButton="filled" type="button" (click)="close()">
+    Show {{ brewCount(store.matchingCount()) }}
+  </button>
+</div>

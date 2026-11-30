@@ -10,7 +10,7 @@
       #group
       class="rating-input"
       role="radiogroup"
-      aria-label="Rating"
+      [attr.aria-label]="groupLabel()"
       (focusout)="onFocusOut($event, group)"
     >
       @for (bean of beanNumbers; track bean) {
@@ -20,6 +20,7 @@
             type="radio"
             [name]="groupName"
             [value]="bean"
+            [attr.aria-label]="beanLabels()?.[bean - 1] ?? null"
             [checked]="bean === current()"
             [tabIndex]="bean === (current() ?? 1) ? 0 : -1"
             [disabled]="isDisabled()"
@@ -31,6 +32,8 @@
         </label>
       }
     </div>
-    <span class="t-body-sm">{{ current() === null ? 'Not rated' : current() + ' of 5' }}</span>
+    @if (showText()) {
+      <span class="t-body-sm">{{ current() === null ? 'Not rated' : current() + ' of 5' }}</span>
+    }
   </div>
 }
