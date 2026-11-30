@@ -2065,7 +2065,8 @@
       ],
       "blockedBy": [
         "S9.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9.5",
@@ -2080,6 +2081,37 @@
       ],
       "blockedBy": [
         "S9.4"
+      ],
+      "done": true
+    },
+    {
+      "id": "S9.6",
+      "type": "subtask",
+      "key": "BREW-157",
+      "parent": "S9",
+      "summary": "Fix: one focus-return branch for edit and delete in JournalPage",
+      "description": [
+        {
+          "file": "tickets/S9.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.5"
+      ]
+    },
+    {
+      "id": "S9.7",
+      "type": "subtask",
+      "key": "BREW-158",
+      "parent": "S9",
+      "summary": "Fix: \"Bean · Origin\" in body-md muted in the brew detail",
+      "description": [
+        {
+          "file": "tickets/S9.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.6"
       ]
     },
     {
