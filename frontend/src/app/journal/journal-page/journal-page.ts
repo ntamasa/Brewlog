@@ -206,6 +206,7 @@ export class JournalPage implements OnInit {
       .open<BrewDetailDialog, { brew: Brew }, BrewDetailResult | undefined>(BrewDetailDialog, {
         data: { brew },
         width: '640px',
+        maxWidth: '100vw',
         autoFocus: '[cdkFocusInitial]',
       })
       .afterClosed()
