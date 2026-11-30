@@ -574,4 +574,110 @@ test.describe("journal delete brew", () => {
     );
     await expect(summary.locator("mat-icon")).toHaveCount(1);
   });
+
+  test("stacks the delete dialog's actions full width on phone, Delete brew on top", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const actions = dialog.locator(".actions");
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    const del = dialog.getByRole("button", { name: "Delete brew" });
+    const layout = async () => {
+      const a = await actions.boundingBox();
+      const k = await keep.boundingBox();
+      const d = await del.boundingBox();
+      return a && k && d ? { a, k, d } : null;
+    };
+
+    await expect(actions).toHaveCSS("flex-direction", "column-reverse");
+    // polled as a whole so the reads come after the dialog's opening animation
+    await expect
+      .poll(async () => {
+        const l = await layout();
+        return (
+          l !== null &&
+          l.d.y + l.d.height <= l.k.y &&
+          Math.abs(l.k.width - l.a.width) <= 1 &&
+          Math.abs(l.d.width - l.a.width) <= 1
+        );
+      })
+      .toBe(true);
+    const l = (await layout())!;
+    expect(l.d.y + l.d.height).toBeLessThanOrEqual(l.k.y);
+    expect(Math.abs(l.k.width - l.a.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.d.width - l.a.width)).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the delete dialog's actions a right-aligned row on desktop, Keep brew then Delete brew", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const actions = dialog.locator(".actions");
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    const del = dialog.getByRole("button", { name: "Delete brew" });
+    const layout = async () => {
+      const a = await actions.boundingBox();
+      const k = await keep.boundingBox();
+      const d = await del.boundingBox();
+      return a && k && d ? { a, k, d } : null;
+    };
+
+    await expect(actions).toHaveCSS("flex-direction", "row");
+    // polled as a whole so the reads come after the dialog's opening animation
+    await expect
+      .poll(async () => {
+        const l = await layout();
+        return (
+          l !== null &&
+          Math.abs(l.k.y - l.d.y) <= 1 &&
+          l.d.x >= l.k.x + l.k.width &&
+          Math.abs(l.d.x + l.d.width - (l.a.x + l.a.width)) <= 1 &&
+          l.k.x - l.a.x > 1
+        );
+      })
+      .toBe(true);
+    const l = (await layout())!;
+    expect(Math.abs(l.k.y - l.d.y)).toBeLessThanOrEqual(1);
+    expect(l.d.x).toBeGreaterThanOrEqual(l.k.x + l.k.width);
+    expect(
+      Math.abs(l.d.x + l.d.width - (l.a.x + l.a.width)),
+    ).toBeLessThanOrEqual(1);
+    expect(l.k.x - l.a.x).toBeGreaterThan(1);
+  });
+
+  test("keeps focus on Keep brew, not on Delete brew shown on top, on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await expect(
+      dialog.getByRole("button", { name: "Keep brew" }),
+    ).toBeFocused();
+    await expect(
+      dialog.getByRole("button", { name: "Delete brew" }),
+    ).not.toBeFocused();
+  });
 });
