@@ -37,6 +37,16 @@
   margin-top: var(--spacing-lg);
 }
 
+@media (max-width: 767px) {
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}
+
 .banner-error {
   display: flex;
   gap: var(--spacing-sm);
