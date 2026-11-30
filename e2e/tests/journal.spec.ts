@@ -994,4 +994,85 @@ test.describe("journal brew detail", () => {
     ).toHaveCSS("font-size", "15px");
     await expect(detail.locator(".rating-text")).toHaveCSS("font-size", "13px");
   });
+
+  test("shows the brew name in headline-md on phone and headline-lg on desktop", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Name`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const heading = page.locator("app-brew-detail-dialog h2.name");
+    await expect(heading).toHaveText(name);
+    await expect(heading).toHaveCSS(
+      "font-size",
+      testInfo.project.name === "phone" ? "30px" : "40px",
+    );
+  });
+
+  test("puts Delete and Edit brew in one row at equal width on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Act`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    const actions = await detail.locator(".actions").boundingBox();
+    const del = await detail
+      .getByRole("button", { name: "Delete", exact: true })
+      .boundingBox();
+    const edit = await detail
+      .getByRole("button", { name: "Edit brew", exact: true })
+      .boundingBox();
+    expect(actions).not.toBeNull();
+    expect(del).not.toBeNull();
+    expect(edit).not.toBeNull();
+    const a = actions!;
+    const d = del!;
+    const e = edit!;
+    expect(Math.abs(d.y - e.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x - (d.x + d.width) - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.width - e.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.x - a.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps Delete left and Edit brew right at their own widths on desktop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Act`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    const actions = await detail.locator(".actions").boundingBox();
+    const del = await detail
+      .getByRole("button", { name: "Delete", exact: true })
+      .boundingBox();
+    const edit = await detail
+      .getByRole("button", { name: "Edit brew", exact: true })
+      .boundingBox();
+    expect(actions).not.toBeNull();
+    expect(del).not.toBeNull();
+    expect(edit).not.toBeNull();
+    const a = actions!;
+    const d = del!;
+    const e = edit!;
+    expect(Math.abs(d.y - e.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.x - a.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
+    expect(e.x - (d.x + d.width)).toBeGreaterThan(100);
+  });
 });
