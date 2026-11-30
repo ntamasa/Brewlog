@@ -536,4 +536,42 @@ test.describe("journal delete brew", () => {
 
     await expect(page.getByText("Brew deleted")).toBeVisible();
   });
+
+  test("gives the summary box the ivory fill and the method icon", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Look`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const summary = page.locator("mat-dialog-container .summary");
+    const icon = summary.locator("mat-icon");
+    await expect(summary).toHaveCSS("background-color", "rgb(247, 242, 233)");
+    await expect(summary).toHaveCSS("display", "flex");
+    await expect(icon).toHaveCSS("width", "32px");
+    await expect(icon).toHaveCSS("height", "32px");
+    await expect(icon).toHaveCSS("color", "rgb(180, 83, 42)");
+  });
+
+  test("does not keep the white summary fill or lose the method icon", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Icon`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const summary = page.locator("mat-dialog-container .summary");
+    await expect(summary).toBeVisible();
+    await expect(summary).not.toHaveCSS(
+      "background-color",
+      "rgb(255, 253, 248)",
+    );
+    await expect(summary.locator("mat-icon")).toHaveCount(1);
+  });
 });

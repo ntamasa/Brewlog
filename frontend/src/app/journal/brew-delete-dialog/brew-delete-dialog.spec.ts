@@ -100,6 +100,19 @@ describe('BrewDeleteDialog', () => {
     expect(text).toContain('Pour Over · Light · 28 Oct 2026');
   });
 
+  it('shows the brew’s method icon as the first item of the summary box', async () => {
+    openDialog();
+    await settle();
+
+    const summary = dialogContainer()?.querySelector<HTMLElement>('.summary');
+    const icons = Array.from(summary?.querySelectorAll('mat-icon') ?? []);
+    expect(icons).toHaveLength(1);
+    const [icon] = icons;
+    expect(icon?.getAttribute('data-mat-icon-name')).toBe('pour-over');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(summary?.firstElementChild).toBe(icon);
+  });
+
   it('sends DELETE for the brew on "Delete brew", shows "Deleting…", and closes with deleted on 204', async () => {
     const { closed } = openDialog();
     await settle();
