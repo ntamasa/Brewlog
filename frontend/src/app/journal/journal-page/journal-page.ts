@@ -31,10 +31,11 @@ import { Pagination } from '../pagination/pagination';
 
 const PAGE_SIZE = 12;
 
-// BREW-132: where focus goes when the brew form closes (R53)
+// where focus goes when the brew form (R53) or the delete dialog (R55) closes
 type FocusReturn =
   | { kind: 'create'; opener: HTMLElement }
-  | { kind: 'edit'; brewId: number; via: 'menu' | 'detail' };
+  | { kind: 'edit'; brewId: number; via: 'menu' | 'detail' }
+  | { kind: 'delete'; brewId: number; via: 'menu' | 'detail' };
 
 @Component({
   selector: 'app-journal-page',
@@ -128,7 +129,8 @@ export class JournalPage implements OnInit {
     this.closeForm();
   }
 
-  protected openDelete(brew: Brew): void {
+  protected openDelete(brew: Brew, via: 'menu' | 'detail'): void {
+    this.focusReturn = { kind: 'delete', brewId: brew.id, via };
     this.dialog
       .open<BrewDeleteDialog, { brew: Brew }, BrewDeleteResult | false>(BrewDeleteDialog, {
         data: { brew },
@@ -143,6 +145,8 @@ export class JournalPage implements OnInit {
         } else if (result === 'gone') {
           this.toaster.show('This brew no longer exists', 'alert');
         } else {
+          // Keep, Esc, backdrop (also after a failed delete): no reload, focus back on the card (R55)
+          this.focusPending.set(true);
           return;
         }
         this.store.reloadAfterDelete();
@@ -176,6 +180,14 @@ export class JournalPage implements OnInit {
       return;
     }
     if (target?.kind === 'edit') {
+      const card = this.cards().find((c) => c.brew().id === target.brewId);
+      if (card && target.via === 'menu') {
+        card.focusMenu();
+        return;
+      }
+      // BREW-41 adds: via 'detail' → card.focusName()
+    }
+    if (target?.kind === 'delete') {
       const card = this.cards().find((c) => c.brew().id === target.brewId);
       if (card && target.via === 'menu') {
         card.focusMenu();
