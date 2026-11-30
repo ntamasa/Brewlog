@@ -391,3 +391,59 @@ describe('JournalStore', () => {
     });
   });
 });
+
+describe('JournalStore.reloadAfterDelete', () => {
+  // Every list request gets its own subject, in call order, so each answer is sent by the test.
+  let answers: Subject<BrewPage>[];
+  let list: (query: BrewQuery) => Observable<BrewPage>;
+  let store: InstanceType<typeof JournalStore>;
+
+  beforeEach(() => {
+    answers = [];
+    list = vi.fn<(query: BrewQuery) => Observable<BrewPage>>(() => {
+      const answer = new Subject<BrewPage>();
+      answers.push(answer);
+      return answer;
+    });
+    TestBed.configureTestingModule({ providers: [{ provide: BrewApi, useValue: { list } }] });
+    store = TestBed.inject(JournalStore);
+  });
+
+  function pageOf(page: number, count: number, totalPages: number): BrewPage {
+    const items = Array.from({ length: count }, (_, i) => brew(page * 100 + i));
+    return { items, page, totalPages, matchingCount: totalPages * 12, totalCount: totalPages * 12 };
+  }
+
+  it('stays on page 3 when page 3 still has items after a delete', () => {
+    store.setQuery({ ...DEFAULT_QUERY, page: 3 });
+    answers[0].next(pageOf(3, 12, 4));
+
+    store.reloadAfterDelete();
+    answers[1].next(pageOf(3, 12, 4));
+
+    expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 3 });
+    expect(store.query().page).toBe(3);
+    expect(store.page()).toBe(3);
+    expect(store.status()).toBe('ready');
+  });
+
+  it('loads page 3 when page 4 has no items left, and stays loading until page 3 answers', () => {
+    store.setQuery({ ...DEFAULT_QUERY, page: 4 });
+    answers[0].next(pageOf(4, 12, 4));
+    const before = store.items();
+
+    store.reloadAfterDelete();
+    answers[1].next(pageOf(4, 0, 3));
+
+    expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 3 });
+    expect(store.query().page).toBe(3);
+    expect(store.status()).toBe('loading');
+    expect(store.items()).toBe(before);
+
+    answers[2].next(pageOf(3, 12, 3));
+
+    expect(store.status()).toBe('ready');
+    expect(store.page()).toBe(3);
+    expect(store.items()).toHaveLength(12);
+  });
+});

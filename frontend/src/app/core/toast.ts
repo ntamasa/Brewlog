@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ToastMessage } from './toast-message';
 
-export type ToastIcon = 'check' | 'refresh';
+export type ToastIcon = 'check' | 'refresh' | 'alert';
 
 export interface ToastData {
   text: string;

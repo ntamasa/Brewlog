@@ -18,6 +18,7 @@ export class BrewCard {
   brew = input.required<Brew>();
   highlighted = input(false);
   edit = output<Brew>();
+  delete = output<Brew>();
 
   protected readonly date = computed(() => formatDate(this.brew().brewDate));
   private readonly menuButton = viewChild.required('menuButton', { read: ElementRef });

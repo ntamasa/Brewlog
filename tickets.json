@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Constraints, Repository and tooling, Prerequisites and CI: story BREW-4; later changes are quoted in BREW-136 (Lombok) and in BREW-144 and BREW-145 (e2e config, e2e CI, README). Frontend: every story with UI work, except BREW-4 and BREW-17 (open subtasks don't need it), BREW-32 (in BREW-34) and BREW-138; BREW-36 and BREW-49 point to BREW-40 for it, BREW-57 to BREW-80. Overlay focus, Brew form focus return, Brew delete, Closing blocked during a change and E2E stability: in the stories that use them; BREW-36 points to BREW-40 for Brew form focus return, BREW-80 to BREW-138 for Closing blocked during a change and to BREW-49 for E2E stability. UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`); later bullets are quoted in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), and two later lines in story BREW-138. Form fields: BREW-100, which also adds the field classes of UI implementation → Shared helpers; its later disabled-field bullets are in BREW-105. Backend: BREW-37 and BREW-67; the other open backend subtasks point to BREW-37. Data model: story BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck is quoted in BREW-49's subtask \"Frontend healthcheck in docker-compose.yml…\". Seams and tests: BREW-10; its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
+        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Constraints, Repository and tooling, Prerequisites and CI: story BREW-4; later changes are quoted in BREW-136 (Lombok) and in BREW-144 and BREW-145 (e2e config, e2e CI, README). Frontend: every story with UI work, except BREW-4 and BREW-17 (open subtasks don't need it), BREW-32 (in BREW-34) and BREW-138; BREW-36 and BREW-49 point to BREW-40 for it, BREW-57 to BREW-80. Conventions: in every open story with UI work. Overlay focus, Brew form focus return, Brew delete, Closing blocked during a change and E2E stability: in the stories that use them; BREW-36 points to BREW-40 for Brew form focus return, BREW-80 to BREW-138 for Closing blocked during a change and to BREW-49 for E2E stability. UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`); later bullets are quoted in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), two later lines in story BREW-138, and \"Budgets\" in BREW-41. Form fields: BREW-100, which also adds the field classes of UI implementation → Shared helpers; its later disabled-field bullets are in BREW-105. Backend: BREW-37 and BREW-67; the other open backend subtasks point to BREW-37. Data model: story BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck is quoted in BREW-49's subtask \"Frontend healthcheck in docker-compose.yml…\". Seams and tests: BREW-10; its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
       },
       {
         "from": "spec.md",
@@ -22,10 +22,6 @@
       {
         "from": "spec.md",
         "heading": "API"
-      },
-      {
-        "from": "spec.md",
-        "heading": "Conventions"
       },
       {
         "from": "spec.md",
@@ -1811,7 +1807,8 @@
         "design/screenshots/brew-delete.deleting.mobile_deprecated.png",
         "design/screenshots/brew-delete.gone.desktop_deprecated.png",
         "design/screenshots/brew-delete.gone.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.1",
@@ -1915,6 +1912,22 @@
       "done": true
     },
     {
+      "id": "S8.9",
+      "type": "subtask",
+      "key": "BREW-150",
+      "parent": "S8",
+      "summary": "Fix: delete dialog action layout tests wait for the opening animation to end",
+      "description": [
+        {
+          "file": "tickets/S8.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S8.6"
+      ],
+      "done": true
+    },
+    {
       "id": "S8.7",
       "type": "subtask",
       "key": "BREW-147",
@@ -1926,8 +1939,9 @@
         }
       ],
       "blockedBy": [
-        "S8.6"
-      ]
+        "S8.9"
+      ],
+      "done": true
     },
     {
       "id": "S8.8",
@@ -1942,7 +1956,8 @@
       ],
       "blockedBy": [
         "S8.7"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9",
@@ -1975,6 +1990,10 @@
         {
           "from": "spec.md",
           "heading": "Brew form focus return"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -1996,6 +2015,21 @@
       "description": [
         {
           "file": "tickets/S9.1.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.2"
+      ]
+    },
+    {
+      "id": "S9.2",
+      "type": "subtask",
+      "key": "BREW-151",
+      "parent": "S9",
+      "summary": "Lazy-load the journal route",
+      "description": [
+        {
+          "file": "tickets/S9.2.md"
         }
       ],
       "blockedBy": []
@@ -2368,10 +2402,15 @@
         {
           "from": "spec.md",
           "heading": "E2E stability"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
-        "S11"
+        "S11",
+        "S8"
       ],
       "attachments": [
         "design/screenshots/brews.filtered.desktop.png",
@@ -2539,6 +2578,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -2675,6 +2718,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -2798,6 +2845,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -2901,6 +2952,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -2996,6 +3051,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3109,6 +3168,9 @@
         {
           "from": "spec.md",
           "heading": "Hard logic"
+        },
+        {
+          "text": "Technical design → Conventions: in story BREW-40 (`jira.mjs read BREW-40`). It doesn't fit this description."
         }
       ],
       "blockedBy": [
@@ -3205,6 +3267,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3301,6 +3367,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3416,6 +3486,10 @@
         },
         {
           "text": "Technical design → E2E stability: in story BREW-49 (`jira.mjs read BREW-49`). It doesn't fit this description."
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3509,6 +3583,10 @@
         {
           "from": "spec.md",
           "heading": "Frontend"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3563,6 +3641,10 @@
         {
           "from": "spec.md",
           "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
         }
       ],
       "blockedBy": [
@@ -3585,7 +3667,8 @@
           "file": "tickets/S24.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     }
   ]
 }

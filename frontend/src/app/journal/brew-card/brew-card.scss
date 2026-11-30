@@ -83,3 +83,9 @@ h3 {
 .date {
   margin-top: auto;
 }
+
+.menu-delete,
+.menu-delete mat-icon,
+.menu-delete span {
+  color: var(--color-error);
+}
