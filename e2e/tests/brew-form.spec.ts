@@ -364,7 +364,7 @@ test.describe("brew form", () => {
     );
   });
 
-  test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and leaves Cancel enabled", async ({
+  test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({
     page,
   }, testInfo) => {
     await page.route("**/api/brews", async (route) => {
@@ -453,8 +453,14 @@ test.describe("brew form", () => {
     await expect(toggle).toHaveCSS("color", toggleColor);
 
     const cancel = drawer.getByRole("button", { name: "Cancel" });
-    await expect(cancel).toHaveCSS("opacity", "1");
-    await expect(cancel).not.toHaveAttribute("aria-disabled");
+    const close = drawer.getByRole("button", { name: "Close without saving" });
+    for (const blocked of [cancel, close]) {
+      await expect(blocked).toHaveAttribute("aria-disabled", "true");
+      await expect(blocked).toHaveAttribute("tabindex", "-1");
+      await expect(blocked).toHaveCSS("opacity", "0.75");
+      await expect(blocked).toHaveCSS("pointer-events", "none");
+      await expect(blocked).not.toHaveAttribute("aria-busy");
+    }
 
     await expect(
       page.getByText(`“${name}” saved to your journal`),
