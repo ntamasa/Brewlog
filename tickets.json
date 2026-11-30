@@ -1811,7 +1811,8 @@
         "design/screenshots/brew-delete.deleting.mobile_deprecated.png",
         "design/screenshots/brew-delete.gone.desktop_deprecated.png",
         "design/screenshots/brew-delete.gone.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.1",
@@ -1927,7 +1928,8 @@
       ],
       "blockedBy": [
         "S8.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.7",
@@ -1942,7 +1944,8 @@
       ],
       "blockedBy": [
         "S8.9"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.8",
@@ -1957,7 +1960,8 @@
       ],
       "blockedBy": [
         "S8.7"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9",
