@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Constraints, Repository and tooling, Prerequisites and CI: story BREW-4; later changes are quoted in BREW-136 (Lombok) and in BREW-144 and BREW-145 (e2e config, e2e CI, README). Frontend: every story with UI work, except BREW-4 and BREW-17 (open subtasks don't need it), BREW-32 (in BREW-34) and BREW-138; BREW-36 and BREW-49 point to BREW-40 for it, BREW-57 to BREW-80. Conventions: in every open story with UI work. Overlay focus, Brew form focus return, Brew delete, Closing blocked during a change and E2E stability: in the stories that use them; BREW-36 points to BREW-40 for Brew form focus return, BREW-80 to BREW-138 for Closing blocked during a change and to BREW-49 for E2E stability. UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`); later bullets are quoted in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), two later lines in story BREW-138, and \"Budgets\" in BREW-41. Form fields: BREW-100, which also adds the field classes of UI implementation → Shared helpers; its later disabled-field bullets are in BREW-105. Backend: BREW-37 and BREW-67; the other open backend subtasks point to BREW-37. Data model: story BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck is quoted in BREW-49's subtask \"Frontend healthcheck in docker-compose.yml…\". Seams and tests: BREW-10; its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
+        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Constraints, Repository and tooling, Prerequisites and CI: story BREW-4; later changes are quoted in BREW-136 (Lombok) and in BREW-144 and BREW-145 (e2e config, e2e CI, README). Frontend: every story with UI work, except BREW-4 and BREW-17 (open subtasks don't need it), BREW-32 (in BREW-34) and BREW-138; BREW-36 and BREW-49 point to BREW-40 for it, BREW-57 to BREW-80. Conventions: in every open story with UI work. Overlay focus, Brew form focus return, Brew delete, Closing blocked during a change and E2E stability: in the stories that use them; BREW-36 points to BREW-40 for Brew form focus return, BREW-80 to BREW-138 for Closing blocked during a change and to BREW-49 for E2E stability. UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`); later bullets are quoted in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), two later lines in story BREW-138, \"Budgets\" in BREW-41, and \"Brew detail phone padding\" in BREW-154 and BREW-156. Form fields: BREW-100, which also adds the field classes of UI implementation → Shared helpers; its later disabled-field bullets are in BREW-105. Backend: BREW-37 and BREW-67; the other open backend subtasks point to BREW-37. Data model: story BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck is quoted in BREW-49's subtask \"Frontend healthcheck in docker-compose.yml…\". Seams and tests: BREW-10; its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
       },
       {
         "from": "spec.md",
@@ -2049,7 +2049,8 @@
       ],
       "blockedBy": [
         "S9.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9.4",
@@ -3586,6 +3587,21 @@
       ]
     },
     {
+      "id": "S22.4",
+      "type": "subtask",
+      "key": "BREW-156",
+      "parent": "S22",
+      "summary": "Brew detail sheet handle row and 8 px top padding on phones",
+      "description": [
+        {
+          "file": "tickets/S22.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.2"
+      ]
+    },
+    {
       "id": "S22.3",
       "type": "subtask",
       "key": "BREW-83",
@@ -3597,7 +3613,8 @@
         }
       ],
       "blockedBy": [
-        "S22.2"
+        "S22.2",
+        "S22.4"
       ]
     },
     {
@@ -3701,7 +3718,8 @@
       "attachments": [
         "design/screenshots/brew-form.saving.desktop.png",
         "design/screenshots/brew-form.saving.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S24.1",
@@ -3730,7 +3748,8 @@
       ],
       "blockedBy": [
         "S24.1"
-      ]
+      ],
+      "done": true
     }
   ]
 }
