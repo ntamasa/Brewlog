@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://localhost:8081',
+    trace: 'retain-on-failure',
   },
   projects: [
     {
