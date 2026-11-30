@@ -200,6 +200,10 @@ export class JournalPage implements OnInit {
     this.heading().nativeElement.focus();
   }
 
+  protected openDetail(brew: Brew): void {
+    throw new Error(`BREW-41: not implemented: openDetail(${brew.id})`);
+  }
+
   protected onPageChange(page: number): void {
     this.store.setPage(page);
   }

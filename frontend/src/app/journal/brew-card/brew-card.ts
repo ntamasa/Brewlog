@@ -19,11 +19,17 @@ export class BrewCard {
   highlighted = input(false);
   edit = output<Brew>();
   delete = output<Brew>();
+  open = output<Brew>();
 
   protected readonly date = computed(() => formatDate(this.brew().brewDate));
   private readonly menuButton = viewChild.required('menuButton', { read: ElementRef });
+  private readonly nameButton = viewChild.required('nameButton', { read: ElementRef });
 
   focusMenu(): void {
     this.menuButton().nativeElement.focus();
+  }
+
+  focusName(): void {
+    throw new Error('BREW-41: not implemented: focusName()');
   }
 }
