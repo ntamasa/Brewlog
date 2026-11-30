@@ -1605,6 +1605,48 @@ describe('JournalPage delete a brew', () => {
       await expectFocusOn(() => buttonWithText(dialog(), 'Keep brew'));
     });
 
+    it('marks "Delete this brew?" as a modal alertdialog named by its title and described by its text', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      expect(dialog().getAttribute('role')).toBe('alertdialog');
+      expect(dialog().getAttribute('aria-modal')).toBe('true');
+      expect(dialog().getAttribute('aria-labelledby')).toBe('del-title');
+      expect(dialog().getAttribute('aria-describedby')).toBe('del-desc');
+    });
+
+    it('gives the title and the text the ids the dialog names and describes itself by', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      const title = document.getElementById('del-title');
+      expect(title?.tagName).toBe('H2');
+      expect(dialog().contains(title)).toBe(true);
+      expect(title?.classList.contains('mat-mdc-dialog-title')).toBe(true);
+      expect(title?.classList.contains('t-headline-md')).toBe(true);
+      expect(title?.textContent?.trim()).toBe('Delete this brew?');
+
+      const text = document.getElementById('del-desc');
+      expect(text?.tagName).toBe('P');
+      expect(dialog().contains(text)).toBe(true);
+      expect(text?.textContent?.trim()).toBe(
+        'It will be permanently removed from your journal. This can’t be undone.',
+      );
+    });
+
+    it('does not give the delete dialog an aria-label, so the title stays its name', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      expect(dialog().hasAttribute('aria-label')).toBe(false);
+      expect(document.querySelectorAll('#del-title')).toHaveLength(1);
+      expect(document.querySelectorAll('#del-desc')).toHaveLength(1);
+      expect(dialog().querySelectorAll('.mat-mdc-dialog-title')).toHaveLength(1);
+    });
+
     it('after a 204 on page 1, the list reloads without the brew and focus moves to the heading "Your brews" once it is in', async () => {
       const { harness, element, loader } = await openJournal('/journal', answer([SAVED], 1, 1, 1));
       await chooseDeleteFor(loader, 'Kenyan Morning');

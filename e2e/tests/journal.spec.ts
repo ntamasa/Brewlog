@@ -817,4 +817,63 @@ test.describe("journal delete brew", () => {
       );
     }
   });
+
+  test("names the delete dialog by its title and describes it by its text", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`A ${testInfo.project.name} Aria`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.getByRole("alertdialog", { name: "Delete this brew?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription(
+      "It will be permanently removed from your journal. This can’t be undone.",
+    );
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+  });
+
+  test("keeps the title's look with Material's title box and type undone", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`A ${testInfo.project.name} Title`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const h2 = dialog.locator("h2");
+    const description = dialog.locator(".description");
+    await dialogOpened(dialog);
+
+    await expect(h2).toHaveClass(/\bmat-mdc-dialog-title\b/);
+    await expect(h2).toHaveCSS("padding-top", "0px");
+    await expect(h2).toHaveCSS("padding-right", "0px");
+    await expect(h2).toHaveCSS("padding-bottom", "0px");
+    await expect(h2).toHaveCSS("padding-left", "0px");
+    await expect(h2).toHaveCSS("margin-top", "0px");
+    await expect(h2).toHaveCSS("margin-bottom", "0px");
+    await expect(h2).toHaveCSS("font-size", "30px");
+    await expect(h2).toHaveCSS("font-weight", "600");
+    await expect(h2).toHaveCSS("line-height", "34.5px");
+    await expect(h2).toHaveCSS("font-family", /Cormorant Garamond/);
+    expect(
+      await h2.evaluate((el) => getComputedStyle(el, "::before").content),
+    ).toBe("none");
+    expect(await h2.evaluate((el) => getComputedStyle(el).letterSpacing)).toBe(
+      await description.evaluate((el) => getComputedStyle(el).letterSpacing),
+    );
+
+    const titleBox = await h2.boundingBox();
+    const textBox = await description.boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(textBox).not.toBeNull();
+    expect(Math.abs(titleBox!.x - textBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(titleBox!.height - 34.5)).toBeLessThanOrEqual(1);
+  });
 });
