@@ -2004,7 +2004,8 @@
         "design/screenshots/brew-detail.default.mobile.png",
         "design/screenshots/brew-detail.no-notes.desktop.png",
         "design/screenshots/brew-detail.no-notes.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9.1",
@@ -2129,7 +2130,8 @@
       ],
       "blockedBy": [
         "S9.7"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S10",
@@ -2616,7 +2618,8 @@
       ],
       "blockedBy": [
         "S12.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S12.6",
@@ -2632,6 +2635,52 @@
       "blockedBy": [
         "S12.5",
         "S12.7"
+      ],
+      "done": true
+    },
+    {
+      "id": "S12.8",
+      "type": "subtask",
+      "key": "BREW-160",
+      "parent": "S12",
+      "summary": "Fix: filter chips take ROAST_LABELS and the min-rating label (minRatingLegend) from core/format.ts",
+      "description": [
+        {
+          "file": "tickets/S12.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.6"
+      ]
+    },
+    {
+      "id": "S12.9",
+      "type": "subtask",
+      "key": "BREW-161",
+      "parent": "S12",
+      "summary": "Fix: phone search tests prove R42: #q is the only search, named Search brew names, no caption",
+      "description": [
+        {
+          "file": "tickets/S12.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.8"
+      ]
+    },
+    {
+      "id": "S12.10",
+      "type": "subtask",
+      "key": "BREW-162",
+      "parent": "S12",
+      "summary": "Fix: Filter & sort sheet shows the 36×4 grab handle and pads its parts 24 px from the sheet edge",
+      "description": [
+        {
+          "file": "tickets/S12.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.9"
       ]
     },
     {
@@ -3586,8 +3635,7 @@
           "text": "Technical design → E2E stability: in story BREW-49 (`jira.mjs read BREW-49`). It doesn't fit this description."
         },
         {
-          "from": "spec.md",
-          "heading": "Conventions"
+          "text": "Technical design → Conventions: in story BREW-49 (`jira.mjs read BREW-49`). It doesn't fit this description."
         }
       ],
       "blockedBy": [
