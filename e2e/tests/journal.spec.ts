@@ -487,6 +487,20 @@ test.describe("journal delete brew", () => {
       .toBe(0);
   }
 
+  // the 24 px between the trash circle and the title, and the 8 px between the title and the text
+  async function titleGapsHold(dialog: Locator): Promise<boolean> {
+    const circle = await dialog.locator(".icon-circle").boundingBox();
+    const title = await dialog.locator("h2").boundingBox();
+    const description = await dialog.locator(".description").boundingBox();
+    return (
+      circle !== null &&
+      title !== null &&
+      description !== null &&
+      Math.abs(title.y - (circle.y + circle.height) - 24) <= 1 &&
+      Math.abs(description.y - (title.y + title.height) - 8) <= 1
+    );
+  }
+
   test("deletes a brew from its card menu, shows the toast and no card with that name remains", async ({
     page,
   }, testInfo) => {
@@ -707,5 +721,100 @@ test.describe("journal delete brew", () => {
     await expect(
       page.locator("app-brew-card").filter({ hasText: name }),
     ).toHaveCount(1);
+  });
+
+  test("gives the delete dialog 32 px padding and the design gaps between its parts on desktop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-delete-dialog");
+    await expect(host).toHaveCSS("padding-top", "32px");
+    await expect(host).toHaveCSS("padding-right", "32px");
+    await expect(host).toHaveCSS("padding-bottom", "32px");
+    await expect(host).toHaveCSS("padding-left", "32px");
+    await expect(dialog.locator(".icon-circle")).toHaveCSS(
+      "margin-bottom",
+      "24px",
+    );
+    await expect(dialog.locator(".description")).toHaveCSS("margin-top", "8px");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-top", "24px");
+    await expect(dialog.locator(".actions")).toHaveCSS("margin-top", "32px");
+    await expect.poll(() => titleGapsHold(dialog)).toBe(true);
+  });
+
+  test("gives the delete dialog 24 px padding and the same gaps on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-delete-dialog");
+    await expect(host).toHaveCSS("padding-top", "24px");
+    await expect(host).toHaveCSS("padding-left", "24px");
+    await expect(dialog.locator(".icon-circle")).toHaveCSS(
+      "margin-bottom",
+      "24px",
+    );
+    await expect(dialog.locator(".description")).toHaveCSS("margin-top", "8px");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-top", "24px");
+    await expect(dialog.locator(".actions")).toHaveCSS("margin-top", "32px");
+    await expect.poll(() => titleGapsHold(dialog)).toBe(true);
+  });
+
+  test("gives the failed-delete banner 24 px above it on both projects", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+    await page.route("**/api/brews/*", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await route.fulfill({ status: 503 });
+    });
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await dialog.getByRole("button", { name: "Delete brew" }).click();
+    await expect(dialog.getByText("Couldn’t delete this brew")).toBeVisible();
+    await expect(dialog.locator(".banner-error")).toHaveCSS(
+      "margin-top",
+      "24px",
+    );
+  });
+
+  test("removes the 16 px gap under the summary box and the 24 px desktop padding", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-bottom", "0px");
+    if (testInfo.project.name === "desktop") {
+      await expect(dialog.locator("app-brew-delete-dialog")).not.toHaveCSS(
+        "padding-top",
+        "24px",
+      );
+    }
   });
 });
