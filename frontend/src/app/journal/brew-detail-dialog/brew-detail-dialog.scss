@@ -58,6 +58,10 @@
   font-size: var(--text-body-md);
 }
 
+.rating-text {
+  white-space: nowrap;
+}
+
 .notes .t-caps {
   color: var(--color-tertiary);
   margin-bottom: var(--spacing-sm);
@@ -86,4 +90,10 @@
 .danger,
 .danger mat-icon {
   color: var(--color-error);
+}
+
+@media (max-width: 767px) {
+  :host {
+    padding: var(--spacing-lg);
+  }
 }
