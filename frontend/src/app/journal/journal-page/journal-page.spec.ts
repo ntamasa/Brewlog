@@ -1467,6 +1467,248 @@ describe('JournalPage focus after the brew form closes', () => {
       await expectFocusOn(() => must(element, 'h1'));
     });
   });
+
+  describe('brew detail', () => {
+    const ANOTHER = brewAt(2);
+
+    function detailButton(text: string): HTMLButtonElement {
+      return buttonWithText(document.body, text);
+    }
+
+    function detailClose(): HTMLButtonElement {
+      const close = document.querySelector<HTMLButtonElement>(
+        'mat-dialog-container button[aria-label="Close"]',
+      );
+      if (!close) {
+        throw new Error('no × "Close" in the dialog');
+      }
+      return close;
+    }
+
+    function pressEscape(): void {
+      // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      Object.defineProperty(event, 'keyCode', { value: 27 });
+      must(document.body, 'mat-dialog-container').dispatchEvent(event);
+    }
+
+    async function waitForDialogClosed(): Promise<void> {
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    }
+
+    function toastShow(): Mock {
+      return (TestBed.inject(Toaster) as unknown as { show: Mock }).show;
+    }
+
+    // Clicks the card's name button, which opens the detail dialog.
+    async function openDetailFrom(
+      list: BrewPage,
+      name: string,
+    ): Promise<{ harness: RouterTestingHarness; element: HTMLElement; loader: HarnessLoader }> {
+      const opened = await openJournal(list);
+      const nameButton = buttonWithText(opened.element, name);
+      nameButton.focus();
+      nameButton.click();
+      await opened.harness.fixture.whenStable();
+      return opened;
+    }
+
+    // The detail opened from Kenyan Morning's name button, then "Edit brew" clicked.
+    async function openEditFromDetail(): Promise<{
+      harness: RouterTestingHarness;
+      element: HTMLElement;
+      loader: HarnessLoader;
+    }> {
+      const opened = await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+      detailButton('Edit brew').click();
+      await flushMethods(opened.harness);
+      return opened;
+    }
+
+    // The detail opened from Kenyan Morning's name button, then "Delete" and "Delete brew" in the dialog.
+    async function openDeleteFromDetail(): Promise<{
+      harness: RouterTestingHarness;
+      element: HTMLElement;
+      loader: HarnessLoader;
+    }> {
+      const opened = await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+      detailButton('Delete').click();
+      await vi.waitFor(() =>
+        expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+          'Delete this brew?',
+        ),
+      );
+      return opened;
+    }
+
+    describe('happy path', () => {
+      it('a click on a card opens the detail with its brew', async () => {
+        await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+
+        await vi.waitFor(() =>
+          expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+            'Pour Over',
+          ),
+        );
+        expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+          'Kenyan Morning',
+        );
+      });
+
+      it('Edit brew in the detail opens the edit form for that brew', async () => {
+        const { element } = await openEditFromDetail();
+
+        await vi.waitFor(() => {
+          expect(document.activeElement).toBe(element.querySelector('app-brew-form #name'));
+        });
+        expect((element.querySelector('app-brew-form #name') as HTMLInputElement).value).toBe(
+          'Kenyan Morning',
+        );
+      });
+
+      it('Delete in the detail opens "Delete this brew?"', async () => {
+        await openDeleteFromDetail();
+
+        expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+          'Delete this brew?',
+        );
+      });
+
+      it('the detail opens with focus on × Close, and Esc returns focus to the card name button', async () => {
+        const { element } = await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+
+        await vi.waitFor(() => expect(document.activeElement).toBe(detailClose()));
+        pressEscape();
+
+        await waitForDialogClosed();
+        await expectFocusOn(() => buttonWithText(element, 'Kenyan Morning'));
+      });
+
+      it("× Close on the detail of the second card returns focus to the second card's name button", async () => {
+        const { element } = await openDetailFrom(listOf(SAVED, ANOTHER), 'Brew 2');
+
+        await vi.waitFor(() => expect(document.activeElement).toBe(detailClose()));
+        detailClose().click();
+
+        await waitForDialogClosed();
+        await expectFocusOn(() => buttonWithText(element, 'Brew 2'));
+      });
+    });
+
+    describe('negative', () => {
+      it('the ⋮ "Actions for Kenyan Morning" opens its menu and not the detail', async () => {
+        const { loader } = await openJournal(listOf(SAVED));
+        const menu = await loader.getHarness(
+          MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+        );
+
+        await menu.open();
+
+        expect(await menu.isOpen()).toBe(true);
+        expect(document.querySelector('mat-dialog-container')).toBeNull();
+      });
+
+      it('the detail opens with × Close as its only [cdkFocusInitial] and "Edit brew" without focus', async () => {
+        await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+
+        await vi.waitFor(() => expect(document.activeElement).toBe(detailClose()));
+        const focusInitial = document.querySelectorAll('mat-dialog-container [cdkFocusInitial]');
+        expect(focusInitial).toHaveLength(1);
+        expect(focusInitial[0]).toBe(detailClose());
+        expect(document.activeElement).not.toBe(detailButton('Edit brew'));
+      });
+    });
+
+    describe('focus after the edit form opened from the detail', () => {
+      it('Cancel on the edit form returns focus to the name button, not to the ⋮ menu', async () => {
+        const { element, loader } = await openEditFromDetail();
+
+        await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+        await expectFormClosed(element);
+        await expectFocusOn(() => buttonWithText(element, 'Kenyan Morning'));
+      });
+
+      it('a save with a changed rating focuses the re-rendered name button', async () => {
+        const { harness, element, loader } = await openEditFromDetail();
+        await changeRatingAndSave(harness, loader, element);
+        http.expectOne('/api/brews/7').flush({ ...SAVED, rating: 4 });
+        await harness.fixture.whenStable();
+        http.expectOne(RELOAD).flush(listOf({ ...SAVED, rating: 4 }));
+        await harness.fixture.whenStable();
+
+        await expectFocusOn(() => buttonWithText(element, 'Kenyan Morning'));
+      });
+
+      it('a save whose reload no longer lists the brew focuses the heading, not the body', async () => {
+        const { harness, element, loader } = await openEditFromDetail();
+        await changeRatingAndSave(harness, loader, element);
+        http.expectOne('/api/brews/7').flush({ ...SAVED, rating: 4 });
+        await harness.fixture.whenStable();
+        http.expectOne(RELOAD).flush(threeBrews());
+        await harness.fixture.whenStable();
+
+        await expectFocusOn(() => must(element, 'h1'));
+      });
+    });
+
+    describe('focus after a delete from the detail', () => {
+      it('a deleted brew (204) focuses the heading', async () => {
+        const { harness, element } = await openDeleteFromDetail();
+        detailButton('Delete brew').click();
+        http
+          .expectOne({ method: 'DELETE', url: '/api/brews/7' })
+          .flush(null, { status: 204, statusText: 'No Content' });
+        await harness.fixture.whenStable();
+        http.expectOne(RELOAD).flush(threeBrews());
+        await harness.fixture.whenStable();
+
+        await expectFocusOn(() => must(element, 'h1'));
+      });
+
+      it('a brew already gone (404) focuses the heading and shows the "no longer exists" toast', async () => {
+        const { harness, element } = await openDeleteFromDetail();
+        detailButton('Delete brew').click();
+        http
+          .expectOne({ method: 'DELETE', url: '/api/brews/7' })
+          .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+        await harness.fixture.whenStable();
+        http.expectOne(RELOAD).flush(threeBrews());
+        await harness.fixture.whenStable();
+
+        await expectFocusOn(() => must(element, 'h1'));
+        expect(toastShow()).toHaveBeenCalledWith('This brew no longer exists', 'alert');
+      });
+
+      it('"Keep brew" returns focus to the name button and does not reload the list', async () => {
+        const { harness, element } = await openDeleteFromDetail();
+        detailButton('Keep brew').click();
+
+        await waitForDialogClosed();
+        await harness.fixture.whenStable();
+        await expectFocusOn(() => buttonWithText(element, 'Kenyan Morning'));
+        http.expectNone(RELOAD);
+      });
+
+      it('a failed delete (503) and Esc return focus to the name button and do not reload the list', async () => {
+        const { harness, element } = await openDeleteFromDetail();
+        detailButton('Delete brew').click();
+        http
+          .expectOne({ method: 'DELETE', url: '/api/brews/7' })
+          .flush({}, { status: 503, statusText: 'Service Unavailable' });
+        await harness.fixture.whenStable();
+        await vi.waitFor(() =>
+          expect(document.body.textContent).toContain('Couldn’t delete this brew'),
+        );
+
+        pressEscape();
+
+        await waitForDialogClosed();
+        await expectFocusOn(() => buttonWithText(element, 'Kenyan Morning'));
+        http.expectNone(RELOAD);
+      });
+    });
+  });
 });
 
 describe('JournalPage delete a brew', () => {
