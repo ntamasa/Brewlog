@@ -1867,6 +1867,51 @@
       "done": true
     },
     {
+      "id": "S8.4",
+      "type": "subtask",
+      "key": "BREW-141",
+      "parent": "S8",
+      "summary": "Fix: ivory summary box with the method icon in the delete dialog",
+      "description": [
+        {
+          "file": "tickets/S8.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S8.3"
+      ]
+    },
+    {
+      "id": "S8.5",
+      "type": "subtask",
+      "key": "BREW-142",
+      "parent": "S8",
+      "summary": "Fix: stacked full-width delete dialog actions on phone, Delete on top",
+      "description": [
+        {
+          "file": "tickets/S8.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S8.4"
+      ]
+    },
+    {
+      "id": "S8.6",
+      "type": "subtask",
+      "key": "BREW-143",
+      "parent": "S8",
+      "summary": "Fix: focus returns to the card after closing the delete dialog without deleting",
+      "description": [
+        {
+          "file": "tickets/S8.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S8.5"
+      ]
+    },
+    {
       "id": "S9",
       "type": "story",
       "key": "BREW-40",
