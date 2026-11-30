@@ -207,6 +207,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   requestClose(): void {
+    if (this.saving()) return;
     if (this.confirmingDiscard()) return;
     if (!this.form.dirty) {
       this.closed.emit();
@@ -239,6 +240,11 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   discard(): void {
+    this.closed.emit();
+  }
+
+  closeGone(): void {
+    if (this.saving()) return;
     this.closed.emit();
   }
 
