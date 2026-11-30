@@ -1,10 +1,9 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { BrewMethod, BrewQuery, Roast } from '../../core/models';
+import { minRatingLegend, ROAST_LABELS } from '../../core/format';
+import { BrewMethod, BrewQuery } from '../../core/models';
 import { FilterKey, isFiltered } from '../journal-query';
-
-const ROAST_LABELS: Record<Roast, string> = { LIGHT: 'Light', MEDIUM: 'Medium', DARK: 'Dark' };
 
 @Component({
   selector: 'app-filter-chips',
@@ -27,11 +26,5 @@ export class FilterChips {
     const roast = this.query().roast;
     return roast === null ? '' : ROAST_LABELS[roast];
   });
-  protected readonly ratingLabel = computed(() => {
-    const minRating = this.query().minRating;
-    if (minRating === null) {
-      return '';
-    }
-    return minRating === 5 ? '5 beans only' : `${minRating}+ beans`;
-  });
+  protected readonly ratingLabel = computed(() => minRatingLegend(this.query().minRating));
 }

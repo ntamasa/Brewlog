@@ -22,3 +22,10 @@ export const ROAST_LABELS: Record<Roast, string> = {
   MEDIUM: 'Medium',
   DARK: 'Dark',
 };
+
+export function minRatingLegend(minRating: number | null): string {
+  if (minRating === null) {
+    return 'Any rating';
+  }
+  return minRating === 5 ? '5 beans only' : `${minRating}+ beans`;
+}

@@ -6,18 +6,11 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { brewCount, methodsAz } from '../../core/format';
+import { brewCount, methodsAz, minRatingLegend } from '../../core/format';
 import { Roast, SortKey } from '../../core/models';
 import { BeanRating } from '../../shared/bean-rating/bean-rating';
 import { MethodStore } from '../../methods/method.store';
 import { JournalStore } from '../journal.store';
-
-export function minRatingLegend(minRating: number | null): string {
-  if (minRating === null) {
-    return 'Any rating';
-  }
-  return minRating === 5 ? '5 beans only' : `${minRating}+ beans`;
-}
 
 // the bean picker's radios, from 1 bean ("Any rating") to 5 beans
 const BEAN_LABELS = [
