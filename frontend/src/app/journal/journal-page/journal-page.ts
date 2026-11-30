@@ -182,15 +182,7 @@ export class JournalPage implements OnInit {
       }
       return;
     }
-    if (target?.kind === 'edit') {
-      const card = this.cards().find((c) => c.brew().id === target.brewId);
-      if (card !== undefined) {
-        if (target.via === 'menu') card.focusMenu();
-        else card.focusName();
-        return;
-      }
-    }
-    if (target?.kind === 'delete') {
+    if (target?.kind === 'edit' || target?.kind === 'delete') {
       const card = this.cards().find((c) => c.brew().id === target.brewId);
       if (card !== undefined) {
         if (target.via === 'menu') card.focusMenu();
