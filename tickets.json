@@ -1831,7 +1831,8 @@
           "heading": "Backend"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S8.2",
@@ -1846,7 +1847,8 @@
       ],
       "blockedBy": [
         "S8.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.3",
@@ -1861,7 +1863,8 @@
       ],
       "blockedBy": [
         "S8.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9",
@@ -2332,7 +2335,8 @@
       ],
       "blockedBy": [
         "S12.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S12.3",
