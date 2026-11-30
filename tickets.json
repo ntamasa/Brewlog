@@ -2019,7 +2019,8 @@
       ],
       "blockedBy": [
         "S9.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S9.2",
@@ -2032,7 +2033,53 @@
           "file": "tickets/S9.2.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
+    },
+    {
+      "id": "S9.3",
+      "type": "subtask",
+      "key": "BREW-152",
+      "parent": "S9",
+      "summary": "Fix: one exported ROAST_LABELS in core/format.ts for the detail and delete dialogs",
+      "description": [
+        {
+          "file": "tickets/S9.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.1"
+      ]
+    },
+    {
+      "id": "S9.4",
+      "type": "subtask",
+      "key": "BREW-153",
+      "parent": "S9",
+      "summary": "Fix: brew detail dialog 640 px wide on desktop (maxWidth 100vw)",
+      "description": [
+        {
+          "file": "tickets/S9.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.3"
+      ]
+    },
+    {
+      "id": "S9.5",
+      "type": "subtask",
+      "key": "BREW-154",
+      "parent": "S9",
+      "summary": "Fix: Rating beans and \"n of 5\" on one line, 24 px detail padding on phone",
+      "description": [
+        {
+          "file": "tickets/S9.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.4"
+      ]
     },
     {
       "id": "S10",
@@ -3669,6 +3716,21 @@
       ],
       "blockedBy": [],
       "done": true
+    },
+    {
+      "id": "S24.2",
+      "type": "subtask",
+      "key": "BREW-155",
+      "parent": "S24",
+      "summary": "Fix: Saving… e2e look test asserts Cancel and Close without saving blocked",
+      "description": [
+        {
+          "file": "tickets/S24.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S24.1"
+      ]
     }
   ]
 }
