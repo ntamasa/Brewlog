@@ -30,6 +30,6 @@ export class BrewCard {
   }
 
   focusName(): void {
-    throw new Error('BREW-41: not implemented: focusName()');
+    this.nameButton().nativeElement.focus();
   }
 }

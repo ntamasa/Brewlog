@@ -3,6 +3,7 @@
 }
 
 .brew-card {
+  position: relative;
   height: 100%;
   box-sizing: border-box;
   display: flex;
@@ -36,6 +37,25 @@
 
 .card-menu {
   margin-left: auto;
+  position: relative;
+  z-index: 1;
+}
+
+// the name covers the whole card, so a click anywhere on it opens the detail
+.stretched-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.stretched-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .method {
