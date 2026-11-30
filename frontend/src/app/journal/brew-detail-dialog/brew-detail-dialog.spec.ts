@@ -164,4 +164,30 @@ describe('BrewDetailDialog', () => {
     }
     expect(getComputedStyle(notes).whiteSpace).toBe('pre-line');
   });
+
+  it('shows "Bean · Origin" muted in body-md, not body-sm', async () => {
+    openDialog(KENYAN_MORNING);
+    await settle();
+
+    const name = dialogContainer().querySelector<HTMLElement>('h2.name');
+    const beanOrigin = name?.nextElementSibling;
+    if (beanOrigin === null || beanOrigin === undefined || beanOrigin.tagName !== 'P') {
+      throw new Error('no "Bean · Origin" paragraph after the brew name');
+    }
+    expect(beanOrigin.textContent.trim()).toBe('AA Kiambu · Kenya');
+    expect(beanOrigin.classList.contains('muted')).toBe(true);
+    expect(beanOrigin.classList.contains('t-body-sm')).toBe(false);
+  });
+
+  it('keeps the Rating label in body-sm and muted', async () => {
+    openDialog(KENYAN_MORNING);
+    await settle();
+
+    const label = dialogContainer().querySelector<HTMLElement>('.rating-text');
+    if (label === null) {
+      throw new Error('no .rating-text in the Rating value');
+    }
+    expect(label.classList.contains('t-body-sm')).toBe(true);
+    expect(label.classList.contains('muted')).toBe(true);
+  });
 });

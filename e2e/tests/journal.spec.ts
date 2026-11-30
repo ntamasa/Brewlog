@@ -974,4 +974,24 @@ test.describe("journal brew detail", () => {
       await expect(detail).toHaveCSS("padding-left", "48px");
     }
   });
+
+  test("shows Bean · Origin in body-md, not body-sm", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Bean`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    await expect(
+      detail.getByText("Santos · Brazil", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      detail.getByText("Santos · Brazil", { exact: true }),
+    ).toHaveCSS("font-size", "15px");
+    await expect(detail.locator(".rating-text")).toHaveCSS("font-size", "13px");
+  });
 });
