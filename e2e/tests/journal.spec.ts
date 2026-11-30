@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { uniqueName } from "./support";
 
 test.describe("journal search", () => {
@@ -476,6 +476,17 @@ test.describe("journal delete brew", () => {
     expect(response.status()).toBe(201);
   }
 
+  // MatDialog adds mdc-dialog--open one frame after the dialog is attached, then runs
+  // a 150 ms transform and opacity transition: wait for the class, then for no running animation
+  async function dialogOpened(dialog: Locator): Promise<void> {
+    await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
+      )
+      .toBe(0);
+  }
+
   test("deletes a brew from its card menu, shows the toast and no card with that name remains", async ({
     page,
   }, testInfo) => {
@@ -598,18 +609,7 @@ test.describe("journal delete brew", () => {
     };
 
     await expect(actions).toHaveCSS("flex-direction", "column-reverse");
-    // polled as a whole so the reads come after the dialog's opening animation
-    await expect
-      .poll(async () => {
-        const l = await layout();
-        return (
-          l !== null &&
-          l.d.y + l.d.height <= l.k.y &&
-          Math.abs(l.k.width - l.a.width) <= 1 &&
-          Math.abs(l.d.width - l.a.width) <= 1
-        );
-      })
-      .toBe(true);
+    await dialogOpened(dialog);
     const l = (await layout())!;
     expect(l.d.y + l.d.height).toBeLessThanOrEqual(l.k.y);
     expect(Math.abs(l.k.width - l.a.width)).toBeLessThanOrEqual(1);
@@ -639,19 +639,7 @@ test.describe("journal delete brew", () => {
     };
 
     await expect(actions).toHaveCSS("flex-direction", "row");
-    // polled as a whole so the reads come after the dialog's opening animation
-    await expect
-      .poll(async () => {
-        const l = await layout();
-        return (
-          l !== null &&
-          Math.abs(l.k.y - l.d.y) <= 1 &&
-          l.d.x >= l.k.x + l.k.width &&
-          Math.abs(l.d.x + l.d.width - (l.a.x + l.a.width)) <= 1 &&
-          l.k.x - l.a.x > 1
-        );
-      })
-      .toBe(true);
+    await dialogOpened(dialog);
     const l = (await layout())!;
     expect(Math.abs(l.k.y - l.d.y)).toBeLessThanOrEqual(1);
     expect(l.d.x).toBeGreaterThanOrEqual(l.k.x + l.k.width);
