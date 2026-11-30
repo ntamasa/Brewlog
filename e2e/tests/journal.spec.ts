@@ -131,7 +131,7 @@ test.describe("journal toolbar layout", () => {
     await expect(page.getByPlaceholder("Search brew names")).toBeVisible();
   }
 
-  test("spans the phone toolbar and hides its caption visually", async ({
+  test("spans the phone toolbar with Search and Filters, and renders no Search caption", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -142,7 +142,7 @@ test.describe("journal toolbar layout", () => {
       has: page.locator("#q"),
     });
     const filters = toolbar.locator("button", { hasText: "Filters" });
-    const caption = toolbar.locator('label[for="q"]');
+    const caption = toolbar.locator('label.field-label[for="q"]');
     const search = page.getByPlaceholder("Search brew names");
 
     await expect
@@ -164,7 +164,7 @@ test.describe("journal toolbar layout", () => {
       })
       .toBeLessThanOrEqual(1);
 
-    await expect(caption).toBeHidden();
+    await expect(caption).toHaveCount(0);
     await expect(page.locator("#q")).toHaveAccessibleName("Search brew names");
 
     await search.fill("panama natural");
@@ -212,7 +212,7 @@ test.describe("journal toolbar layout", () => {
     await expect(sort).toContainText("Newest first");
   });
 
-  test("hides the Sort select on phone, and keeps the search", async ({
+  test("hides the Sort select on phone, and shows Search as #q named Search brew names with no caption", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -221,7 +221,10 @@ test.describe("journal toolbar layout", () => {
     await expect(page.locator("#f-sort")).toBeHidden();
     await expect(page.locator("#f-sort-label")).toBeHidden();
     await expect(page.locator("#q")).toBeVisible();
+    await expect(page.locator("#q")).toHaveCount(1);
+    await expect(page.locator("#q")).toHaveAccessibleName("Search brew names");
     await expect(page.locator('label.field-label[for="q"]')).toHaveCount(0);
+    await expect(page.locator('label[for="q"]')).toHaveCount(0);
   });
 
   test("shows the Sort select from 768 px wide, and hides it below", async ({

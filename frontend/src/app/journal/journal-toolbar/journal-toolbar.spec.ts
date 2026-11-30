@@ -277,4 +277,30 @@ describe('JournalToolbar on phone', () => {
     expect(filtersButton(fixture.nativeElement)).toBeDefined();
     expect(badgeText(filtersButton(fixture.nativeElement)!)).toBeUndefined();
   });
+
+  it('renders the phone Search as the only #q, named Search brew names, with no caption', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    const searches = element.querySelectorAll<HTMLInputElement>('#q');
+    expect(searches).toHaveLength(1);
+    const search = searches[0];
+    expect(search.closest('.toolbar-mobile')).not.toBeNull();
+    expect(search.tagName).toBe('INPUT');
+    expect(search.getAttribute('type')).toBe('search');
+    expect(search.getAttribute('placeholder')).toBe('Search brew names');
+    expect(search.getAttribute('aria-label')).toBe('Search brew names');
+    expect(element.querySelector('label.field-label[for="q"]')).toBeNull();
+  });
+
+  it('renders no desktop Search caption or second search field on phone', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('label[for="q"]')).toBeNull();
+    expect(element.querySelector('.toolbar:not(.toolbar-mobile)')).toBeNull();
+    expect(element.querySelectorAll('input[type="search"]')).toHaveLength(1);
+  });
 });
