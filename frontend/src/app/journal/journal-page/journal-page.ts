@@ -23,6 +23,7 @@ import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
+import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
 import { FilterChips } from '../filter-chips/filter-chips';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
 import { queryFromParams, queryToParams } from '../journal-query';
@@ -181,23 +182,33 @@ export class JournalPage implements OnInit {
       }
       return;
     }
-    if (target?.kind === 'edit') {
+    if (target?.kind === 'edit' || target?.kind === 'delete') {
       const card = this.cards().find((c) => c.brew().id === target.brewId);
-      if (card && target.via === 'menu') {
-        card.focusMenu();
+      if (card !== undefined) {
+        if (target.via === 'menu') card.focusMenu();
+        else card.focusName();
         return;
       }
-      // BREW-41 adds: via 'detail' → card.focusName()
-    }
-    if (target?.kind === 'delete') {
-      const card = this.cards().find((c) => c.brew().id === target.brewId);
-      if (card && target.via === 'menu') {
-        card.focusMenu();
-        return;
-      }
-      // BREW-41 adds: via 'detail' → card.focusName()
     }
     this.heading().nativeElement.focus();
+  }
+
+  protected openDetail(brew: Brew): void {
+    this.dialog
+      .open<BrewDetailDialog, { brew: Brew }, BrewDetailResult | undefined>(BrewDetailDialog, {
+        data: { brew },
+        width: '640px',
+        maxWidth: '100vw',
+        autoFocus: '[cdkFocusInitial]',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result === 'edit') {
+          this.openEdit(brew, 'detail');
+        } else if (result === 'delete') {
+          this.openDelete(brew, 'detail');
+        }
+      });
   }
 
   protected onPageChange(page: number): void {

@@ -1,6 +1,45 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { uniqueName } from "./support";
 
+async function createBrew(page: Page, name: string, rating = 5): Promise<void> {
+  const methods: { id: number; name: string }[] = await (
+    await page.request.get("/api/methods")
+  ).json();
+  const otherId = methods.find((method) => method.name === "Other")?.id;
+  expect(otherId).toBeDefined();
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  const response = await page.request.post("/api/brews", {
+    data: {
+      name,
+      beanName: "Santos",
+      origin: "Brazil",
+      methodId: otherId,
+      roast: "LIGHT",
+      rating,
+      brewDate: today,
+      notes: null,
+    },
+  });
+  expect(response.status()).toBe(201);
+}
+
+// MatDialog adds mdc-dialog--open one frame after the dialog is attached, then runs
+// a 150 ms transform and opacity transition: wait for the class, then for no running animation
+async function dialogOpened(dialog: Locator): Promise<void> {
+  await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
+  await expect
+    .poll(() =>
+      dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0);
+}
+
 test.describe("journal search", () => {
   test("searches brews by name from the toolbar and shows the matches and the chip", async ({
     page,
@@ -448,45 +487,6 @@ test.describe("journal card menu position", () => {
 
 // BREW-39: delete a brew from the card menu
 test.describe("journal delete brew", () => {
-  async function createBrew(page: Page, name: string): Promise<void> {
-    const methods: { id: number; name: string }[] = await (
-      await page.request.get("/api/methods")
-    ).json();
-    const otherId = methods.find((method) => method.name === "Other")?.id;
-    expect(otherId).toBeDefined();
-    const now = new Date();
-    const today = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, "0"),
-      String(now.getDate()).padStart(2, "0"),
-    ].join("-");
-
-    const response = await page.request.post("/api/brews", {
-      data: {
-        name,
-        beanName: "Santos",
-        origin: "Brazil",
-        methodId: otherId,
-        roast: "LIGHT",
-        rating: 5,
-        brewDate: today,
-        notes: null,
-      },
-    });
-    expect(response.status()).toBe(201);
-  }
-
-  // MatDialog adds mdc-dialog--open one frame after the dialog is attached, then runs
-  // a 150 ms transform and opacity transition: wait for the class, then for no running animation
-  async function dialogOpened(dialog: Locator): Promise<void> {
-    await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
-    await expect
-      .poll(() =>
-        dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
-      )
-      .toBe(0);
-  }
-
   // the 24 px between the trash circle and the title, and the 8 px between the title and the text
   async function titleGapsHold(dialog: Locator): Promise<boolean> {
     const circle = await dialog.locator(".icon-circle").boundingBox();
@@ -875,5 +875,204 @@ test.describe("journal delete brew", () => {
     expect(textBox).not.toBeNull();
     expect(Math.abs(titleBox!.x - textBox!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(titleBox!.height - 34.5)).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe("journal brew detail", () => {
+  test("shows the detail 640 px wide with 48 px padding on desktop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Wide`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const detail = page.locator("app-brew-detail-dialog");
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const box = await detail.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.width - 640)).toBeLessThanOrEqual(1);
+    await expect(detail).toHaveCSS("padding-left", "48px");
+    await expect(detail).toHaveCSS("padding-top", "48px");
+  });
+
+  test("keeps the detail inside the 390 px phone screen with no horizontal scroll", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Pad`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const detail = page.locator("app-brew-detail-dialog");
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const box = await detail.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(390);
+  });
+
+  test("keeps the Rating beans and the label on one line inside the Rating cell", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Rating`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const cell = page.locator("app-brew-detail-dialog .facts > div").first();
+    const beans = cell.locator("app-bean-rating");
+    const label = cell.locator(".rating-text");
+    await expect(label).toHaveText("2 of 5");
+
+    const labelBox = await label.boundingBox();
+    const beansBox = await beans.boundingBox();
+    const cellBox = await cell.boundingBox();
+    expect(labelBox).not.toBeNull();
+    expect(beansBox).not.toBeNull();
+    expect(cellBox).not.toBeNull();
+    const l = labelBox!;
+    const b = beansBox!;
+    const c = cellBox!;
+    expect(l.height).toBeLessThanOrEqual(20);
+    const centre = l.y + l.height / 2;
+    expect(centre).toBeGreaterThanOrEqual(b.y);
+    expect(centre).toBeLessThanOrEqual(b.y + b.height);
+    expect(l.x).toBeGreaterThan(b.x + b.width);
+    expect(l.x + l.width).toBeLessThanOrEqual(c.x + c.width);
+  });
+
+  test("pads the detail 24 px on phone and 48 px on desktop", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Pad`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    if (testInfo.project.name === "phone") {
+      await expect(detail).toHaveCSS("padding-left", "24px");
+      await expect(detail).toHaveCSS("padding-right", "24px");
+      await expect(detail).toHaveCSS("padding-bottom", "24px");
+    } else {
+      await expect(detail).toHaveCSS("padding-top", "48px");
+      await expect(detail).toHaveCSS("padding-right", "48px");
+      await expect(detail).toHaveCSS("padding-bottom", "48px");
+      await expect(detail).toHaveCSS("padding-left", "48px");
+    }
+  });
+
+  test("shows Bean · Origin in body-md, not body-sm", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Bean`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    await expect(
+      detail.getByText("Santos · Brazil", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      detail.getByText("Santos · Brazil", { exact: true }),
+    ).toHaveCSS("font-size", "15px");
+    await expect(detail.locator(".rating-text")).toHaveCSS("font-size", "13px");
+  });
+
+  test("shows the brew name in headline-md on phone and headline-lg on desktop", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Name`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const heading = page.locator("app-brew-detail-dialog h2.name");
+    await expect(heading).toHaveText(name);
+    await expect(heading).toHaveCSS(
+      "font-size",
+      testInfo.project.name === "phone" ? "30px" : "40px",
+    );
+  });
+
+  test("puts Delete and Edit brew in one row at equal width on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Act`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    const actions = await detail.locator(".actions").boundingBox();
+    const del = await detail
+      .getByRole("button", { name: "Delete", exact: true })
+      .boundingBox();
+    const edit = await detail
+      .getByRole("button", { name: "Edit brew", exact: true })
+      .boundingBox();
+    expect(actions).not.toBeNull();
+    expect(del).not.toBeNull();
+    expect(edit).not.toBeNull();
+    const a = actions!;
+    const d = del!;
+    const e = edit!;
+    expect(Math.abs(d.y - e.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x - (d.x + d.width) - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.width - e.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.x - a.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps Delete left and Edit brew right at their own widths on desktop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Act`);
+    await createBrew(page, name, 2);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await dialogOpened(page.locator("mat-dialog-container"));
+
+    const detail = page.locator("app-brew-detail-dialog");
+    const actions = await detail.locator(".actions").boundingBox();
+    const del = await detail
+      .getByRole("button", { name: "Delete", exact: true })
+      .boundingBox();
+    const edit = await detail
+      .getByRole("button", { name: "Edit brew", exact: true })
+      .boundingBox();
+    expect(actions).not.toBeNull();
+    expect(del).not.toBeNull();
+    expect(edit).not.toBeNull();
+    const a = actions!;
+    const d = del!;
+    const e = edit!;
+    expect(Math.abs(d.y - e.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(d.x - a.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
+    expect(e.x - (d.x + d.width)).toBeGreaterThan(100);
   });
 });

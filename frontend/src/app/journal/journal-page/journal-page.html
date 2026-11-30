@@ -140,6 +140,7 @@
                   <app-brew-card
                     [brew]="brew"
                     [highlighted]="brew.id === store.highlightId()"
+                    (open)="openDetail($event)"
                     (edit)="openEdit($event, 'menu')"
                     (delete)="openDelete($event, 'menu')"
                   />
