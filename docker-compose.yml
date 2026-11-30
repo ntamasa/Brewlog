@@ -28,6 +28,11 @@ services:
     ports:
       - "8081:80"
     depends_on: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/methods"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   brewlog-data:
