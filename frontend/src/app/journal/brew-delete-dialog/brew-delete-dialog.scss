@@ -1,6 +1,6 @@
 :host {
   display: block;
-  padding: var(--spacing-lg);
+  padding: var(--spacing-xl);
 }
 
 .icon-circle {
@@ -11,13 +11,18 @@
   border-radius: 50%;
   background: var(--color-error-soft);
   color: var(--color-error);
+  margin-bottom: var(--spacing-lg);
+}
+
+.description {
+  margin-top: var(--spacing-sm);
 }
 
 .summary {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  margin: var(--spacing-md) 0;
+  margin-top: var(--spacing-lg);
   padding: var(--spacing-md);
   background: var(--color-neutral);
   border: 1px solid var(--color-outline);
@@ -34,10 +39,14 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-sm);
-  margin-top: var(--spacing-lg);
+  margin-top: var(--spacing-xl);
 }
 
 @media (max-width: 767px) {
+  :host {
+    padding: var(--spacing-lg);
+  }
+
   .actions {
     flex-direction: column-reverse;
   }
@@ -51,6 +60,7 @@
   display: flex;
   gap: var(--spacing-sm);
   align-items: flex-start;
+  margin-top: var(--spacing-lg);
   padding: var(--spacing-md);
   background: var(--color-error-soft);
   color: var(--color-error);
