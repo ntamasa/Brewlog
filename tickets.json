@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them:\n- Constraints, Repository and tooling, Prerequisites and CI: story BREW-4. Its later Lombok sentence of Repository and tooling is quoted in BREW-136.\n- Frontend: every story with UI work, except BREW-4, whose frontend subtasks are Done, BREW-17, whose open subtasks don't need it, BREW-32, which has it in its subtask BREW-34, BREW-138, which doesn't need it, and BREW-36 and BREW-57, which point to BREW-40 and BREW-80 for it.\n- Overlay focus, Brew form focus return, Brew delete and Closing blocked during a change: in the stories that use them. BREW-36 points to BREW-40 for Brew form focus return, and BREW-80 to BREW-138 for Closing blocked during a change.\n- UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`). Its later \"Focus rings\" and \"Icon build script\" bullets are quoted in BREW-93 and BREW-91. Its busy and blocked bullets are quoted in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"). The two lines that changed since are quoted in story BREW-138.\n- Form fields: subtask BREW-100 (`jira.mjs read BREW-100`), which also adds the field classes that UI implementation → Shared helpers now lists. Its later disabled-field bullets are written out in BREW-105.\n- Backend: subtasks BREW-37 and BREW-67. The other open backend subtasks point to BREW-37 for it.\n- Data model: story BREW-17, and in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`).\n- Deployment: BREW-89.\n- Seams and tests: BREW-10. Its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them.\n- Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
+        "text": "## Technical design\n\nShared sections below. The others, and the spec's Constraints, are in the issues that use them. Constraints, Repository and tooling, Prerequisites and CI: story BREW-4 (the later Lombok sentence is quoted in BREW-136; the e2e config and e2e CI lines changed by E2E stability are quoted in BREW-49's subtask \"E2E: no retries, traces kept on failure, CI uploads them\"). Frontend: every story with UI work, except BREW-4 (frontend subtasks Done), BREW-17 (open subtasks don't need it), BREW-32 (in its subtask BREW-34), BREW-138 (doesn't need it), and BREW-36 and BREW-57, which point to BREW-40 and BREW-80 for it. Overlay focus, Brew form focus return, Brew delete, Closing blocked during a change and E2E stability: in the stories that use them; BREW-36 points to BREW-40 for Brew form focus return, BREW-80 to BREW-138 for Closing blocked during a change. UI implementation: subtask BREW-87 (`jira.mjs read BREW-87`); its later \"Focus rings\" and \"Icon build script\" bullets are quoted in BREW-93 and BREW-91, its busy and blocked bullets in BREW-105 (\"Busy and blocked look\", \"Spinner\") and BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), and the two lines that changed since in story BREW-138. Form fields: subtask BREW-100, which also adds the field classes that UI implementation → Shared helpers now lists; its later disabled-field bullets are written out in BREW-105. Backend: subtasks BREW-37 and BREW-67; the other open backend subtasks point to BREW-37. Data model: story BREW-17, and in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89. Seams and tests: BREW-10; its R48, R49, R55 and R56 rows, and the R52 and R54 parts of its integration row (BREW-134, BREW-135, BREW-79), are written out in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46 and BREW-69."
       },
       {
         "from": "spec.md",
@@ -1879,7 +1879,8 @@
       ],
       "blockedBy": [
         "S8.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S8.5",
@@ -2332,6 +2333,10 @@
         {
           "from": "spec.md",
           "heading": "Overlay focus"
+        },
+        {
+          "from": "spec.md",
+          "heading": "E2E stability"
         }
       ],
       "blockedBy": [
@@ -2396,6 +2401,51 @@
       ],
       "blockedBy": [
         "S12.2"
+      ]
+    },
+    {
+      "id": "S12.4",
+      "type": "subtask",
+      "key": "BREW-144",
+      "parent": "S12",
+      "summary": "E2E: no retries, traces kept on failure, CI uploads them",
+      "description": [
+        {
+          "file": "tickets/S12.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.3"
+      ]
+    },
+    {
+      "id": "S12.5",
+      "type": "subtask",
+      "key": "BREW-145",
+      "parent": "S12",
+      "summary": "Diagnose the phone timeouts after the backend restart; isolate the restart check if not reproduced",
+      "description": [
+        {
+          "file": "tickets/S12.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.4"
+      ]
+    },
+    {
+      "id": "S12.6",
+      "type": "subtask",
+      "key": "BREW-146",
+      "parent": "S12",
+      "summary": "Diagnose the journal focus test that fails in full runs",
+      "description": [
+        {
+          "file": "tickets/S12.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.5"
       ]
     },
     {
