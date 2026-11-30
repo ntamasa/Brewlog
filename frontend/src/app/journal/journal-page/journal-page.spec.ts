@@ -1632,6 +1632,19 @@ describe('JournalPage focus after the brew form closes', () => {
         await waitForDialogClosed();
         await expectFocusOn(() => buttonWithText(element, 'Brew 2'));
       });
+
+      it('the detail pane is 640 px wide and at most the screen wide', async () => {
+        await openDetailFrom(listOf(SAVED), 'Kenyan Morning');
+
+        await vi.waitFor(() =>
+          expect(document.querySelector('mat-dialog-container')).not.toBeNull(),
+        );
+        const pane = must(document.body, 'mat-dialog-container').closest<HTMLElement>(
+          '.cdk-overlay-pane',
+        );
+        expect(pane?.style.width).toBe('640px');
+        expect(pane?.style.maxWidth).toBe('100vw');
+      });
     });
 
     describe('negative', () => {
@@ -1950,6 +1963,18 @@ describe('JournalPage delete a brew', () => {
   });
 
   describe('negative', () => {
+    it('the "Delete this brew?" pane keeps its 480 px width and has no max width', async () => {
+      const { loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+      const pane = must(document.body, 'mat-dialog-container').closest<HTMLElement>(
+        '.cdk-overlay-pane',
+      );
+      expect(pane?.style.width).toBe('480px');
+      expect(pane?.style.maxWidth).toBe('');
+    });
+
     it('a 404 closes the dialog with the alert toast "This brew no longer exists", never "Brew deleted", and reloads page 1 with focus on the heading', async () => {
       const { harness, element, loader } = await openJournal('/journal', answer([SAVED], 1, 1, 1));
       await chooseDeleteFor(loader, 'Kenyan Morning');
