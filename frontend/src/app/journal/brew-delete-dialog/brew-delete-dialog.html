@@ -4,8 +4,11 @@
 <h2 class="t-headline-md">Delete this brew?</h2>
 <p class="muted">It will be permanently removed from your journal. This can’t be undone.</p>
 <div class="summary">
-  <p class="t-headline-sm">{{ name }}</p>
-  <p class="t-body-sm muted">{{ summary }}</p>
+  <mat-icon class="icon method-icon" [svgIcon]="methodIcon" aria-hidden="true" />
+  <div>
+    <p class="t-headline-sm">{{ name }}</p>
+    <p class="t-body-sm muted">{{ summary }}</p>
+  </div>
 </div>
 @if (state() === 'error') {
   <div class="banner-error" role="alert" tabindex="-1">

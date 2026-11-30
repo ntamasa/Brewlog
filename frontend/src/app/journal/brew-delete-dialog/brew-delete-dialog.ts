@@ -26,6 +26,7 @@ export class BrewDeleteDialog {
   readonly state = signal<'default' | 'deleting' | 'error'>('default');
   protected readonly summary = `${this.brew.method.name} · ${ROAST_LABELS[this.brew.roast]} · ${formatDate(this.brew.brewDate)}`;
   protected readonly name = this.brew.name;
+  protected readonly methodIcon = this.brew.method.iconKey;
 
   protected deleteBrew(): void {
     if (this.state() === 'deleting') return;
