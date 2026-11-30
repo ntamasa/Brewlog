@@ -680,4 +680,44 @@ test.describe("journal delete brew", () => {
       dialog.getByRole("button", { name: "Delete brew" }),
     ).not.toBeFocused();
   });
+
+  test("returns keyboard focus to the card's Actions button after Esc and after Keep brew", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`K ${testInfo.project.name} Keep me`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    const menu = page.getByRole("button", { name: `Actions for ${name}` });
+    const openDeleteByKeyboard = async () => {
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: "Delete brew" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("button", { name: "Keep brew" }),
+      ).toBeFocused();
+    };
+    const bodyIsFocused = () =>
+      page.evaluate(() => document.activeElement === document.body);
+
+    await openDeleteByKeyboard();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("heading", { name: "Delete this brew?" }),
+    ).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+
+    await openDeleteByKeyboard();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Delete this brew?" }),
+    ).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+    await expect(
+      page.locator("app-brew-card").filter({ hasText: name }),
+    ).toHaveCount(1);
+  });
 });

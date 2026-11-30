@@ -1550,7 +1550,7 @@ describe('JournalPage delete a brew', () => {
   }
 
   function clickBackdrop(): void {
-    must(document.body, '.cdk-overlay-backdrop').click();
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
   }
 
   async function expectFocusOn(target: () => Element): Promise<void> {
@@ -1705,6 +1705,104 @@ describe('JournalPage delete a brew', () => {
 
       http.expectOne(DELETE_37).flush(null, { status: 204, statusText: 'No Content' });
       await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+    });
+  });
+
+  describe('focus after closing without deleting', () => {
+    function menuOf(name: string): HTMLElement {
+      return must(document.body, `[aria-label="Actions for ${name}"]`);
+    }
+
+    async function expectDialogClosed(): Promise<void> {
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    }
+
+    describe('happy path', () => {
+      it('"Keep brew" sends no DELETE, reloads nothing and moves focus to the ⋮ of the card the dialog was opened from', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone({ method: 'DELETE' });
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('Esc closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        pressEscape();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('a backdrop click closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        clickBackdrop();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+    });
+
+    describe('negative', () => {
+      it('"Keep brew" on the dialog opened from the second card moves focus to that card\'s ⋮, not the first', async () => {
+        const { harness, loader } = await openJournal(
+          '/journal',
+          answer([BREW_37, brewAt(38)], 1, 1, 2),
+        );
+        await chooseDeleteFor(loader, 'Brew 38');
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Brew 38'));
+        expect(document.activeElement).not.toBe(menuOf('Kenyan Morning'));
+      });
+
+      it('"Keep brew" after a failed DELETE closes without a reload or toast and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Delete brew').click();
+        await settle(harness);
+        http.expectOne(DELETE_37).flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle(harness);
+        expect(dialog().textContent).toContain('Couldn’t delete this brew');
+
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        expect(toaster.show).not.toHaveBeenCalled();
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('Esc after a failed DELETE closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Delete brew').click();
+        await settle(harness);
+        http.expectOne(DELETE_37).flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle(harness);
+        expect(dialog().textContent).toContain('Couldn’t delete this brew');
+
+        pressEscape();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
     });
   });
 });
