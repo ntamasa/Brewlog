@@ -18,6 +18,7 @@ export class JournalToolbar {
   sort = output<SortKey>();
   methods = input.required<BrewMethod[]>();
   filter = output<Partial<BrewQuery>>();
+  openFilters = output<void>();
 
   protected readonly sortedMethods = computed(() => methodsAz(this.methods()));
 
