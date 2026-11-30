@@ -26,6 +26,12 @@ describe('app routes', () => {
     expect(page).toBeInstanceOf(JournalPage);
   });
 
+  it('loads JournalPage lazily for /journal', async () => {
+    const entry = routes.find((route) => route.path === 'journal');
+    expect(entry?.component).toBeUndefined();
+    expect(await entry?.loadComponent?.()).toBe(JournalPage);
+  });
+
   it('redirects an unknown path to the root and renders LandingPage', async () => {
     const harness = await RouterTestingHarness.create();
     const page = await harness.navigateByUrl('/does-not-exist', LandingPage);
