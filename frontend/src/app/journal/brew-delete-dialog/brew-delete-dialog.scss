@@ -1,0 +1,99 @@
+:host {
+  display: block;
+  padding: var(--spacing-xl);
+}
+
+.icon-circle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-error-soft);
+  color: var(--color-error);
+  margin-bottom: var(--spacing-lg);
+}
+
+// mat-dialog-title (it names the alertdialog, R27) brings Material's title box and type: undo them
+h2.mat-mdc-dialog-title {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-family: var(--font-headline-md), Georgia, serif;
+  font-size: var(--text-headline-md);
+  font-weight: var(--font-weight-headline-md);
+  line-height: 1.15;
+  letter-spacing: inherit;
+}
+
+h2.mat-mdc-dialog-title::before {
+  content: none;
+}
+
+.description {
+  margin-top: var(--spacing-sm);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--color-neutral);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+}
+
+.summary .method-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--color-tertiary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-xl);
+}
+
+@media (max-width: 767px) {
+  :host {
+    padding: var(--spacing-lg);
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}
+
+.banner-error {
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: flex-start;
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+  border-radius: var(--radius-sm);
+  border-left: 2px solid var(--color-error);
+  font-size: var(--text-body-sm);
+}
+
+.banner-error .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.banner-error strong {
+  display: block;
+  font-size: var(--text-label-md);
+  font-weight: var(--font-weight-title-md);
+  margin-bottom: var(--spacing-xxs);
+}

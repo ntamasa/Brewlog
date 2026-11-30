@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BrewApi } from './brew-api';
 import { Brew, BrewPage, DEFAULT_QUERY } from './models';
@@ -139,5 +139,41 @@ describe('BrewApi.patch', () => {
     req.flush(patched);
 
     expect(result).toEqual(patched);
+  });
+});
+
+describe('BrewApi.delete', () => {
+  let api: BrewApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(BrewApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends DELETE to /api/brews/{id} and completes on 204', () => {
+    let completed = false;
+    api.delete(37).subscribe({ complete: () => (completed = true) });
+
+    const req = http.expectOne({ method: 'DELETE', url: '/api/brews/37' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes a 404 on to the caller as an error with its status', () => {
+    let status: number | undefined;
+    api.delete(37).subscribe({ error: (err: HttpErrorResponse) => (status = err.status) });
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/brews/37' })
+      .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+
+    expect(status).toBe(404);
   });
 });

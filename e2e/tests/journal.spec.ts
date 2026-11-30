@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { uniqueName } from "./support";
 
 test.describe("journal search", () => {
@@ -443,5 +443,437 @@ test.describe("journal card menu position", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+});
+
+// BREW-39: delete a brew from the card menu
+test.describe("journal delete brew", () => {
+  async function createBrew(page: Page, name: string): Promise<void> {
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const otherId = methods.find((method) => method.name === "Other")?.id;
+    expect(otherId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const response = await page.request.post("/api/brews", {
+      data: {
+        name,
+        beanName: "Santos",
+        origin: "Brazil",
+        methodId: otherId,
+        roast: "LIGHT",
+        rating: 5,
+        brewDate: today,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+  }
+
+  // MatDialog adds mdc-dialog--open one frame after the dialog is attached, then runs
+  // a 150 ms transform and opacity transition: wait for the class, then for no running animation
+  async function dialogOpened(dialog: Locator): Promise<void> {
+    await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
+      )
+      .toBe(0);
+  }
+
+  // the 24 px between the trash circle and the title, and the 8 px between the title and the text
+  async function titleGapsHold(dialog: Locator): Promise<boolean> {
+    const circle = await dialog.locator(".icon-circle").boundingBox();
+    const title = await dialog.locator("h2").boundingBox();
+    const description = await dialog.locator(".description").boundingBox();
+    return (
+      circle !== null &&
+      title !== null &&
+      description !== null &&
+      Math.abs(title.y - (circle.y + circle.height) - 24) <= 1 &&
+      Math.abs(description.y - (title.y + title.height) - 8) <= 1
+    );
+  }
+
+  test("deletes a brew from its card menu, shows the toast and no card with that name remains", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Delete me`);
+    await createBrew(page, name);
+
+    await page.goto("/journal");
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    await page
+      .locator("mat-dialog-container")
+      .getByRole("button", { name: "Delete brew" })
+      .click();
+
+    await expect(page.getByText("Brew deleted")).toBeVisible();
+    await expect(
+      page.locator("app-brew-card").filter({ hasText: name }),
+    ).toHaveCount(0);
+  });
+
+  test("holds Deleting… busy and blocks Keep brew while the DELETE is in flight", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`D ${testInfo.project.name} Deleting`);
+    await createBrew(page, name);
+    // Hold the DELETE 2.5 s, then let it reach the real backend.
+    await page.route("**/api/brews/*", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.continue();
+    });
+
+    await page.goto("/journal");
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await dialog.getByRole("button", { name: "Delete brew" }).click();
+
+    const deleting = dialog.getByRole("button", { name: "Deleting…" });
+    await expect(deleting).toHaveCSS("background-color", "rgb(163, 48, 42)");
+    await expect(deleting).toHaveCSS("color", "rgb(250, 246, 238)");
+    await expect(deleting).toHaveCSS("opacity", "0.75");
+    await expect(deleting).toHaveCSS("cursor", "progress");
+    await expect(deleting.locator(".spinner")).toHaveCSS("width", "16px");
+    await expect(deleting.locator(".spinner")).toHaveCSS("height", "16px");
+    await expect(deleting.locator(".spinner")).toHaveCSS(
+      "border-top-color",
+      "rgb(250, 246, 238)",
+    );
+
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    await expect(keep).toHaveCSS("opacity", "0.75");
+    await expect(keep).toHaveCSS("cursor", "default");
+    await expect(keep).toHaveCSS("pointer-events", "none");
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+
+    await expect(page.getByText("Brew deleted")).toBeVisible();
+  });
+
+  test("gives the summary box the ivory fill and the method icon", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Look`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const summary = page.locator("mat-dialog-container .summary");
+    const icon = summary.locator("mat-icon");
+    await expect(summary).toHaveCSS("background-color", "rgb(247, 242, 233)");
+    await expect(summary).toHaveCSS("display", "flex");
+    await expect(icon).toHaveCSS("width", "32px");
+    await expect(icon).toHaveCSS("height", "32px");
+    await expect(icon).toHaveCSS("color", "rgb(180, 83, 42)");
+  });
+
+  test("does not keep the white summary fill or lose the method icon", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Icon`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const summary = page.locator("mat-dialog-container .summary");
+    await expect(summary).toBeVisible();
+    await expect(summary).not.toHaveCSS(
+      "background-color",
+      "rgb(255, 253, 248)",
+    );
+    await expect(summary.locator("mat-icon")).toHaveCount(1);
+  });
+
+  test("stacks the delete dialog's actions full width on phone, Delete brew on top", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const actions = dialog.locator(".actions");
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    const del = dialog.getByRole("button", { name: "Delete brew" });
+    const layout = async () => {
+      const a = await actions.boundingBox();
+      const k = await keep.boundingBox();
+      const d = await del.boundingBox();
+      return a && k && d ? { a, k, d } : null;
+    };
+
+    await expect(actions).toHaveCSS("flex-direction", "column-reverse");
+    await dialogOpened(dialog);
+    const l = (await layout())!;
+    expect(l.d.y + l.d.height).toBeLessThanOrEqual(l.k.y);
+    expect(Math.abs(l.k.width - l.a.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.d.width - l.a.width)).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the delete dialog's actions a right-aligned row on desktop, Keep brew then Delete brew", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const actions = dialog.locator(".actions");
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    const del = dialog.getByRole("button", { name: "Delete brew" });
+    const layout = async () => {
+      const a = await actions.boundingBox();
+      const k = await keep.boundingBox();
+      const d = await del.boundingBox();
+      return a && k && d ? { a, k, d } : null;
+    };
+
+    await expect(actions).toHaveCSS("flex-direction", "row");
+    await dialogOpened(dialog);
+    const l = (await layout())!;
+    expect(Math.abs(l.k.y - l.d.y)).toBeLessThanOrEqual(1);
+    expect(l.d.x).toBeGreaterThanOrEqual(l.k.x + l.k.width);
+    expect(
+      Math.abs(l.d.x + l.d.width - (l.a.x + l.a.width)),
+    ).toBeLessThanOrEqual(1);
+    expect(l.k.x - l.a.x).toBeGreaterThan(1);
+  });
+
+  test("keeps focus on Keep brew, not on Delete brew shown on top, on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`A ${testInfo.project.name} Actions`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await expect(
+      dialog.getByRole("button", { name: "Keep brew" }),
+    ).toBeFocused();
+    await expect(
+      dialog.getByRole("button", { name: "Delete brew" }),
+    ).not.toBeFocused();
+  });
+
+  test("returns keyboard focus to the card's Actions button after Esc and after Keep brew", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`K ${testInfo.project.name} Keep me`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    const menu = page.getByRole("button", { name: `Actions for ${name}` });
+    const openDeleteByKeyboard = async () => {
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: "Delete brew" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("button", { name: "Keep brew" }),
+      ).toBeFocused();
+    };
+    const bodyIsFocused = () =>
+      page.evaluate(() => document.activeElement === document.body);
+
+    await openDeleteByKeyboard();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("heading", { name: "Delete this brew?" }),
+    ).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+
+    await openDeleteByKeyboard();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Delete this brew?" }),
+    ).toBeHidden();
+    await expect(menu).toBeFocused();
+    expect(await bodyIsFocused()).toBe(false);
+    await expect(
+      page.locator("app-brew-card").filter({ hasText: name }),
+    ).toHaveCount(1);
+  });
+
+  test("gives the delete dialog 32 px padding and the design gaps between its parts on desktop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-delete-dialog");
+    await expect(host).toHaveCSS("padding-top", "32px");
+    await expect(host).toHaveCSS("padding-right", "32px");
+    await expect(host).toHaveCSS("padding-bottom", "32px");
+    await expect(host).toHaveCSS("padding-left", "32px");
+    await expect(dialog.locator(".icon-circle")).toHaveCSS(
+      "margin-bottom",
+      "24px",
+    );
+    await expect(dialog.locator(".description")).toHaveCSS("margin-top", "8px");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-top", "24px");
+    await expect(dialog.locator(".actions")).toHaveCSS("margin-top", "32px");
+    await expect.poll(() => titleGapsHold(dialog)).toBe(true);
+  });
+
+  test("gives the delete dialog 24 px padding and the same gaps on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-delete-dialog");
+    await expect(host).toHaveCSS("padding-top", "24px");
+    await expect(host).toHaveCSS("padding-left", "24px");
+    await expect(dialog.locator(".icon-circle")).toHaveCSS(
+      "margin-bottom",
+      "24px",
+    );
+    await expect(dialog.locator(".description")).toHaveCSS("margin-top", "8px");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-top", "24px");
+    await expect(dialog.locator(".actions")).toHaveCSS("margin-top", "32px");
+    await expect.poll(() => titleGapsHold(dialog)).toBe(true);
+  });
+
+  test("gives the failed-delete banner 24 px above it on both projects", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+    await page.route("**/api/brews/*", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await route.fulfill({ status: 503 });
+    });
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await dialog.getByRole("button", { name: "Delete brew" }).click();
+    await expect(dialog.getByText("Couldn’t delete this brew")).toBeVisible();
+    await expect(dialog.locator(".banner-error")).toHaveCSS(
+      "margin-top",
+      "24px",
+    );
+  });
+
+  test("removes the 16 px gap under the summary box and the 24 px desktop padding", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`S ${testInfo.project.name} Spacing`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    await expect(dialog.locator(".summary")).toHaveCSS("margin-bottom", "0px");
+    if (testInfo.project.name === "desktop") {
+      await expect(dialog.locator("app-brew-delete-dialog")).not.toHaveCSS(
+        "padding-top",
+        "24px",
+      );
+    }
+  });
+
+  test("names the delete dialog by its title and describes it by its text", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`A ${testInfo.project.name} Aria`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.getByRole("alertdialog", { name: "Delete this brew?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription(
+      "It will be permanently removed from your journal. This can’t be undone.",
+    );
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+  });
+
+  test("keeps the title's look with Material's title box and type undone", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`A ${testInfo.project.name} Title`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+
+    const dialog = page.locator("mat-dialog-container");
+    const h2 = dialog.locator("h2");
+    const description = dialog.locator(".description");
+    await dialogOpened(dialog);
+
+    await expect(h2).toHaveClass(/\bmat-mdc-dialog-title\b/);
+    await expect(h2).toHaveCSS("padding-top", "0px");
+    await expect(h2).toHaveCSS("padding-right", "0px");
+    await expect(h2).toHaveCSS("padding-bottom", "0px");
+    await expect(h2).toHaveCSS("padding-left", "0px");
+    await expect(h2).toHaveCSS("margin-top", "0px");
+    await expect(h2).toHaveCSS("margin-bottom", "0px");
+    await expect(h2).toHaveCSS("font-size", "30px");
+    await expect(h2).toHaveCSS("font-weight", "600");
+    await expect(h2).toHaveCSS("line-height", "34.5px");
+    await expect(h2).toHaveCSS("font-family", /Cormorant Garamond/);
+    expect(
+      await h2.evaluate((el) => getComputedStyle(el, "::before").content),
+    ).toBe("none");
+    expect(await h2.evaluate((el) => getComputedStyle(el).letterSpacing)).toBe(
+      await description.evaluate((el) => getComputedStyle(el).letterSpacing),
+    );
+
+    const titleBox = await h2.boundingBox();
+    const textBox = await description.boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(textBox).not.toBeNull();
+    expect(Math.abs(titleBox!.x - textBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(titleBox!.height - 34.5)).toBeLessThanOrEqual(1);
   });
 });

@@ -1468,3 +1468,383 @@ describe('JournalPage focus after the brew form closes', () => {
     });
   });
 });
+
+describe('JournalPage delete a brew', () => {
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+    router = TestBed.inject(Router);
+  });
+
+  const BREW_37: Brew = { ...SAVED, id: 37 };
+  const LIST = (page: number): string => `/api/brews?sort=NEWEST&page=${page}`;
+  const DELETE_37 = { method: 'DELETE', url: '/api/brews/37' };
+
+  function answer(items: Brew[], pageNumber: number, totalPages: number, total: number): BrewPage {
+    return {
+      items,
+      page: pageNumber,
+      totalPages,
+      matchingCount: total,
+      totalCount: total,
+    };
+  }
+
+  function twelveBrews(firstId: number): Brew[] {
+    return Array.from({ length: 12 }, (_, i) => brewAt(firstId + i));
+  }
+
+  async function openJournal(
+    url: string,
+    first: BrewPage,
+  ): Promise<{ harness: RouterTestingHarness; element: HTMLElement; loader: HarnessLoader }> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, JournalPage);
+    http.expectOne(LIST(first.page)).flush(first);
+    await harness.fixture.whenStable();
+    return {
+      harness,
+      element: harness.fixture.nativeElement,
+      loader: TestbedHarnessEnvironment.loader(harness.fixture),
+    };
+  }
+
+  async function chooseDeleteFor(loader: HarnessLoader, name: string): Promise<void> {
+    const menu = await loader.getHarness(
+      MatMenuHarness.with({ selector: `[aria-label="Actions for ${name}"]` }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Delete brew' });
+  }
+
+  function dialog(): HTMLElement {
+    return must(document.body, 'mat-dialog-container');
+  }
+
+  async function settle(harness: RouterTestingHarness): Promise<void> {
+    await harness.fixture.whenStable();
+  }
+
+  function pressEscape(): void {
+    // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    Object.defineProperty(event, 'keyCode', { value: 27 });
+    dialog().dispatchEvent(event);
+  }
+
+  function clickBackdrop(): void {
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
+  }
+
+  async function expectFocusOn(target: () => Element): Promise<void> {
+    await vi.waitFor(() => expect(document.activeElement).toBe(target()));
+    expect(document.activeElement).not.toBe(document.body);
+  }
+
+  describe('happy path', () => {
+    it('Delete brew on page 4 with 204 shows "Brew deleted", reloads page 4, then page 3 when page 4 is empty, and the URL moves to page 3', async () => {
+      const { harness, loader } = await openJournal('/journal?page=4', answer([BREW_37], 4, 4, 37));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http.expectOne(DELETE_37).flush(null, { status: 204, statusText: 'No Content' });
+      await settle(harness);
+
+      await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+      http.expectOne(LIST(4)).flush(answer([], 4, 3, 36));
+      await settle(harness);
+      http.expectOne(LIST(3)).flush(answer(twelveBrews(100), 3, 3, 36));
+      await settle(harness);
+
+      await vi.waitFor(() => expect(router.url).toContain('page=3'));
+    });
+
+    it('Delete brew on page 2 reloads page 2 and keeps the URL on page 2', async () => {
+      const { harness, loader } = await openJournal(
+        '/journal?page=2',
+        answer(twelveBrews(1), 2, 2, 24),
+      );
+      await chooseDeleteFor(loader, 'Brew 1');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http
+        .expectOne({ method: 'DELETE', url: '/api/brews/1' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+
+      http.expectOne(LIST(2)).flush(answer(twelveBrews(13).slice(0, 11), 2, 2, 23));
+      await settle(harness);
+
+      expect(router.url).toContain('page=2');
+    });
+
+    it('the card\'s "Delete brew" opens "Delete this brew?" as an alertdialog with focus on "Keep brew"', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      expect(dialog().getAttribute('role')).toBe('alertdialog');
+      expect(dialog().textContent).toContain('Delete this brew?');
+      await expectFocusOn(() => buttonWithText(dialog(), 'Keep brew'));
+    });
+
+    it('marks "Delete this brew?" as a modal alertdialog named by its title and described by its text', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      expect(dialog().getAttribute('role')).toBe('alertdialog');
+      expect(dialog().getAttribute('aria-modal')).toBe('true');
+      expect(dialog().getAttribute('aria-labelledby')).toBe('del-title');
+      expect(dialog().getAttribute('aria-describedby')).toBe('del-desc');
+    });
+
+    it('gives the title and the text the ids the dialog names and describes itself by', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      const title = document.getElementById('del-title');
+      expect(title?.tagName).toBe('H2');
+      expect(dialog().contains(title)).toBe(true);
+      expect(title?.classList.contains('mat-mdc-dialog-title')).toBe(true);
+      expect(title?.classList.contains('t-headline-md')).toBe(true);
+      expect(title?.textContent?.trim()).toBe('Delete this brew?');
+
+      const text = document.getElementById('del-desc');
+      expect(text?.tagName).toBe('P');
+      expect(dialog().contains(text)).toBe(true);
+      expect(text?.textContent?.trim()).toBe(
+        'It will be permanently removed from your journal. This can’t be undone.',
+      );
+    });
+
+    it('does not give the delete dialog an aria-label, so the title stays its name', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      await settle(harness);
+
+      expect(dialog().hasAttribute('aria-label')).toBe(false);
+      expect(document.querySelectorAll('#del-title')).toHaveLength(1);
+      expect(document.querySelectorAll('#del-desc')).toHaveLength(1);
+      expect(dialog().querySelectorAll('.mat-mdc-dialog-title')).toHaveLength(1);
+    });
+
+    it('after a 204 on page 1, the list reloads without the brew and focus moves to the heading "Your brews" once it is in', async () => {
+      const { harness, element, loader } = await openJournal('/journal', answer([SAVED], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http.expectOne({ method: 'DELETE', url: '/api/brews/7' }).flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+      await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+
+      const reload = http.expectOne(LIST(1));
+      await settle(harness);
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
+      reload.flush(answer([brewAt(2), brewAt(3)], 1, 1, 2));
+      await settle(harness);
+
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+  });
+
+  describe('negative', () => {
+    it('a 404 closes the dialog with the alert toast "This brew no longer exists", never "Brew deleted", and reloads page 1 with focus on the heading', async () => {
+      const { harness, element, loader } = await openJournal('/journal', answer([SAVED], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http
+        .expectOne({ method: 'DELETE', url: '/api/brews/7' })
+        .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+      await settle(harness);
+
+      await vi.waitFor(() =>
+        expect(toaster.show).toHaveBeenCalledWith('This brew no longer exists', 'alert'),
+      );
+      expect(toaster.show).toHaveBeenCalledTimes(1);
+      expect(toaster.show).not.toHaveBeenCalledWith('Brew deleted');
+      http.expectOne(LIST(1)).flush(answer([brewAt(2), brewAt(3)], 1, 1, 2));
+      await settle(harness);
+
+      await expectFocusOn(() => must(element, 'h1'));
+    });
+
+    it('a 404 on the only brew of page 4 reloads page 4, then page 3, and moves the URL to page 3', async () => {
+      const { harness, loader } = await openJournal('/journal?page=4', answer([BREW_37], 4, 4, 37));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http
+        .expectOne(DELETE_37)
+        .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+      await vi.waitFor(() =>
+        expect(toaster.show).toHaveBeenCalledWith('This brew no longer exists', 'alert'),
+      );
+
+      http.expectOne(LIST(4)).flush(answer([], 4, 3, 36));
+      await settle(harness);
+      http.expectOne(LIST(3)).flush(answer(twelveBrews(100), 3, 3, 36));
+      await settle(harness);
+
+      await vi.waitFor(() => expect(router.url).toContain('page=3'));
+    });
+
+    it('"Keep brew" sends no DELETE, reloads nothing and shows no toast', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Keep brew').click();
+
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+      await settle(harness);
+      http.expectNone({ method: 'DELETE' });
+      http.expectNone(LIST(1));
+      expect(toaster.show).not.toHaveBeenCalled();
+    });
+
+    it('before "Delete brew" is used, "Delete brew" has no focus and "Keep brew" is the only [cdkFocusInitial] in the dialog', async () => {
+      const { loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+
+      await expectFocusOn(() => buttonWithText(dialog(), 'Keep brew'));
+      expect(document.activeElement).not.toBe(buttonWithText(dialog(), 'Delete brew'));
+      const focusInitial = dialog().querySelectorAll('[cdkFocusInitial]');
+      expect(focusInitial).toHaveLength(1);
+      expect(focusInitial[0]).toBe(buttonWithText(dialog(), 'Keep brew'));
+    });
+
+    it('while the DELETE is in flight, Esc and a backdrop click leave the dialog open, and the 204 then closes it with "Brew deleted"', async () => {
+      const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+
+      pressEscape();
+      clickBackdrop();
+      await settle(harness);
+      expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+      expect(buttonWithText(dialog(), 'Deleting…')).toBeDefined();
+
+      http.expectOne(DELETE_37).flush(null, { status: 204, statusText: 'No Content' });
+      await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+    });
+  });
+
+  describe('focus after closing without deleting', () => {
+    function menuOf(name: string): HTMLElement {
+      return must(document.body, `[aria-label="Actions for ${name}"]`);
+    }
+
+    async function expectDialogClosed(): Promise<void> {
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    }
+
+    describe('happy path', () => {
+      it('"Keep brew" sends no DELETE, reloads nothing and moves focus to the ⋮ of the card the dialog was opened from', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone({ method: 'DELETE' });
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('Esc closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        pressEscape();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('a backdrop click closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        clickBackdrop();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+    });
+
+    describe('negative', () => {
+      it('"Keep brew" on the dialog opened from the second card moves focus to that card\'s ⋮, not the first', async () => {
+        const { harness, loader } = await openJournal(
+          '/journal',
+          answer([BREW_37, brewAt(38)], 1, 1, 2),
+        );
+        await chooseDeleteFor(loader, 'Brew 38');
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Brew 38'));
+        expect(document.activeElement).not.toBe(menuOf('Kenyan Morning'));
+      });
+
+      it('"Keep brew" after a failed DELETE closes without a reload or toast and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Delete brew').click();
+        await settle(harness);
+        http.expectOne(DELETE_37).flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle(harness);
+        expect(dialog().textContent).toContain('Couldn’t delete this brew');
+
+        buttonWithText(dialog(), 'Keep brew').click();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        expect(toaster.show).not.toHaveBeenCalled();
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+
+      it('Esc after a failed DELETE closes without a reload and moves focus to the ⋮ "Actions for Kenyan Morning"', async () => {
+        const { harness, loader } = await openJournal('/journal', answer([BREW_37], 1, 1, 1));
+        await chooseDeleteFor(loader, 'Kenyan Morning');
+        buttonWithText(dialog(), 'Delete brew').click();
+        await settle(harness);
+        http.expectOne(DELETE_37).flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle(harness);
+        expect(dialog().textContent).toContain('Couldn’t delete this brew');
+
+        pressEscape();
+        await expectDialogClosed();
+        await settle(harness);
+
+        http.expectNone(LIST(1));
+        await expectFocusOn(() => menuOf('Kenyan Morning'));
+      });
+    });
+  });
+});

@@ -73,6 +73,14 @@ public class BrewService {
         return toResponse(brewRepository.saveAndFlush(brew));
     }
 
+    @Transactional
+    public void delete(long id) {
+        if (!brewRepository.existsById(id)) {
+            throw new NotFoundException(ErrorCode.BREW_NOT_FOUND);
+        }
+        brewRepository.deleteById(id);
+    }
+
     @Transactional(readOnly = true)
     public BrewPage list(BrewQuery query) {
         Page<Brew> page = brewRepository.findAll(
