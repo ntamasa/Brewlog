@@ -254,8 +254,8 @@ describe('JournalToolbar on phone', () => {
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('#q-m')).not.toBeNull();
-    expect(element.querySelector('#q')).toBeNull();
+    expect(element.querySelector('.toolbar-mobile #q')).not.toBeNull();
+    expect(element.querySelector('label.field-label[for="q"]')).toBeNull();
     expect(element.querySelector('#f-method')).toBeNull();
     expect(element.querySelector('#f-roast')).toBeNull();
     expect(element.querySelector('#f-min')).toBeNull();

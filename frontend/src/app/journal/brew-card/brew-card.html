@@ -16,7 +16,11 @@
     </button>
   </div>
   <div>
-    <h3>{{ brew().name }}</h3>
+    <h3>
+      <button #nameButton type="button" class="stretched-link" (click)="open.emit(brew())">
+        {{ brew().name }}
+      </button>
+    </h3>
     <p class="t-body-sm muted">{{ brew().beanName }} · {{ brew().origin }}</p>
   </div>
   <div class="meta-row">
