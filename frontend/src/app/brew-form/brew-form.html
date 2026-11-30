@@ -1,6 +1,14 @@
 <header class="head">
   <h2 class="t-headline-md">{{ mode() === 'edit' ? 'Edit brew' : 'Log a brew' }}</h2>
-  <button matIconButton type="button" aria-label="Close without saving" (click)="requestClose()">
+  <button
+    matIconButton
+    type="button"
+    aria-label="Close without saving"
+    [disabled]="saving()"
+    disabledInteractive
+    [tabIndex]="saving() ? -1 : 0"
+    (click)="requestClose()"
+  >
     <mat-icon svgIcon="close" class="icon" aria-hidden="true"></mat-icon>
   </button>
 </header>
@@ -212,7 +220,15 @@
     </button>
     <button matButton="filled" type="button" (click)="discard()">Discard</button>
   } @else if (brewGone()) {
-    <button matButton="outlined" type="button" class="btn-secondary" (click)="closed.emit()">
+    <button
+      matButton="outlined"
+      type="button"
+      class="btn-secondary"
+      [disabled]="saving()"
+      disabledInteractive
+      [tabIndex]="saving() ? -1 : 0"
+      (click)="closeGone()"
+    >
       Close
     </button>
     <button
@@ -235,6 +251,9 @@
       matButton="outlined"
       type="button"
       class="btn-secondary"
+      [disabled]="saving()"
+      disabledInteractive
+      [tabIndex]="saving() ? -1 : 0"
       (click)="requestClose()"
     >
       Cancel

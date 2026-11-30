@@ -482,7 +482,7 @@ describe('BrewForm', () => {
     fixture.detectChanges();
   });
 
-  it('while the POST is in flight Cancel and the close button stay enabled, and Cancel asks Discard changes?', async () => {
+  it('while the POST is in flight Cancel and × are blocked, a click, Esc or backdrop closes nothing, and the 201 emits saved once', async () => {
     await fillValid();
     await addToJournal();
     const request = http.expectOne('/api/brews');
@@ -494,8 +494,48 @@ describe('BrewForm', () => {
       'button[aria-label="Close without saving"]',
     );
     for (const button of [cancel, close]) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
       expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.hasAttribute('aria-busy')).toBe(false);
+    }
+
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+    await (
+      await loader.getHarness(
+        MatButtonHarness.with({ selector: 'button[aria-label="Close without saving"]' }),
+      )
+    ).click();
+    fixture.nativeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(closed).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('footer.foot').textContent).not.toContain(
+      'Discard changes?',
+    );
+
+    request.flush(SAVED, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveBeenCalledWith(SAVED);
+  });
+
+  it('after the POST answers 503, Cancel and × are enabled again with tabindex 0, and Cancel asks Discard changes?', async () => {
+    await fillValid();
+    await addToJournal();
+    http.expectOne('/api/brews').flush({}, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const cancel: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'footer.foot button.btn-secondary',
+    );
+    const close: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label="Close without saving"]',
+    );
+    for (const button of [cancel, close]) {
       expect(button.hasAttribute('aria-disabled')).toBe(false);
+      expect(button.getAttribute('tabindex')).toBe('0');
     }
 
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
@@ -503,9 +543,7 @@ describe('BrewForm', () => {
       'Discard changes?',
     );
     expect(closed).not.toHaveBeenCalled();
-
-    request.flush(SAVED, { status: 201, statusText: 'Created' });
-    fixture.detectChanges();
+    expect(saved).not.toHaveBeenCalled();
   });
 
   // Negative
@@ -529,6 +567,24 @@ describe('BrewForm', () => {
     expect(closed).toHaveBeenCalledTimes(1);
     expect(saved).not.toHaveBeenCalled();
     http.expectNone('/api/brews');
+  });
+
+  it('while not saving, an untouched form has × and Cancel enabled with tabindex 0, and × closes it once', async () => {
+    const close: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label="Close without saving"]',
+    );
+    const cancel: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'footer.foot button.btn-secondary',
+    );
+    for (const button of [close, cancel]) {
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
+      expect(button.getAttribute('tabindex')).toBe('0');
+    }
+
+    close.click();
+    fixture.detectChanges();
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('after a 500 keeps every value, re-enables the form and emits nothing', async () => {
@@ -1633,15 +1689,21 @@ describe('BrewForm in edit mode', () => {
     expect(host.saved).toHaveBeenCalledTimes(1);
   });
 
-  it('while Save as new brew is unflushed it is busy, Close has neither disabled nor aria-disabled, and a second click sends no second POST', async () => {
+  it('while Save as new brew is unflushed it is busy, Close is blocked and a click on it emits nothing, and a second click sends no second POST', async () => {
     await brewGone();
     await (await button('Save as new brew')).click();
     fixture.detectChanges();
 
     expect(primary().textContent).toContain('Saving…');
     expect(primary().getAttribute('aria-busy')).toBe('true');
-    expect(await (await button('Close')).isDisabled()).toBe(false);
-    expect(await (await (await button('Close')).host()).getAttribute('aria-disabled')).toBeNull();
+    const close = await button('Close');
+    expect(await close.isDisabled()).toBe(true);
+    expect(await (await close.host()).getAttribute('aria-disabled')).toBe('true');
+    expect(await (await close.host()).getAttribute('tabindex')).toBe('-1');
+
+    await close.click();
+    fixture.detectChanges();
+    expect(host.closed).not.toHaveBeenCalled();
 
     await (await button('Saving…')).click();
     fixture.detectChanges();
@@ -1651,6 +1713,31 @@ describe('BrewForm in edit mode', () => {
       .flush({ ...KENYAN_RATED_FOUR, id: 9 }, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(host.saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('while the PATCH is unflushed × and Cancel are blocked, a click on Cancel emits nothing, and a 500 enables them again', async () => {
+    changeRatingToFour();
+    await saveChanges();
+    const request = http.expectOne('/api/brews/7');
+
+    const cancel = await button('Cancel');
+    expect(await (await cancel.host()).getAttribute('aria-disabled')).toBe('true');
+    expect(await (await cancel.host()).getAttribute('tabindex')).toBe('-1');
+    const close: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[aria-label="Close without saving"]',
+    );
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+
+    await cancel.click();
+    fixture.detectChanges();
+    expect(host.closed).not.toHaveBeenCalled();
+    expect(text()).not.toContain('Discard changes?');
+
+    request.flush({}, { status: 500, statusText: 'Internal Server Error' });
+    fixture.detectChanges();
+    expect(await (await (await button('Cancel')).host()).getAttribute('aria-disabled')).toBeNull();
+    expect(close.getAttribute('aria-disabled')).toBeNull();
+    expect(close.getAttribute('tabindex')).toBe('0');
   });
 
   it('a DUPLICATE name answer clears when the name changes, the banner keeps it until the next save, which sends the new name', async () => {
