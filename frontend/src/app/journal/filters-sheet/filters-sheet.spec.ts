@@ -13,7 +13,7 @@ import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod, BrewQuery, DEFAULT_QUERY } from '../../core/models';
 import { MethodStore } from '../../methods/method.store';
 import { JournalStore } from '../journal.store';
-import { FiltersSheet, minRatingLegend } from './filters-sheet';
+import { FiltersSheet } from './filters-sheet';
 
 // the seeded methods (Other is last in the seed) plus a custom one, in no particular order
 function method(id: number, name: string, predefined: boolean): BrewMethod {
@@ -268,15 +268,5 @@ describe('FiltersSheet', () => {
 
     expect(store.setFilter).not.toHaveBeenCalled();
     expect(legend(fixture.nativeElement)).toBe('5 beans only');
-  });
-});
-
-describe('minRatingLegend', () => {
-  it('names each minimum rating: Any rating, 2+ to 4+ beans and 5 beans only', () => {
-    expect(minRatingLegend(null)).toBe('Any rating');
-    expect(minRatingLegend(2)).toBe('2+ beans');
-    expect(minRatingLegend(3)).toBe('3+ beans');
-    expect(minRatingLegend(4)).toBe('4+ beans');
-    expect(minRatingLegend(5)).toBe('5 beans only');
   });
 });
