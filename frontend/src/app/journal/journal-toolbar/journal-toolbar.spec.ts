@@ -1,13 +1,17 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod, BrewQuery, DEFAULT_QUERY } from '../../core/models';
+import { JournalStore } from '../journal.store';
 import { JournalToolbar } from './journal-toolbar';
 
 // the seeded methods (Other is last in the seed) plus a custom one, in no particular order
@@ -206,5 +210,71 @@ describe('JournalToolbar', () => {
     );
     expect(minOptions).toEqual(['Any rating', '2+ beans', '3+ beans', '4+ beans', '5 beans only']);
     await min.close();
+  });
+});
+
+// a phone-width breakpoint: the toolbar and the bottom sheets both ask for it
+const phoneBreakpoints = {
+  observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
+  isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
+};
+
+// the number shown as the Filters badge: a leaf element of the button whose text is only digits
+function badgeText(button: HTMLElement): string | undefined {
+  return Array.from(button.querySelectorAll<HTMLElement>('*'))
+    .filter((el) => el.childElementCount === 0)
+    .map((el) => (el.textContent ?? '').trim())
+    .find((text) => /^\d+$/.test(text));
+}
+
+function filtersButton(root: HTMLElement): HTMLButtonElement | undefined {
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+    (button.textContent ?? '').trim().startsWith('Filters'),
+  );
+}
+
+describe('JournalToolbar on phone', () => {
+  let fakeStore: { activeFilterCount: WritableSignal<number> };
+
+  beforeEach(() => {
+    fakeStore = { activeFilterCount: signal(3) };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: phoneBreakpoints },
+        { provide: JournalStore, useValue: fakeStore },
+      ],
+    });
+  });
+
+  it('shows only Search and Filters, and the Filters badge counts the active filters', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('#q-m')).not.toBeNull();
+    expect(element.querySelector('#q')).toBeNull();
+    expect(element.querySelector('#f-method')).toBeNull();
+    expect(element.querySelector('#f-roast')).toBeNull();
+    expect(element.querySelector('#f-min')).toBeNull();
+    expect(element.querySelector('#f-sort')).toBeNull();
+    expect(badgeText(filtersButton(element)!)).toBe('3');
+
+    fakeStore.activeFilterCount.set(4);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(badgeText(filtersButton(element)!)).toBe('4');
+  });
+
+  it('shows no Filters badge when no filter is active', async () => {
+    fakeStore.activeFilterCount.set(0);
+    const fixture = render(DEFAULT_QUERY);
+    await fixture.whenStable();
+
+    expect(filtersButton(fixture.nativeElement)).toBeDefined();
+    expect(badgeText(filtersButton(fixture.nativeElement)!)).toBeUndefined();
   });
 });

@@ -100,31 +100,35 @@ test.describe("journal toolbar layout", () => {
 
     const toolbar = page.locator("app-journal-toolbar .toolbar");
     const field = toolbar.locator("mat-form-field", {
-      has: page.locator("#q"),
+      has: page.locator("#q-m"),
     });
-    const caption = toolbar.locator('label.field-label[for="q"]');
+    const filters = toolbar.locator("button", { hasText: "Filters" });
+    const caption = toolbar.locator('label[for="q-m"]');
     const search = page.getByPlaceholder("Search brew names");
 
     await expect
       .poll(async () => {
         const fieldBox = await field.boundingBox();
         const toolbarBox = await toolbar.boundingBox();
-        return Math.round(fieldBox!.width) - Math.round(toolbarBox!.width);
+        return Math.abs(fieldBox!.x - toolbarBox!.x);
       })
-      .toBe(0);
+      .toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
-        const fieldBox = await field.boundingBox();
+        const filtersBox = await filters.boundingBox();
         const toolbarBox = await toolbar.boundingBox();
-        return Math.round(fieldBox!.x) - Math.round(toolbarBox!.x);
+        return Math.abs(
+          filtersBox!.x +
+            filtersBox!.width -
+            (toolbarBox!.x + toolbarBox!.width),
+        );
       })
-      .toBe(0);
+      .toBeLessThanOrEqual(1);
 
-    await expect(caption).toHaveCSS("position", "absolute");
-    await expect(caption).toHaveCSS("width", "1px");
-    await expect(caption).toHaveCSS("height", "1px");
-    await expect(caption).toHaveCSS("overflow", "hidden");
-    await expect(page.locator("#q")).toHaveAccessibleName("Search");
+    await expect(caption).toBeHidden();
+    await expect(page.locator("#q-m")).toHaveAccessibleName(
+      "Search brew names",
+    );
 
     await search.fill("panama natural");
     await expect
@@ -179,7 +183,8 @@ test.describe("journal toolbar layout", () => {
 
     await expect(page.locator("#f-sort")).toBeHidden();
     await expect(page.locator("#f-sort-label")).toBeHidden();
-    await expect(page.locator("#q")).toBeVisible();
+    await expect(page.locator("#q-m")).toBeVisible();
+    await expect(page.locator("#q")).toHaveCount(0);
   });
 
   test("shows the Sort select from 768 px wide, and hides it below", async ({
@@ -443,5 +448,152 @@ test.describe("journal card menu position", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+});
+
+test.describe("journal filter sheet on phone", () => {
+  async function createFilterBrews(page: Page, p: string): Promise<void> {
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const pourOver = methods.find((method) => method.name === "Pour Over")?.id;
+    const espresso = methods.find((method) => method.name === "Espresso")?.id;
+    expect(pourOver).toBeDefined();
+    expect(espresso).toBeDefined();
+
+    const brews = [
+      { name: `${p} Light 4a`, methodId: pourOver, roast: "LIGHT", rating: 4 },
+      { name: `${p} Light 5`, methodId: pourOver, roast: "LIGHT", rating: 5 },
+      { name: `${p} Light 4b`, methodId: pourOver, roast: "LIGHT", rating: 4 },
+      { name: `${p} Dark 5`, methodId: pourOver, roast: "DARK", rating: 5 },
+      {
+        name: `${p} Espresso 5`,
+        methodId: espresso,
+        roast: "LIGHT",
+        rating: 5,
+      },
+    ];
+    for (const brew of brews) {
+      const response = await page.request.post("/api/brews", {
+        data: {
+          ...brew,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          brewDate: "2026-10-25",
+          notes: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+    }
+  }
+
+  // the sheet's Pour Over, Light and 4+ beans state, from a fresh journal
+  async function setUpPourOverLightFourPlus(
+    page: Page,
+    p: string,
+  ): Promise<void> {
+    await page.locator("#q-m").fill(p);
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheet.locator("#s-method").click();
+    await page.getByRole("option", { name: "Pour Over", exact: true }).click();
+    await sheet.locator("mat-button-toggle", { hasText: "Light" }).click();
+    await sheet
+      .getByRole("radiogroup", { name: "Minimum rating" })
+      .locator("label")
+      .nth(3)
+      .click();
+    await sheet.locator("#s-sort").click();
+    await page
+      .getByRole("option", { name: "Highest rated", exact: true })
+      .click();
+  }
+
+  test("filters by search, method, roast and rating from the sheet, and shows the count and badge", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const p = uniqueName("F");
+    await createFilterBrews(page, p);
+    await page.goto("/journal");
+    await setUpPourOverLightFourPlus(page, p);
+    const sheet = page.locator("mat-bottom-sheet-container");
+
+    await expect(sheet.locator("legend .opt")).toHaveText("4+ beans");
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Minimum rating" }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Rating", exact: true }),
+    ).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Show 3 brews" }).click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("app-brew-card")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /Filters/ })).toHaveText(
+      /Filters\s*4\s*$/,
+    );
+  });
+
+  test("shows Any rating and drops minRating from the URL when bean 1 is tapped", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const p = uniqueName("F");
+    await createFilterBrews(page, p);
+    await page.goto("/journal");
+    await setUpPourOverLightFourPlus(page, p);
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheet.getByRole("button", { name: "Close filters" }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Filters/ }).click();
+    await sheet
+      .getByRole("radiogroup", { name: "Minimum rating" })
+      .locator("label")
+      .nth(0)
+      .click();
+
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+    await expect(
+      sheet.getByRole("button", { name: "Show 3 brews" }),
+    ).toBeVisible();
+    await sheet.getByRole("button", { name: "Close filters" }).click();
+    await expect(page.getByRole("button", { name: /Filters/ })).toHaveText(
+      /Filters\s*3\s*$/,
+    );
+  });
+
+  test("moves the minimum rating with the arrow keys and keeps it in the URL", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    const picker = sheet.getByRole("radiogroup", { name: "Minimum rating" });
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+
+    await sheet.getByRole("radio", { name: "Any rating", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(sheet.locator("legend .opt")).toHaveText("2+ beans");
+    await expect(page).toHaveURL(/[?&]minRating=2(&|$)/);
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+    await page.keyboard.press("ArrowLeft");
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+
+    await picker.locator("label").nth(4).click();
+    await expect(sheet.locator("legend .opt")).toHaveText("5 beans only");
+    await sheet
+      .getByRole("radio", { name: "At least 5 beans", exact: true })
+      .focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(sheet.locator("legend .opt")).toHaveText("5 beans only");
+    await expect(page).toHaveURL(/[?&]minRating=5(&|$)/);
   });
 });

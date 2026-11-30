@@ -2,7 +2,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconHarness } from '@angular/material/icon/testing';
@@ -39,6 +39,23 @@ describe('BeanRating', () => {
   template: `<app-bean-rating mode="input" [formControl]="control" />`,
 })
 class RatingHost {
+  readonly control = new FormControl<number | null>(null);
+}
+
+@Component({
+  imports: [BeanRating, ReactiveFormsModule],
+  template: `<app-bean-rating mode="input" [formControl]="control" [showText]="showText()" />`,
+})
+class ShowTextHost {
+  readonly control = new FormControl<number | null>(4);
+  readonly showText = signal(true);
+}
+
+@Component({
+  imports: [BeanRating, ReactiveFormsModule],
+  template: `<app-bean-rating mode="input" [formControl]="control" groupLabel="Minimum rating" />`,
+})
+class GroupLabelHost {
   readonly control = new FormControl<number | null>(null);
 }
 
@@ -264,5 +281,55 @@ describe('BeanRating in input mode', () => {
 
     expect(radios(root).every((radio) => radio.disabled)).toBe(true);
     expect(radios(root)).toHaveLength(5);
+  });
+});
+
+describe('BeanRating input-mode options', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [RatingHost, ShowTextHost, GroupLabelHost],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  it('keeps the score text without showText set', async () => {
+    const fixture = TestBed.createComponent(RatingHost);
+    fixture.componentInstance.control.setValue(4);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(shownScore(fixture.nativeElement)).toBe('4 of 5');
+  });
+
+  it('shows the score text, and hides it when showText is false', async () => {
+    const fixture = TestBed.createComponent(ShowTextHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(shownScore(fixture.nativeElement)).toBe('4 of 5');
+
+    fixture.componentInstance.showText.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(shownScore(fixture.nativeElement)).toBeUndefined();
+  });
+
+  it('labels the radiogroup Rating without groupLabel', async () => {
+    const fixture = TestBed.createComponent(RatingHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
+    ).toBe('Rating');
+  });
+
+  it('labels the radiogroup with groupLabel', async () => {
+    const fixture = TestBed.createComponent(GroupLabelHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
+    ).toBe('Minimum rating');
   });
 });

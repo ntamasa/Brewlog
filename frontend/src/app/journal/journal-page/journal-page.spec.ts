@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { HarnessLoader, TestKey } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
@@ -15,6 +16,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { enGB } from 'date-fns/locale';
+import { of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
@@ -1607,5 +1609,82 @@ describe('JournalPage focus after the brew form closes', () => {
       await expectFormClosed(element);
       await expectFocusOn(() => must(element, 'h1'));
     });
+  });
+});
+
+// a phone-width breakpoint: the toolbar shows Filters and the sheet opens
+const phoneBreakpoints = {
+  observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
+  isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
+};
+
+describe('JournalPage on phone', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: phoneBreakpoints },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openPhoneJournal(): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    http.expectOne('/api/methods').flush(METHODS);
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  function filtersButton(root: HTMLElement): HTMLButtonElement {
+    const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+      (button.textContent ?? '').trim().startsWith('Filters'),
+    );
+    if (!found) throw new Error('no Filters button in the toolbar');
+    return found;
+  }
+
+  // the bottom sheet's container is in the document body, not in the page
+  const sheetClose = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('mat-bottom-sheet-container [aria-label="Close filters"]');
+
+  it('opens Filter & sort from Filters with focus on × Close filters, and × closes it', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
+
+    sheetClose()!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
+
+  it('gives the sheet exactly one initial focus target, × Close filters, and not the Method select', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    const initial = document.querySelectorAll('mat-bottom-sheet-container [cdkFocusInitial]');
+    expect(initial).toHaveLength(1);
+    expect(initial[0]).toBe(sheetClose());
+    await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
+    expect(document.activeElement?.id).not.toBe('s-method');
   });
 });
