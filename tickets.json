@@ -2386,7 +2386,8 @@
         }
       ],
       "blockedBy": [
-        "S11"
+        "S11",
+        "S8"
       ],
       "attachments": [
         "design/screenshots/brews.filtered.desktop.png",
