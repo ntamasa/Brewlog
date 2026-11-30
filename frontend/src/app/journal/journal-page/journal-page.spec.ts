@@ -613,6 +613,7 @@ describe('JournalPage', () => {
       element: HTMLElement;
       loader: HarnessLoader;
       trigger: HTMLButtonElement;
+      harness: RouterTestingHarness;
     }> {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
@@ -628,7 +629,7 @@ describe('JournalPage', () => {
         expect(document.activeElement).toBe(element.querySelector('input[formcontrolname="name"]')),
       );
       await (await field(loader, '#origin')).setValue('Kenya');
-      return { element, loader, trigger };
+      return { element, loader, trigger, harness };
     }
 
     function isOpen(element: HTMLElement): boolean {
@@ -690,6 +691,44 @@ describe('JournalPage', () => {
         expect(isOpen(element)).toBe(true);
         expect(document.activeElement).toBe(element.querySelector('#origin'));
       });
+    });
+
+    it('while the POST is unflushed, a backdrop click and Esc keep the form open with no prompt, and the 201 closes it with the saved toast', async () => {
+      const { element, loader, harness } = await openFormWithOriginChanged();
+      http.expectOne('/api/methods').flush(METHODS);
+      await fillValid(loader, element);
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
+      const request = http.expectOne('/api/brews');
+
+      backdropClick(element);
+      element
+        .querySelector('app-brew-form')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(isOpen(element)).toBe(true);
+      expect(discardText(element)).toBeNull();
+
+      request.flush(SAVED, { status: 201, statusText: 'Created' });
+      await harness.fixture.whenStable();
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+      await harness.fixture.whenStable();
+      await vi.waitFor(() => expect(isOpen(element)).toBe(false));
+      expect(toaster.show).toHaveBeenCalledWith('“Kenyan Morning” saved to your journal');
+    });
+
+    it('after the POST answers 503, a backdrop click asks Discard changes? and the form stays open', async () => {
+      const { element, loader, harness } = await openFormWithOriginChanged();
+      http.expectOne('/api/methods').flush(METHODS);
+      await fillValid(loader, element);
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
+      http.expectOne('/api/brews').flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+
+      backdropClick(element);
+      await vi.waitFor(() =>
+        expect(discardText(element)?.textContent?.trim()).toBe('Discard changes?'),
+      );
+      expect(isOpen(element)).toBe(true);
     });
   });
 
