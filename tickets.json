@@ -2117,6 +2117,21 @@
       "done": true
     },
     {
+      "id": "S9.8",
+      "type": "subtask",
+      "key": "BREW-159",
+      "parent": "S9",
+      "summary": "Fix: phone brew detail name in headline-md, Delete and Edit brew at equal width",
+      "description": [
+        {
+          "file": "tickets/S9.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S9.7"
+      ]
+    },
+    {
       "id": "S10",
       "type": "story",
       "key": "BREW-42",
