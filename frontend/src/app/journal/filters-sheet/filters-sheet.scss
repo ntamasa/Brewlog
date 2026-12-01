@@ -1,0 +1,44 @@
+.sheet-handle {
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-outline-strong);
+  margin: var(--spacing-sm) auto 0;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-sm) var(--spacing-md) var(--spacing-sm) var(--spacing-lg);
+}
+
+.sheet-head h2 {
+  margin: 0;
+}
+
+.sheet-body {
+  overflow: auto;
+  padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg);
+  display: grid;
+  gap: var(--spacing-lg);
+}
+
+.sheet-body fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.sheet-foot {
+  display: flex;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+  border-top: 1px solid var(--color-outline);
+}
+
+.sheet-foot button {
+  flex: 1;
+}

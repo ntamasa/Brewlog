@@ -1,35 +1,112 @@
-<div class="toolbar" role="search">
-  <div class="field">
-    <label class="field-label" for="q">Search</label>
+@if (phone()) {
+  <div class="toolbar toolbar-mobile" role="search">
     <mat-form-field>
       <mat-icon matIconPrefix svgIcon="search" aria-hidden="true" />
       <input
         matInput
-        #searchInput
+        #searchMobileInput
         id="q"
         type="search"
         placeholder="Search brew names"
+        aria-label="Search brew names"
         autocomplete="off"
         [value]="query().q"
-        (input)="searchChange.emit(searchInput.value)"
+        (input)="searchChange.emit(searchMobileInput.value)"
       />
     </mat-form-field>
+    <button matButton="outlined" type="button" class="btn-secondary" (click)="openFilters.emit()">
+      <mat-icon svgIcon="filter" class="icon icon-sm" aria-hidden="true" />Filters
+      @if (store.activeFilterCount() > 0) {
+        <span class="badge">{{ store.activeFilterCount() }}</span>
+      }
+    </button>
   </div>
-  <div class="field desktop-only">
-    <span class="field-label" id="f-sort-label">Sort</span>
-    <mat-form-field>
-      <mat-select
-        id="f-sort"
-        aria-labelledby="f-sort-label"
-        [value]="query().sort"
-        (selectionChange)="sort.emit($event.value)"
-      >
-        <mat-option value="NEWEST">Newest first</mat-option>
-        <mat-option value="OLDEST">Oldest first</mat-option>
-        <mat-option value="HIGHEST">Highest rated</mat-option>
-        <mat-option value="LOWEST">Lowest rated</mat-option>
-      </mat-select>
-      <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
-    </mat-form-field>
+} @else {
+  <div class="toolbar" role="search">
+    <div class="field">
+      <label class="field-label" for="q">Search</label>
+      <mat-form-field>
+        <mat-icon matIconPrefix svgIcon="search" aria-hidden="true" />
+        <input
+          matInput
+          #searchInput
+          id="q"
+          type="search"
+          placeholder="Search brew names"
+          autocomplete="off"
+          [value]="query().q"
+          (input)="searchChange.emit(searchInput.value)"
+        />
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <span class="field-label" id="f-method-label">Method</span>
+      <mat-form-field>
+        <mat-select
+          id="f-method"
+          aria-labelledby="f-method-label"
+          [value]="query().methodId ?? ''"
+          (selectionChange)="pickMethod($event.value)"
+        >
+          <mat-option value="">All methods</mat-option>
+          @for (method of sortedMethods(); track method.id) {
+            <mat-option [value]="method.id">{{ method.name }}</mat-option>
+          }
+        </mat-select>
+        <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <span class="field-label" id="f-roast-label">Roast</span>
+      <mat-form-field>
+        <mat-select
+          id="f-roast"
+          aria-labelledby="f-roast-label"
+          [value]="query().roast ?? ''"
+          (selectionChange)="pickRoast($event.value)"
+        >
+          <mat-option value="">All roasts</mat-option>
+          <mat-option value="LIGHT">Light</mat-option>
+          <mat-option value="MEDIUM">Medium</mat-option>
+          <mat-option value="DARK">Dark</mat-option>
+        </mat-select>
+        <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <span class="field-label" id="f-min-label">Min. rating</span>
+      <mat-form-field>
+        <mat-select
+          id="f-min"
+          aria-labelledby="f-min-label"
+          [value]="query().minRating ?? ''"
+          (selectionChange)="pickMinRating($event.value)"
+        >
+          <mat-option value="">Any rating</mat-option>
+          <mat-option [value]="2">2+ beans</mat-option>
+          <mat-option [value]="3">3+ beans</mat-option>
+          <mat-option [value]="4">4+ beans</mat-option>
+          <mat-option [value]="5">5 beans only</mat-option>
+        </mat-select>
+        <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+      </mat-form-field>
+    </div>
+    <div class="field desktop-only">
+      <span class="field-label" id="f-sort-label">Sort</span>
+      <mat-form-field>
+        <mat-select
+          id="f-sort"
+          aria-labelledby="f-sort-label"
+          [value]="query().sort"
+          (selectionChange)="sort.emit($event.value)"
+        >
+          <mat-option value="NEWEST">Newest first</mat-option>
+          <mat-option value="OLDEST">Oldest first</mat-option>
+          <mat-option value="HIGHEST">Highest rated</mat-option>
+          <mat-option value="LOWEST">Lowest rated</mat-option>
+        </mat-select>
+        <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+      </mat-form-field>
+    </div>
   </div>
-</div>
+}

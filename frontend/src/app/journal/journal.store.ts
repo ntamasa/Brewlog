@@ -31,6 +31,14 @@ export const JournalStore = signalStore(
   }),
   withComputed(({ query }) => ({
     isFiltered: computed(() => isFiltered(query())),
+    activeFilterCount: computed((): number => {
+      const current = query();
+      const search = current.q.trim() !== '' ? 1 : 0;
+      const filters = [current.methodId, current.roast, current.minRating].filter(
+        (value) => value !== null,
+      ).length;
+      return search + filters;
+    }),
   })),
   withMethods((store) => {
     const api = inject(BrewApi);
@@ -89,6 +97,9 @@ export const JournalStore = signalStore(
       },
       setSort(sort: SortKey): void {
         load({ query: { ...store.query(), sort, page: 1 } });
+      },
+      setFilter(partial: Partial<BrewQuery>): void {
+        load({ query: { ...store.query(), ...partial, page: 1 } });
       },
       clearFilters(): void {
         load({ query: { ...DEFAULT_QUERY, sort: store.query().sort } });

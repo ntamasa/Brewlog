@@ -131,7 +131,7 @@ test.describe("journal toolbar layout", () => {
     await expect(page.getByPlaceholder("Search brew names")).toBeVisible();
   }
 
-  test("spans the phone toolbar and hides its caption visually", async ({
+  test("spans the phone toolbar with Search and Filters, and renders no Search caption", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -141,6 +141,7 @@ test.describe("journal toolbar layout", () => {
     const field = toolbar.locator("mat-form-field", {
       has: page.locator("#q"),
     });
+    const filters = toolbar.locator("button", { hasText: "Filters" });
     const caption = toolbar.locator('label.field-label[for="q"]');
     const search = page.getByPlaceholder("Search brew names");
 
@@ -148,22 +149,23 @@ test.describe("journal toolbar layout", () => {
       .poll(async () => {
         const fieldBox = await field.boundingBox();
         const toolbarBox = await toolbar.boundingBox();
-        return Math.round(fieldBox!.width) - Math.round(toolbarBox!.width);
+        return Math.abs(fieldBox!.x - toolbarBox!.x);
       })
-      .toBe(0);
+      .toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
-        const fieldBox = await field.boundingBox();
+        const filtersBox = await filters.boundingBox();
         const toolbarBox = await toolbar.boundingBox();
-        return Math.round(fieldBox!.x) - Math.round(toolbarBox!.x);
+        return Math.abs(
+          filtersBox!.x +
+            filtersBox!.width -
+            (toolbarBox!.x + toolbarBox!.width),
+        );
       })
-      .toBe(0);
+      .toBeLessThanOrEqual(1);
 
-    await expect(caption).toHaveCSS("position", "absolute");
-    await expect(caption).toHaveCSS("width", "1px");
-    await expect(caption).toHaveCSS("height", "1px");
-    await expect(caption).toHaveCSS("overflow", "hidden");
-    await expect(page.locator("#q")).toHaveAccessibleName("Search");
+    await expect(caption).toHaveCount(0);
+    await expect(page.locator("#q")).toHaveAccessibleName("Search brew names");
 
     await search.fill("panama natural");
     await expect
@@ -210,7 +212,7 @@ test.describe("journal toolbar layout", () => {
     await expect(sort).toContainText("Newest first");
   });
 
-  test("hides the Sort select on phone, and keeps the search", async ({
+  test("hides the Sort select on phone, and shows Search as #q named Search brew names with no caption", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -219,6 +221,10 @@ test.describe("journal toolbar layout", () => {
     await expect(page.locator("#f-sort")).toBeHidden();
     await expect(page.locator("#f-sort-label")).toBeHidden();
     await expect(page.locator("#q")).toBeVisible();
+    await expect(page.locator("#q")).toHaveCount(1);
+    await expect(page.locator("#q")).toHaveAccessibleName("Search brew names");
+    await expect(page.locator('label.field-label[for="q"]')).toHaveCount(0);
+    await expect(page.locator('label[for="q"]')).toHaveCount(0);
   });
 
   test("shows the Sort select from 768 px wide, and hides it below", async ({
@@ -875,6 +881,302 @@ test.describe("journal delete brew", () => {
     expect(textBox).not.toBeNull();
     expect(Math.abs(titleBox!.x - textBox!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(titleBox!.height - 34.5)).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe("journal filter sheet on phone", () => {
+  // MatBottomSheet adds mat-bottom-sheet-container-enter when it opens, then runs the 195 ms
+  // _mat-bottom-sheet-enter animation with fill "forwards": once done it stays in getAnimations()
+  // as "finished" for as long as the sheet is open, so wait for the class, then for no running animation
+  async function sheetOpened(sheet: Locator): Promise<void> {
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveClass(/\bmat-bottom-sheet-container-enter\b/);
+    await expect
+      .poll(() =>
+        sheet.evaluate(
+          (el) =>
+            el
+              .getAnimations({ subtree: true })
+              .filter((a) => a.playState === "running").length,
+        ),
+      )
+      .toBe(0);
+  }
+
+  async function createFilterBrews(page: Page, p: string): Promise<void> {
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const pourOver = methods.find((method) => method.name === "Pour Over")?.id;
+    const espresso = methods.find((method) => method.name === "Espresso")?.id;
+    expect(pourOver).toBeDefined();
+    expect(espresso).toBeDefined();
+
+    const brews = [
+      { name: `${p} Light 4a`, methodId: pourOver, roast: "LIGHT", rating: 4 },
+      { name: `${p} Light 5`, methodId: pourOver, roast: "LIGHT", rating: 5 },
+      { name: `${p} Light 4b`, methodId: pourOver, roast: "LIGHT", rating: 4 },
+      { name: `${p} Dark 5`, methodId: pourOver, roast: "DARK", rating: 5 },
+      {
+        name: `${p} Espresso 5`,
+        methodId: espresso,
+        roast: "LIGHT",
+        rating: 5,
+      },
+    ];
+    for (const brew of brews) {
+      const response = await page.request.post("/api/brews", {
+        data: {
+          ...brew,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          brewDate: "2026-10-25",
+          notes: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+    }
+  }
+
+  // the sheet's Pour Over, Light and 4+ beans state, from a fresh journal
+  async function setUpPourOverLightFourPlus(
+    page: Page,
+    p: string,
+  ): Promise<void> {
+    await page.locator("#q").fill(p);
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheet.locator("#s-method").click();
+    await page.getByRole("option", { name: "Pour Over", exact: true }).click();
+    await sheet.locator("mat-button-toggle", { hasText: "Light" }).click();
+    await sheet
+      .getByRole("radiogroup", { name: "Minimum rating" })
+      .locator("label")
+      .nth(3)
+      .click();
+    await sheet.locator("#s-sort").click();
+    await page
+      .getByRole("option", { name: "Highest rated", exact: true })
+      .click();
+  }
+
+  test("filters by search, method, roast and rating from the sheet, and shows the count and badge", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const p = uniqueName("F");
+    await createFilterBrews(page, p);
+    await page.goto("/journal");
+    await setUpPourOverLightFourPlus(page, p);
+    const sheet = page.locator("mat-bottom-sheet-container");
+
+    await expect(sheet.locator("legend .opt")).toHaveText("4+ beans");
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Minimum rating" }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Rating", exact: true }),
+    ).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Show 3 brews" }).click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("app-brew-card")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /Filters/ })).toHaveText(
+      /Filters\s*4\s*$/,
+    );
+  });
+
+  test("shows Any rating and drops minRating from the URL when bean 1 is tapped", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const p = uniqueName("F");
+    await createFilterBrews(page, p);
+    await page.goto("/journal");
+    await setUpPourOverLightFourPlus(page, p);
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheet.getByRole("button", { name: "Close filters" }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Filters/ }).click();
+    await sheet
+      .getByRole("radiogroup", { name: "Minimum rating" })
+      .locator("label")
+      .nth(0)
+      .click();
+
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+    await expect(
+      sheet.getByRole("button", { name: "Show 3 brews" }),
+    ).toBeVisible();
+    await sheet.getByRole("button", { name: "Close filters" }).click();
+    await expect(page.getByRole("button", { name: /Filters/ })).toHaveText(
+      /Filters\s*3\s*$/,
+    );
+  });
+
+  test("moves the minimum rating with the arrow keys and keeps it in the URL", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    const picker = sheet.getByRole("radiogroup", { name: "Minimum rating" });
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+
+    await sheet.getByRole("radio", { name: "Any rating", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(sheet.locator("legend .opt")).toHaveText("2+ beans");
+    await expect(page).toHaveURL(/[?&]minRating=2(&|$)/);
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+    await page.keyboard.press("ArrowLeft");
+    await expect(sheet.locator("legend .opt")).toHaveText("Any rating");
+    await expect(page).not.toHaveURL(/minRating/);
+
+    await picker.locator("label").nth(4).click();
+    await expect(sheet.locator("legend .opt")).toHaveText("5 beans only");
+    await sheet
+      .getByRole("radio", { name: "At least 5 beans", exact: true })
+      .focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(sheet.locator("legend .opt")).toHaveText("5 beans only");
+    await expect(page).toHaveURL(/[?&]minRating=5(&|$)/);
+  });
+
+  test("shows the 36×4 grab handle centred above the sheet's title", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Handle ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    const handle = sheet.locator(".sheet-handle");
+    const title = sheet.getByRole("heading", { name: "Filter & sort" });
+    await expect(handle).toBeVisible();
+
+    const handleBox = await handle.boundingBox();
+    const sheetBox = await sheet.boundingBox();
+    const titleBox = await title.boundingBox();
+    expect(handleBox).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.y - sheetBox!.y - 8)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        handleBox!.x +
+          handleBox!.width / 2 -
+          (sheetBox!.x + sheetBox!.width / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+    const colors = await handle.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        background: style.backgroundColor,
+        radius: style.borderTopLeftRadius,
+      };
+    });
+    expect(colors.background).toBe("rgb(181, 165, 146)");
+    expect(colors.radius).not.toBe("0px");
+    expect(titleBox!.y).toBeGreaterThan(handleBox!.y + 4);
+  });
+
+  test("pads the sheet's head, body and foot 24 px from the sheet's edges", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Pad ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    const title = sheet.getByRole("heading", { name: "Filter & sort" });
+    const close = sheet.getByRole("button", { name: "Close filters" });
+    const methodField = sheet.locator("mat-form-field:has(#s-method)");
+    const clearAll = sheet.getByRole("button", { name: "Clear all" });
+    const show = sheet.getByRole("button", { name: /^Show \d+ brews?$/ });
+
+    const padding = await sheet.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ];
+    });
+    expect(padding).toEqual(["0px", "0px", "0px", "0px"]);
+
+    const sheetBox = await sheet.boundingBox();
+    const titleBox = await title.boundingBox();
+    const closeBox = await close.boundingBox();
+    const fieldBox = await methodField.boundingBox();
+    const clearBox = await clearAll.boundingBox();
+    const showBox = await show.boundingBox();
+    expect(sheetBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(closeBox).not.toBeNull();
+    expect(fieldBox).not.toBeNull();
+    expect(clearBox).not.toBeNull();
+    expect(showBox).not.toBeNull();
+    const left = sheetBox!.x;
+    const right = sheetBox!.x + sheetBox!.width;
+
+    expect(Math.abs(titleBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(right - (closeBox!.x + closeBox!.width) - 16),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(fieldBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(right - (fieldBox!.x + fieldBox!.width) - 24),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(clearBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(showBox!.x + showBox!.width - (right - 24)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the handle out of focus and the sheet without horizontal scroll", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Focus ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    await expect(
+      sheet.getByRole("button", { name: "Close filters" }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Shift+Tab");
+    expect(
+      await page.evaluate(
+        () =>
+          document.activeElement?.classList.contains("sheet-handle") ?? false,
+      ),
+    ).toBe(false);
+    expect(
+      await sheet.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+
+    const body = await sheet
+      .locator(".sheet-body")
+      .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(body.scroll).toBeLessThanOrEqual(body.client);
+    const sheetWidths = await sheet.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(sheetWidths.scroll).toBeLessThanOrEqual(sheetWidths.client);
   });
 });
 

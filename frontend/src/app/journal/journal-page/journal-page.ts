@@ -12,6 +12,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -25,6 +26,7 @@ import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
 import { FilterChips } from '../filter-chips/filter-chips';
+import { FiltersSheet } from '../filters-sheet/filters-sheet';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
 import { queryFromParams, queryToParams } from '../journal-query';
 import { JournalStore } from '../journal.store';
@@ -60,6 +62,7 @@ export class JournalPage implements OnInit {
   private readonly toaster = inject(Toaster);
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private focusReturn: FocusReturn | null = null;
   private readonly focusPending = signal(false);
   private readonly cards = viewChildren(BrewCard);
@@ -100,6 +103,7 @@ export class JournalPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.methodStore.load();
     this.store.setQuery(queryFromParams(this.route.snapshot.queryParamMap));
   }
 
@@ -213,5 +217,12 @@ export class JournalPage implements OnInit {
 
   protected onPageChange(page: number): void {
     this.store.setPage(page);
+  }
+
+  protected openFilters(): void {
+    this.bottomSheet.open(FiltersSheet, {
+      autoFocus: '[cdkFocusInitial]',
+      panelClass: 'filters-sheet-panel',
+    });
   }
 }

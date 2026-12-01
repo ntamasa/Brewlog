@@ -345,6 +345,51 @@ describe('JournalStore', () => {
       expect(store.query()).toEqual(expected);
     });
   });
+
+  describe('setFilter', () => {
+    beforeEach(() => {
+      setUp(() => of(FIRST_PAGE));
+    });
+
+    it('sends the changed filter with the rest of the query, on page 1', () => {
+      store.setQuery({ ...DEFAULT_QUERY, q: 'kenya', roast: 'LIGHT', sort: 'OLDEST', page: 3 });
+
+      store.setFilter({ minRating: 4 });
+
+      const expected: BrewQuery = {
+        ...DEFAULT_QUERY,
+        q: 'kenya',
+        roast: 'LIGHT',
+        minRating: 4,
+        sort: 'OLDEST',
+        page: 1,
+      };
+      expect(list).toHaveBeenLastCalledWith(expected);
+      expect(store.query()).toEqual(expected);
+    });
+  });
+
+  describe('activeFilterCount', () => {
+    beforeEach(() => {
+      setUp(() => of(FIRST_PAGE));
+    });
+
+    it('counts the method, roast and minimum rating set, and the search too once it is not blank', () => {
+      store.setQuery({ ...DEFAULT_QUERY, methodId: 2, roast: 'LIGHT', minRating: 4 });
+      expect(store.activeFilterCount()).toBe(3);
+
+      store.setQuery({ ...DEFAULT_QUERY, q: 'kenya', methodId: 2, roast: 'LIGHT', minRating: 4 });
+      expect(store.activeFilterCount()).toBe(4);
+    });
+
+    it('counts nothing for the sort or the page, nor for a search that is blank after trimming', () => {
+      store.setQuery({ ...DEFAULT_QUERY, sort: 'HIGHEST', page: 3 });
+      expect(store.activeFilterCount()).toBe(0);
+
+      store.setQuery({ ...DEFAULT_QUERY, q: '   ' });
+      expect(store.activeFilterCount()).toBe(0);
+    });
+  });
 });
 
 describe('JournalStore.reloadAfterDelete', () => {

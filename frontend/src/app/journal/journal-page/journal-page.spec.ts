@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { HarnessLoader, TestKey } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
@@ -15,6 +16,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { enGB } from 'date-fns/locale';
+import { of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
@@ -1042,6 +1044,147 @@ describe('JournalPage', () => {
       await harness.fixture.whenStable();
 
       expect(TestBed.inject(Router).url).toBe('/journal?sort=HIGHEST');
+      expect(must(element, '.count').textContent).toContain('41 brews');
+    });
+  });
+
+  describe('filters', () => {
+    const THREE_MATCHES: BrewPage = {
+      items: [brewAt(1), brewAt(2), brewAt(3)],
+      page: 1,
+      totalPages: 1,
+      matchingCount: 3,
+      totalCount: 41,
+    };
+
+    async function openJournal(
+      url: string,
+      request: string,
+      body: BrewPage,
+    ): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url, JournalPage);
+      http.expectOne(request).flush(body);
+      http.expectOne('/api/methods').flush(METHODS);
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function choose(harness: RouterTestingHarness, selector: string, text: string) {
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatSelectHarness.with({ selector }))).clickOptions({ text });
+    }
+
+    function chipTexts(element: HTMLElement): string[] {
+      return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
+    }
+
+    it('sends each filter and the sort chosen in the toolbar, then shows the matches, the count, the footer, the chips, no pagination and the URL', async () => {
+      const harness = await openJournal(
+        '/journal?page=2',
+        '/api/brews?sort=NEWEST&page=2',
+        page(13, 12, 2),
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await choose(harness, '#f-method', 'Pour Over');
+      http.expectOne('/api/brews?methodId=2&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await choose(harness, '#f-roast', 'Light');
+      http.expectOne('/api/brews?methodId=2&roast=LIGHT&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await choose(harness, '#f-min', '4+ beans');
+      http
+        .expectOne('/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=NEWEST&page=1')
+        .flush(page(1, 12, 1));
+      await choose(harness, '#f-sort', 'Highest rated');
+      http
+        .expectOne('/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1')
+        .flush(THREE_MATCHES);
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(cardNames(element)).toEqual(['Brew 1', 'Brew 2', 'Brew 3']);
+      expect(must(element, '.count').textContent).toContain('3 of 41 brews');
+      expect(element.textContent).toContain('Showing 1–3 of 3');
+      expect(element.querySelector('app-pagination nav')).toBeNull();
+      expect(element.querySelectorAll('app-pagination button')).toHaveLength(0);
+      expect(chipTexts(element)).toEqual(['Pour Over', 'Light roast', '4+ beans']);
+      const params = TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
+      expect(params).toEqual({ methodId: '2', roast: 'LIGHT', minRating: '4', sort: 'HIGHEST' });
+    });
+
+    it('removes only the roast when its chip is clicked, and keeps the other filters and the sort', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST',
+        '/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1',
+        THREE_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      must(element, 'button[aria-label="Remove roast filter Light"]').click();
+      http.expectOne('/api/brews?methodId=2&minRating=4&sort=HIGHEST&page=1').flush(THREE_MATCHES);
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(chipTexts(element)).toEqual(['Pour Over', '4+ beans']);
+      expect(TestBed.inject(Router).url).not.toContain('roast');
+    });
+
+    it('clears the search and every filter with Clear all, and keeps the sort', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST',
+        '/api/brews?methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1',
+        THREE_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      vi.useFakeTimers();
+      try {
+        const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+        await (await loader.getHarness(MatInputHarness.with({ selector: '#q' }))).setValue('kenya');
+        vi.advanceTimersByTime(250);
+        http
+          .expectOne('/api/brews?q=kenya&methodId=2&roast=LIGHT&minRating=4&sort=HIGHEST&page=1')
+          .flush(THREE_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        buttonWithText(element, 'Clear all').click();
+        http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toBe('/journal?sort=HIGHEST');
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(must(element, '.count').textContent).toContain('41 brews');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('counts exactly one match as "1 of 41 brews"', async () => {
+      const harness = await openJournal(
+        '/journal?methodId=2',
+        '/api/brews?methodId=2&sort=NEWEST&page=1',
+        { items: [brewAt(1)], page: 1, totalPages: 1, matchingCount: 1, totalCount: 41 },
+      );
+
+      expect(must(harness.fixture.nativeElement, '.count').textContent).toContain('1 of 41 brews');
+    });
+
+    it('shows no chips row and the total count when only the sort is changed', async () => {
+      const harness = await openJournal(
+        '/journal',
+        '/api/brews?sort=NEWEST&page=1',
+        page(1, 12, 1),
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await choose(harness, '#f-sort', 'Highest rated');
+      http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.querySelector('.chips-row')).toBeNull();
       expect(must(element, '.count').textContent).toContain('41 brews');
     });
   });
@@ -2152,5 +2295,98 @@ describe('JournalPage delete a brew', () => {
         await expectFocusOn(() => menuOf('Kenyan Morning'));
       });
     });
+  });
+});
+
+// a phone-width breakpoint: the toolbar shows Filters and the sheet opens
+const phoneBreakpoints = {
+  observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
+  isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
+};
+
+describe('JournalPage on phone', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: phoneBreakpoints },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openPhoneJournal(): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    http.expectOne('/api/methods').flush(METHODS);
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  function filtersButton(root: HTMLElement): HTMLButtonElement {
+    const found = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+      (button.textContent ?? '').trim().startsWith('Filters'),
+    );
+    if (!found) throw new Error('no Filters button in the toolbar');
+    return found;
+  }
+
+  // the bottom sheet's container is in the document body, not in the page
+  const sheetClose = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('mat-bottom-sheet-container [aria-label="Close filters"]');
+
+  it('opens Filter & sort from Filters with focus on × Close filters, and × closes it', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
+
+    sheetClose()!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
+
+  it('opens the sheet in the filters-sheet-panel pane', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    const container = document.querySelector('.filters-sheet-panel mat-bottom-sheet-container');
+    expect(container).not.toBeNull();
+    expect(container!.querySelector('[aria-label="Close filters"]')).not.toBeNull();
+
+    sheetClose()!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
+
+  it('gives the sheet exactly one initial focus target, × Close filters, and not the Method select', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    const initial = document.querySelectorAll('mat-bottom-sheet-container [cdkFocusInitial]');
+    expect(initial).toHaveLength(1);
+    expect(initial[0]).toBe(sheetClose());
+    await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
+    expect(document.activeElement?.id).not.toBe('s-method');
   });
 });

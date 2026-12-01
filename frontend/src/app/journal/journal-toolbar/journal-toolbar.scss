@@ -36,3 +36,30 @@
     white-space: nowrap;
   }
 }
+
+/* Phone: Search fills the row and Filters sits at its right end. */
+.toolbar.toolbar-mobile {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) 0;
+  margin-bottom: var(--spacing-md);
+}
+
+.toolbar-mobile mat-form-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary);
+  color: var(--color-on-primary);
+  font-size: var(--text-label-caps);
+  font-weight: var(--font-weight-label-caps);
+  display: inline-grid;
+  place-items: center;
+}

@@ -302,6 +302,13 @@ describe('BrewForm', () => {
     expect(rating?.querySelector('legend.field-label')?.textContent?.trim()).toBe('Rating');
   });
 
+  it('labels the rating radiogroup of the form Rating', () => {
+    const radiogroup: HTMLElement = fixture.nativeElement.querySelector(
+      'fieldset[data-field="rating"] [role="radiogroup"]',
+    );
+    expect(radiogroup.getAttribute('aria-label')).toBe('Rating');
+  });
+
   it('checks Light as the only roast with no checkmark in the roast group', async () => {
     await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
     fixture.detectChanges();

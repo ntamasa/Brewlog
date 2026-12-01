@@ -26,6 +26,9 @@ let nextGroupId = 0;
 export class BeanRating implements ControlValueAccessor {
   value = input<number | null>(null);
   mode = input<'display' | 'input'>('display');
+  groupLabel = input('Rating');
+  beanLabels = input<string[] | null>(null);
+  showText = input(true);
 
   protected readonly score = computed(() => this.value() ?? 0);
   protected readonly beans = computed(() =>

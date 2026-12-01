@@ -1,4 +1,4 @@
-import { brewCount, formatDate, methodsAz, ROAST_LABELS } from './format';
+import { brewCount, formatDate, methodsAz, minRatingLegend, ROAST_LABELS } from './format';
 import { BrewMethod } from './models';
 
 function method(name: string, protectedMethod = false): BrewMethod {
@@ -53,5 +53,21 @@ describe('brewCount', () => {
 describe('ROAST_LABELS', () => {
   it('maps each roast to its label', () => {
     expect(ROAST_LABELS).toEqual({ LIGHT: 'Light', MEDIUM: 'Medium', DARK: 'Dark' });
+  });
+});
+
+describe('minRatingLegend', () => {
+  it('names each minimum rating: Any rating, 2+ to 4+ beans and 5 beans only', () => {
+    expect(minRatingLegend(null)).toBe('Any rating');
+    expect(minRatingLegend(2)).toBe('2+ beans');
+    expect(minRatingLegend(3)).toBe('3+ beans');
+    expect(minRatingLegend(4)).toBe('4+ beans');
+    expect(minRatingLegend(5)).toBe('5 beans only');
+  });
+
+  it('keeps 2 as 2+ beans and only 5 as beans only', () => {
+    expect(minRatingLegend(2)).not.toBe('2 beans only');
+    expect(minRatingLegend(4)).toBe('4+ beans');
+    expect(minRatingLegend(4)).not.toBe('4 beans only');
   });
 });

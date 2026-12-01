@@ -16,6 +16,6 @@ Brewlog is a single-user coffee tasting journal: an Angular 22 frontend and a Sp
 
 - `backend/`: `./gradlew spotlessCheck test`
 - `frontend/`: `npm start`, `npm test`, `npm run lint`, `npm run format:check`, `npm run build`
-- `e2e/`: `npx playwright install chromium` and `npx playwright test` against the running compose stack
+- `e2e/`: `npx playwright install chromium` and `E2E_RESET=1 npx playwright test` against the running compose stack. Warning: an e2e run deletes every brew of that stack.
 
 [Business rules](docs/business-rules.md)

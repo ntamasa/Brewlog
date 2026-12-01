@@ -40,3 +40,10 @@ jobs:
       - name: Run e2e tests
         run: npx playwright test
         working-directory: e2e
+        env:
+          E2E_RESET: '1'
+      - name: Upload test traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          path: e2e/test-results/
