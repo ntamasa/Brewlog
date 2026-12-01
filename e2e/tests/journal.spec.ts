@@ -885,6 +885,24 @@ test.describe("journal delete brew", () => {
 });
 
 test.describe("journal filter sheet on phone", () => {
+  // MatBottomSheet adds mat-bottom-sheet-container-enter when it opens, then runs the 195 ms
+  // _mat-bottom-sheet-enter animation with fill "forwards": once done it stays in getAnimations()
+  // as "finished" for as long as the sheet is open, so wait for the class, then for no running animation
+  async function sheetOpened(sheet: Locator): Promise<void> {
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveClass(/\bmat-bottom-sheet-container-enter\b/);
+    await expect
+      .poll(() =>
+        sheet.evaluate(
+          (el) =>
+            el
+              .getAnimations({ subtree: true })
+              .filter((a) => a.playState === "running").length,
+        ),
+      )
+      .toBe(0);
+  }
+
   async function createFilterBrews(page: Page, p: string): Promise<void> {
     const methods: { id: number; name: string }[] = await (
       await page.request.get("/api/methods")
@@ -1028,6 +1046,137 @@ test.describe("journal filter sheet on phone", () => {
     await page.keyboard.press("ArrowRight");
     await expect(sheet.locator("legend .opt")).toHaveText("5 beans only");
     await expect(page).toHaveURL(/[?&]minRating=5(&|$)/);
+  });
+
+  test("shows the 36×4 grab handle centred above the sheet's title", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Handle ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    const handle = sheet.locator(".sheet-handle");
+    const title = sheet.getByRole("heading", { name: "Filter & sort" });
+    await expect(handle).toBeVisible();
+
+    const handleBox = await handle.boundingBox();
+    const sheetBox = await sheet.boundingBox();
+    const titleBox = await title.boundingBox();
+    expect(handleBox).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.y - sheetBox!.y - 8)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        handleBox!.x +
+          handleBox!.width / 2 -
+          (sheetBox!.x + sheetBox!.width / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+    const colors = await handle.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        background: style.backgroundColor,
+        radius: style.borderTopLeftRadius,
+      };
+    });
+    expect(colors.background).toBe("rgb(181, 165, 146)");
+    expect(colors.radius).not.toBe("0px");
+    expect(titleBox!.y).toBeGreaterThan(handleBox!.y + 4);
+  });
+
+  test("pads the sheet's head, body and foot 24 px from the sheet's edges", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Pad ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    const title = sheet.getByRole("heading", { name: "Filter & sort" });
+    const close = sheet.getByRole("button", { name: "Close filters" });
+    const methodField = sheet.locator("mat-form-field:has(#s-method)");
+    const clearAll = sheet.getByRole("button", { name: "Clear all" });
+    const show = sheet.getByRole("button", { name: /^Show \d+ brews?$/ });
+
+    const padding = await sheet.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ];
+    });
+    expect(padding).toEqual(["0px", "0px", "0px", "0px"]);
+
+    const sheetBox = await sheet.boundingBox();
+    const titleBox = await title.boundingBox();
+    const closeBox = await close.boundingBox();
+    const fieldBox = await methodField.boundingBox();
+    const clearBox = await clearAll.boundingBox();
+    const showBox = await show.boundingBox();
+    expect(sheetBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(closeBox).not.toBeNull();
+    expect(fieldBox).not.toBeNull();
+    expect(clearBox).not.toBeNull();
+    expect(showBox).not.toBeNull();
+    const left = sheetBox!.x;
+    const right = sheetBox!.x + sheetBox!.width;
+
+    expect(Math.abs(titleBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(right - (closeBox!.x + closeBox!.width) - 16),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(fieldBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(right - (fieldBox!.x + fieldBox!.width) - 24),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(clearBox!.x - left - 24)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(showBox!.x + showBox!.width - (right - 24)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the handle out of focus and the sheet without horizontal scroll", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Focus ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    await expect(
+      sheet.getByRole("button", { name: "Close filters" }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Shift+Tab");
+    expect(
+      await page.evaluate(
+        () =>
+          document.activeElement?.classList.contains("sheet-handle") ?? false,
+      ),
+    ).toBe(false);
+    expect(
+      await sheet.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+
+    const body = await sheet
+      .locator(".sheet-body")
+      .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(body.scroll).toBeLessThanOrEqual(body.client);
+    const sheetWidths = await sheet.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(sheetWidths.scroll).toBeLessThanOrEqual(sheetWidths.client);
   });
 });
 

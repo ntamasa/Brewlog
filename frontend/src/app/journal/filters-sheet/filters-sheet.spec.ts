@@ -109,6 +109,22 @@ function press(radio: HTMLInputElement, key: string): KeyboardEvent {
 }
 
 describe('FiltersSheet', () => {
+  it('puts the grab handle first, above the head, hidden from screen readers', async () => {
+    const fixture = await render();
+    const root: HTMLElement = fixture.nativeElement;
+    const handle = root.firstElementChild as HTMLElement;
+
+    expect(handle.tagName).toBe('SPAN');
+    expect(handle.classList.contains('sheet-handle')).toBe(true);
+    expect(handle.getAttribute('aria-hidden')).toBe('true');
+    expect(handle.textContent).toBe('');
+    expect(handle.nextElementSibling?.classList.contains('sheet-head')).toBe(true);
+    expect(handle.nextElementSibling?.querySelector('h2')?.textContent?.trim()).toBe(
+      'Filter & sort',
+    );
+    expect(root.querySelectorAll('.sheet-handle')).toHaveLength(1);
+  });
+
   it('reads Show 3 brews for 3 matches and Show 1 brew for 1', async () => {
     store.matchingCount.set(3);
     const fixture = await render();

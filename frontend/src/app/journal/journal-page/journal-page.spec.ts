@@ -2361,6 +2361,22 @@ describe('JournalPage on phone', () => {
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
   });
 
+  it('opens the sheet in the filters-sheet-panel pane', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    const container = document.querySelector('.filters-sheet-panel mat-bottom-sheet-container');
+    expect(container).not.toBeNull();
+    expect(container!.querySelector('[aria-label="Close filters"]')).not.toBeNull();
+
+    sheetClose()!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
+
   it('gives the sheet exactly one initial focus target, × Close filters, and not the Method select', async () => {
     const harness = await openPhoneJournal();
     filtersButton(harness.fixture.nativeElement).click();
