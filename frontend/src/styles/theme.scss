@@ -354,6 +354,11 @@ html {
   margin-right: var(--spacing-sm);
 }
 
+// Material pads every bottom sheet 8px 16px; this sheet pads its own parts
+.filters-sheet-panel .mat-bottom-sheet-container {
+  padding: 0;
+}
+
 .chips-row .mat-mdc-button {
   @include mat.button-overrides(
     (

@@ -220,6 +220,9 @@ export class JournalPage implements OnInit {
   }
 
   protected openFilters(): void {
-    this.bottomSheet.open(FiltersSheet, { autoFocus: '[cdkFocusInitial]' });
+    this.bottomSheet.open(FiltersSheet, {
+      autoFocus: '[cdkFocusInitial]',
+      panelClass: 'filters-sheet-panel',
+    });
   }
 }
