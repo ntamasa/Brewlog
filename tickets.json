@@ -2683,6 +2683,22 @@
       ],
       "blockedBy": [
         "S12.9"
+      ],
+      "done": true
+    },
+    {
+      "id": "S12.11",
+      "type": "subtask",
+      "key": "BREW-163",
+      "parent": "S12",
+      "summary": "Fix: frontend lockfile resolves cross-spawn to 7.1.2, so npm audit passes (GHSA-ghv9-86vm-4v8m)",
+      "description": [
+        {
+          "file": "tickets/S12.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S12.10"
       ]
     },
     {
