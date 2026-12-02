@@ -2518,7 +2518,8 @@
         "design/screenshots/brews.filters-sheet.mobile.png",
         "design/screenshots/brews.filters-sheet-any.desktop.png",
         "design/screenshots/brews.filters-sheet-any.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S12.1",
@@ -2699,7 +2700,8 @@
       ],
       "blockedBy": [
         "S12.10"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13",
@@ -2770,7 +2772,8 @@
           "file": "tickets/S13.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S13.2",
@@ -2785,7 +2788,8 @@
       ],
       "blockedBy": [
         "S13.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13.3",
