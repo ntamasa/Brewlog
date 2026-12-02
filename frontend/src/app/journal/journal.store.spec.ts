@@ -85,6 +85,39 @@ describe('JournalStore', () => {
     expect(store.items()).toHaveLength(12);
   });
 
+  describe('page past the last (R10)', () => {
+    const PAST_LAST: BrewPage = {
+      items: [],
+      page: 9,
+      totalPages: 4,
+      matchingCount: 41,
+      totalCount: 41,
+    };
+
+    it('loads the last page once more when the answer is an empty page past the last', () => {
+      list = vi.fn((query: BrewQuery) =>
+        of(query.page === 9 ? PAST_LAST : { ...FIRST_PAGE, page: 4 }),
+      );
+      TestBed.configureTestingModule({ providers: [{ provide: BrewApi, useValue: { list } }] });
+      store = TestBed.inject(JournalStore);
+
+      store.setQuery({ ...DEFAULT_QUERY, page: 9 });
+
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 4 });
+      expect(store.query().page).toBe(4);
+    });
+
+    it('makes no second call when there are no brews at all', () => {
+      setUp(() => of({ items: [], page: 1, totalPages: 0, matchingCount: 0, totalCount: 0 }));
+
+      store.setQuery(DEFAULT_QUERY);
+
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(store.query().page).toBe(1);
+    });
+  });
+
   describe('highlight', () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -390,6 +423,144 @@ describe('JournalStore', () => {
       expect(store.activeFilterCount()).toBe(0);
     });
   });
+
+  describe('urlReplace and markLoading', () => {
+    describe('before the answer', () => {
+      beforeEach(() => {
+        setUp(() => new Subject<BrewPage>());
+      });
+
+      it('starts with urlReplace false', () => {
+        expect(store.urlReplace()).toBe(false);
+      });
+
+      it('shows loading with the query and urlReplace true while the answer is pending', () => {
+        store.setQuery({ ...DEFAULT_QUERY, page: 2 }, { replaceUrl: true });
+
+        expect(store.urlReplace()).toBe(true);
+        expect(store.query().page).toBe(2);
+        expect(store.status()).toBe('loading');
+      });
+    });
+
+    describe('answered with FIRST_PAGE', () => {
+      beforeEach(() => {
+        setUp(() => of(FIRST_PAGE));
+      });
+
+      it.each<[string, (target: InstanceType<typeof JournalStore>) => void]>([
+        ['setPage', (target) => target.setPage(2)],
+        ['setSort', (target) => target.setSort('OLDEST')],
+        ['setFilter', (target) => target.setFilter({ roast: 'LIGHT' })],
+        ['clearFilters', (target) => target.clearFilters()],
+        ['removeFilter', (target) => target.removeFilter('q')],
+        ['reload', (target) => target.reload()],
+        ['reloadAfterDelete', (target) => target.reloadAfterDelete()],
+      ])('%s clears urlReplace left by a replaced query', (_name, act) => {
+        store.setQuery(DEFAULT_QUERY, { replaceUrl: true });
+
+        act(store);
+
+        expect(store.urlReplace()).toBe(false);
+      });
+
+      it('keeps urlReplace false for a query without the option, with or without an empty one', () => {
+        store.setQuery(DEFAULT_QUERY);
+        expect(store.urlReplace()).toBe(false);
+
+        store.setQuery(DEFAULT_QUERY, {});
+        expect(store.urlReplace()).toBe(false);
+      });
+
+      it('markLoading sets loading and keeps the items, the query and urlReplace', () => {
+        store.setQuery(DEFAULT_QUERY);
+        const query = store.query();
+
+        store.markLoading();
+
+        expect(store.status()).toBe('loading');
+        expect(store.items()).toHaveLength(12);
+        expect(store.query()).toEqual(query);
+        expect(store.urlReplace()).toBe(false);
+        expect(list).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('setSearch', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        setUp(() => of(FIRST_PAGE));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('clears urlReplace when the search is sent 250 ms later', () => {
+        store.setQuery(DEFAULT_QUERY, { replaceUrl: true });
+
+        store.setSearch('kenya');
+        vi.advanceTimersByTime(250);
+
+        expect(store.urlReplace()).toBe(false);
+      });
+    });
+
+    describe('a page past the last', () => {
+      let pageAtSecondCall: number | undefined;
+      let urlReplaceAtSecondCall: boolean | undefined;
+
+      beforeEach(() => {
+        let calls = 0;
+        setUp(() => {
+          calls++;
+          if (calls === 1) {
+            return of({ items: [], page: 9, totalPages: 4, matchingCount: 41, totalCount: 41 });
+          }
+          pageAtSecondCall = store.query().page;
+          urlReplaceAtSecondCall = store.urlReplace();
+          return of({ ...FIRST_PAGE, page: 4 });
+        });
+      });
+
+      it('loads the last page with urlReplace true, and keeps it true', () => {
+        store.setQuery({ ...DEFAULT_QUERY, page: 9 });
+
+        expect(list).toHaveBeenCalledTimes(2);
+        expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 4 });
+        expect(pageAtSecondCall).toBe(4);
+        expect(urlReplaceAtSecondCall).toBe(true);
+        expect(store.urlReplace()).toBe(true);
+        expect(store.query().page).toBe(4);
+      });
+    });
+
+    describe('page 2 with items', () => {
+      beforeEach(() => {
+        setUp(() => of({ ...FIRST_PAGE, page: 2 }));
+      });
+
+      it('an answer with items is no correction, so urlReplace stays false', () => {
+        store.setQuery({ ...DEFAULT_QUERY, page: 2 });
+
+        expect(list).toHaveBeenCalledTimes(1);
+        expect(store.urlReplace()).toBe(false);
+      });
+    });
+
+    describe('no brews at all', () => {
+      beforeEach(() => {
+        setUp(() => of({ items: [], page: 1, totalPages: 0, matchingCount: 0, totalCount: 0 }));
+      });
+
+      it('an empty journal is no correction, so urlReplace stays false', () => {
+        store.setQuery(DEFAULT_QUERY);
+
+        expect(list).toHaveBeenCalledTimes(1);
+        expect(store.urlReplace()).toBe(false);
+      });
+    });
+  });
 });
 
 describe('JournalStore.reloadAfterDelete', () => {
@@ -421,10 +592,12 @@ describe('JournalStore.reloadAfterDelete', () => {
     store.reloadAfterDelete();
     answers[1].next(pageOf(3, 12, 4));
 
+    expect(list).toHaveBeenCalledTimes(2);
     expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 3 });
     expect(store.query().page).toBe(3);
     expect(store.page()).toBe(3);
     expect(store.status()).toBe('ready');
+    expect(store.urlReplace()).toBe(false);
   });
 
   it('loads page 3 when page 4 has no items left, and stays loading until page 3 answers', () => {
@@ -437,6 +610,7 @@ describe('JournalStore.reloadAfterDelete', () => {
 
     expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 3 });
     expect(store.query().page).toBe(3);
+    expect(store.urlReplace()).toBe(true);
     expect(store.status()).toBe('loading');
     expect(store.items()).toBe(before);
 
@@ -445,5 +619,37 @@ describe('JournalStore.reloadAfterDelete', () => {
     expect(store.status()).toBe('ready');
     expect(store.page()).toBe(3);
     expect(store.items()).toHaveLength(12);
+  });
+
+  it('steps back to page 3 with urlReplace true when every brew is gone after a delete on page 4', () => {
+    store.setQuery({ ...DEFAULT_QUERY, page: 4 });
+    answers[0].next(pageOf(4, 12, 4));
+
+    store.reloadAfterDelete();
+    answers[1].next(pageOf(4, 0, 0));
+
+    expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 3 });
+    expect(store.query().page).toBe(3);
+    expect(store.urlReplace()).toBe(true);
+    expect(store.status()).toBe('loading');
+
+    answers[2].next(pageOf(3, 0, 0));
+
+    expect(store.status()).toBe('ready');
+    expect(store.page()).toBe(3);
+    expect(store.urlReplace()).toBe(true);
+  });
+
+  it('makes no step back from page 1, and urlReplace stays false', () => {
+    store.setQuery(DEFAULT_QUERY);
+    answers[0].next(pageOf(1, 12, 1));
+
+    store.reloadAfterDelete();
+    answers[1].next(pageOf(1, 0, 0));
+
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(store.query().page).toBe(1);
+    expect(store.status()).toBe('ready');
+    expect(store.urlReplace()).toBe(false);
   });
 });

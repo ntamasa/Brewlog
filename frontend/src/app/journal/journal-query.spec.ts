@@ -1,10 +1,24 @@
 import { convertToParamMap } from '@angular/router';
-import { DEFAULT_QUERY } from '../core/models';
-import { isFiltered, queryFromParams, queryToParams } from './journal-query';
+import { BrewMethod, DEFAULT_QUERY } from '../core/models';
+import { isFiltered, queryFromParams, queryToParams, sanitizeQuery } from './journal-query';
+
+function method(id: number): BrewMethod {
+  return {
+    id,
+    name: `Method ${id}`,
+    iconKey: 'cup',
+    predefined: true,
+    protected: false,
+    position: id,
+    brewCount: 0,
+  };
+}
+
+const SEEDED_METHODS: BrewMethod[] = [1, 2, 3, 4, 5, 6, 7].map(method);
 
 describe('filters in the URL', () => {
   it('reads methodId as a number, and roast and minRating from ?methodId=2&roast=LIGHT&minRating=4', () => {
-    const query = queryFromParams(
+    const { query } = queryFromParams(
       convertToParamMap({ methodId: '2', roast: 'LIGHT', minRating: '4' }),
     );
     expect(query.methodId).toBe(2);
@@ -13,7 +27,7 @@ describe('filters in the URL', () => {
   });
 
   it('reads no method, roast or minimum rating when the params are absent', () => {
-    const query = queryFromParams(convertToParamMap({}));
+    const { query } = queryFromParams(convertToParamMap({}));
     expect(query.methodId).toBeNull();
     expect(query.roast).toBeNull();
     expect(query.minRating).toBeNull();
@@ -37,27 +51,99 @@ describe('filters in the URL', () => {
 
 describe('queryFromParams', () => {
   it('reads page 2 from ?page=2', () => {
-    expect(queryFromParams(convertToParamMap({ page: '2' })).page).toBe(2);
+    expect(queryFromParams(convertToParamMap({ page: '2' })).query.page).toBe(2);
   });
 
   it('falls back to page 1 when page is not a number', () => {
-    expect(queryFromParams(convertToParamMap({ page: 'abc' })).page).toBe(1);
+    expect(queryFromParams(convertToParamMap({ page: 'abc' })).query.page).toBe(1);
   });
 
   it('gives page 1 when there are no params', () => {
-    expect(queryFromParams(convertToParamMap({})).page).toBe(1);
+    expect(queryFromParams(convertToParamMap({})).query.page).toBe(1);
   });
 
   it('reads the search from ?q=kenya', () => {
-    expect(queryFromParams(convertToParamMap({ q: 'kenya' })).q).toBe('kenya');
+    expect(queryFromParams(convertToParamMap({ q: 'kenya' })).query.q).toBe('kenya');
   });
 
   it('reads the sort from ?sort=OLDEST', () => {
-    expect(queryFromParams(convertToParamMap({ sort: 'OLDEST' })).sort).toBe('OLDEST');
+    expect(queryFromParams(convertToParamMap({ sort: 'OLDEST' })).query.sort).toBe('OLDEST');
   });
 
   it('reads an unknown sort as Newest first until the URL story', () => {
-    expect(queryFromParams(convertToParamMap({ sort: 'FOO' })).sort).toBe('NEWEST');
+    expect(queryFromParams(convertToParamMap({ sort: 'FOO' })).query.sort).toBe('NEWEST');
+  });
+});
+
+describe('strict URL parsing (R8, R9)', () => {
+  it('keeps every valid param from ?q=kenya&roast=LIGHT&minRating=4&sort=HIGHEST&page=2 and drops none', () => {
+    const result = queryFromParams(
+      convertToParamMap({ q: 'kenya', roast: 'LIGHT', minRating: '4', sort: 'HIGHEST', page: '2' }),
+    );
+    expect(result).toEqual({
+      query: {
+        q: 'kenya',
+        methodId: null,
+        roast: 'LIGHT',
+        minRating: 4,
+        sort: 'HIGHEST',
+        page: 2,
+      },
+      dropped: [],
+    });
+  });
+
+  it('resets an unknown roast to All roasts, keeps the method, and names roast as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ roast: 'FOO', methodId: '9' }));
+    expect(result.query.roast).toBeNull();
+    expect(result.query.methodId).toBe(9);
+    expect(result.dropped).toEqual(['roast']);
+  });
+
+  it('resets a minRating of 1 to Any rating and names minRating as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ minRating: '1' }));
+    expect(result.query.minRating).toBeNull();
+    expect(result.dropped).toEqual(['minRating']);
+  });
+
+  it('resets a minRating of 7 to Any rating and names minRating as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ minRating: '7' }));
+    expect(result.query.minRating).toBeNull();
+    expect(result.dropped).toEqual(['minRating']);
+  });
+
+  it('resets an unknown sort to Newest first and names sort as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ sort: 'X' }));
+    expect(result.query.sort).toBe('NEWEST');
+    expect(result.dropped).toEqual(['sort']);
+  });
+
+  it('resets page 0 to page 1 and names page as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ page: '0' }));
+    expect(result.query.page).toBe(1);
+    expect(result.dropped).toEqual(['page']);
+  });
+
+  it('resets a methodId that is not a number to All methods and names methodId as dropped', () => {
+    const result = queryFromParams(convertToParamMap({ methodId: 'abc' }));
+    expect(result.query.methodId).toBeNull();
+    expect(result.dropped).toEqual(['methodId']);
+  });
+});
+
+describe('sanitizeQuery (R9)', () => {
+  it('keeps a method that exists among the methods and drops none', () => {
+    expect(sanitizeQuery({ ...DEFAULT_QUERY, methodId: 3 }, SEEDED_METHODS)).toEqual({
+      query: { ...DEFAULT_QUERY, methodId: 3 },
+      dropped: [],
+    });
+  });
+
+  it('resets a method that does not exist to All methods and names methodId as dropped', () => {
+    expect(sanitizeQuery({ ...DEFAULT_QUERY, methodId: 9 }, SEEDED_METHODS)).toEqual({
+      query: { ...DEFAULT_QUERY, methodId: null },
+      dropped: ['methodId'],
+    });
   });
 });
 

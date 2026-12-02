@@ -63,6 +63,7 @@
           (remove)="store.removeFilter($event)"
           (clearAll)="store.clearFilters()"
         />
+        <div #gridTop class="grid-top" aria-hidden="true"></div>
       }
 
       @switch (store.status()) {

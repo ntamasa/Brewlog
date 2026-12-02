@@ -1378,3 +1378,69 @@ test.describe("journal brew detail", () => {
     expect(e.x - (d.x + d.width)).toBeGreaterThan(100);
   });
 });
+
+test.describe("journal URL", () => {
+  test("keeps the search, filters, sort and page in the URL across reload and Back, and scrolls the grid top below the header", async ({
+    page,
+  }, testInfo) => {
+    const p = uniqueName(`URL ${testInfo.project.name}`);
+    const methods: { id: number; name: string }[] = await (
+      await page.request.get("/api/methods")
+    ).json();
+    const pourOverId = methods.find((method) => method.name === "Pour Over")?.id;
+    expect(pourOverId).toBeDefined();
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const ids: number[] = [];
+    try {
+      for (let n = 1; n <= 14; n++) {
+        const response = await page.request.post("/api/brews", {
+          data: {
+            name: `${p} ${String(n).padStart(2, "0")}`,
+            beanName: "AA Kiambu",
+            origin: "Kenya",
+            methodId: pourOverId,
+            roast: "LIGHT",
+            rating: 4,
+            brewDate: today,
+            notes: null,
+          },
+        });
+        expect(response.status()).toBe(201);
+        ids.push((await response.json()).id);
+      }
+
+      await page.goto(
+        `/journal?q=${encodeURIComponent(p)}&roast=LIGHT&minRating=4&sort=HIGHEST&page=2`,
+      );
+      const cards = page.locator("app-brew-card");
+      await expect(cards).toHaveCount(2);
+      await expect(page.getByText("Showing 13–14 of 14")).toBeVisible();
+      await expect(page.locator(".grid-top")).toHaveCSS(
+        "scroll-margin-top",
+        testInfo.project.name === "phone" ? "73px" : "81px",
+      );
+
+      await page.reload();
+      await expect(cards).toHaveCount(2);
+      await expect(page.getByText("Showing 13–14 of 14")).toBeVisible();
+
+      await page.getByRole("button", { name: "Previous page" }).click();
+      await expect(page.getByText("Showing 1–12 of 14")).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/page=2$/);
+      await expect(cards).toHaveCount(2);
+      await expect(page.getByText("Showing 13–14 of 14")).toBeVisible();
+    } finally {
+      for (const id of ids) {
+        const response = await page.request.delete(`/api/brews/${id}`);
+        expect(response.status()).toBe(204);
+      }
+    }
+  });
+});

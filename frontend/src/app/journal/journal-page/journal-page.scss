@@ -51,6 +51,10 @@ mat-sidenav {
   gap: var(--spacing-md);
 }
 
+.grid-top {
+  scroll-margin-top: calc(65px + var(--spacing-md));
+}
+
 .page-head {
   display: flex;
   align-items: flex-end;
@@ -194,6 +198,10 @@ h1[tabindex='-1']:focus-visible {
 @media (max-width: 767px) {
   .app-header-inner {
     height: 56px;
+  }
+
+  .grid-top {
+    scroll-margin-top: calc(57px + var(--spacing-md));
   }
 
   .brew-grid {
