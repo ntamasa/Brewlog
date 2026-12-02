@@ -51,6 +51,16 @@ export const JournalStore = signalStore(
         switchMap(({ query, afterDelete }) =>
           api.list(query).pipe(
             switchMap((answer) => {
+              // R10: an empty page past the last loads the last page once more.
+              if (
+                answer.items.length === 0 &&
+                answer.totalPages >= 1 &&
+                answer.page > answer.totalPages
+              ) {
+                const last = { ...query, page: answer.totalPages };
+                patchState(store, { query: last });
+                return api.list(last).pipe(map((result) => ({ query: last, result })));
+              }
               if (!afterDelete || answer.items.length > 0 || query.page <= 1) {
                 return of({ query, result: answer });
               }

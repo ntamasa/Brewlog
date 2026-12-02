@@ -104,7 +104,7 @@ export class JournalPage implements OnInit {
 
   ngOnInit(): void {
     this.methodStore.load();
-    this.store.setQuery(queryFromParams(this.route.snapshot.queryParamMap));
+    this.store.setQuery(queryFromParams(this.route.snapshot.queryParamMap).query);
   }
 
   protected openCreate(event: Event): void {
