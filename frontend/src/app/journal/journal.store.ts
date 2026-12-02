@@ -69,7 +69,7 @@ export const JournalStore = signalStore(
                 return of({ query, result: answer });
               }
               const previous = { ...query, page: query.page - 1 };
-              patchState(store, { query: previous });
+              patchState(store, { query: previous, urlReplace: true });
               return api.list(previous).pipe(map((result) => ({ query: previous, result })));
             }),
             tap(({ result }) =>
