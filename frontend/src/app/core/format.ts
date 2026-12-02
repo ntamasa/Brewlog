@@ -10,7 +10,14 @@ export function methodsAz(methods: BrewMethod[]): BrewMethod[] {
 }
 
 export function methodsDialogOrder(methods: BrewMethod[]): BrewMethod[] {
-  throw new Error(`BREW-59: not implemented (${methods.length})`);
+  const predefined = methods
+    .filter((m) => m.predefined && !m.protected)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const custom = methods
+    .filter((m) => !m.predefined && !m.protected)
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  const protectedMethods = methods.filter((m) => m.protected);
+  return [...predefined, ...custom, ...protectedMethods];
 }
 
 export function formatDate(iso: string): string {

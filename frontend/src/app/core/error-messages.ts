@@ -67,7 +67,13 @@ export function checkMethodName(
   methods: BrewMethod[],
   selfId: number | null,
 ): { code: 'REQUIRED' | 'TOO_LONG' | 'DUPLICATE'; existing?: string } | null {
-  throw new Error(`BREW-59: not implemented (${name}, ${methods.length}, ${selfId})`);
+  const trimmed = name.trim();
+  if (trimmed === '') return { code: 'REQUIRED' };
+  if (trimmed.length > 50) return { code: 'TOO_LONG' };
+  const clash = methods.find(
+    (m) => m.id !== selfId && m.name.localeCompare(trimmed, 'en', { sensitivity: 'base' }) === 0,
+  );
+  return clash ? { code: 'DUPLICATE', existing: clash.name } : null;
 }
 
 export function methodNameMessage(
@@ -75,7 +81,18 @@ export function methodNameMessage(
   existing: string | null,
   place: 'dialog' | 'form',
 ): string {
-  throw new Error(`BREW-59: not implemented (${code}, ${existing}, ${place})`);
+  switch (code) {
+    case 'REQUIRED':
+      return 'Enter a method name';
+    case 'TOO_LONG':
+      return 'Method name can be at most 50 characters';
+    case 'DUPLICATE':
+      return place === 'dialog'
+        ? `“${existing}” already exists. Method names must be unique.`
+        : `“${existing}” already exists.`;
+    default:
+      return 'Couldn’t save the method. Try again.';
+  }
 }
 
 export function fieldErrorMessage(

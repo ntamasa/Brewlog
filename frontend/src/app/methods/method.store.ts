@@ -1,16 +1,11 @@
 import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
-import { Observable } from 'rxjs';
+import { Observable, defer, finalize, tap } from 'rxjs';
 import { MethodApi } from '../core/method-api';
 import { BrewMethod } from '../core/models';
 
 export type MethodPending =
-  | 'add'
-  | 'quick-add'
-  | 'row-rename'
-  | 'step-rename'
-  | 'inline-delete'
-  | 'step-delete';
+  'add' | 'quick-add' | 'row-rename' | 'step-rename' | 'inline-delete' | 'step-delete';
 
 interface MethodState {
   methods: BrewMethod[];
@@ -33,7 +28,13 @@ export const MethodStore = signalStore(
         });
       },
       add(name: string, from: 'add' | 'quick-add'): Observable<BrewMethod> {
-        throw new Error(`BREW-59: not implemented (${name}, ${from})`);
+        return defer(() => {
+          patchState(store, { pending: from });
+          return api.create(name);
+        }).pipe(
+          tap((method) => patchState(store, { methods: [...store.methods(), method] })),
+          finalize(() => patchState(store, { pending: null })),
+        );
       },
     };
   }),

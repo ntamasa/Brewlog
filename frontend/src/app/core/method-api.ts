@@ -12,6 +12,6 @@ export class MethodApi {
   }
 
   create(name: string): Observable<BrewMethod> {
-    throw new Error(`BREW-59: not implemented (${name})`);
+    return this.http.post<BrewMethod>('/api/methods', { name });
   }
 }
