@@ -15,6 +15,7 @@ interface JournalState {
   totalCount: number;
   status: 'loading' | 'ready' | 'error';
   highlightId: number | null;
+  urlReplace: boolean;
 }
 
 export const JournalStore = signalStore(
@@ -28,6 +29,7 @@ export const JournalStore = signalStore(
     totalCount: 0,
     status: 'ready',
     highlightId: null,
+    urlReplace: false,
   }),
   withComputed(({ query }) => ({
     isFiltered: computed(() => isFiltered(query())),
@@ -45,9 +47,11 @@ export const JournalStore = signalStore(
     let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
     // afterDelete: a page that came back empty shows the previous page instead, and the empty answer isn't applied
-    const load = rxMethod<{ query: BrewQuery; afterDelete?: boolean }>(
+    const load = rxMethod<{ query: BrewQuery; replaceUrl: boolean; afterDelete?: boolean }>(
       pipe(
-        tap(({ query }) => patchState(store, { query, status: 'loading' })),
+        tap(({ query, replaceUrl }) =>
+          patchState(store, { query, urlReplace: replaceUrl, status: 'loading' }),
+        ),
         switchMap(({ query, afterDelete }) =>
           api.list(query).pipe(
             switchMap((answer) => {
@@ -58,7 +62,7 @@ export const JournalStore = signalStore(
                 answer.page > answer.totalPages
               ) {
                 const last = { ...query, page: answer.totalPages };
-                patchState(store, { query: last });
+                patchState(store, { query: last, urlReplace: true });
                 return api.list(last).pipe(map((result) => ({ query: last, result })));
               }
               if (!afterDelete || answer.items.length > 0 || query.page <= 1) {
@@ -91,7 +95,7 @@ export const JournalStore = signalStore(
       pipe(
         debounceTime(250),
         filter((text) => text !== store.query().q),
-        tap((text) => load({ query: { ...store.query(), q: text, page: 1 } })),
+        tap((text) => load({ query: { ...store.query(), q: text, page: 1 }, replaceUrl: false })),
       ),
     );
 
@@ -102,29 +106,35 @@ export const JournalStore = signalStore(
         patchState(store, { highlightId: id });
         highlightTimer = setTimeout(() => patchState(store, { highlightId: null }), 1200);
       },
-      setQuery(query: BrewQuery): void {
-        load({ query });
+      setQuery(query: BrewQuery, opts?: { replaceUrl?: boolean }): void {
+        load({ query, replaceUrl: opts?.replaceUrl ?? false });
+      },
+      markLoading(): void {
+        patchState(store, { status: 'loading' });
       },
       setSort(sort: SortKey): void {
-        load({ query: { ...store.query(), sort, page: 1 } });
+        load({ query: { ...store.query(), sort, page: 1 }, replaceUrl: false });
       },
       setFilter(partial: Partial<BrewQuery>): void {
-        load({ query: { ...store.query(), ...partial, page: 1 } });
+        load({ query: { ...store.query(), ...partial, page: 1 }, replaceUrl: false });
       },
       clearFilters(): void {
-        load({ query: { ...DEFAULT_QUERY, sort: store.query().sort } });
+        load({ query: { ...DEFAULT_QUERY, sort: store.query().sort }, replaceUrl: false });
       },
       removeFilter(key: FilterKey): void {
-        load({ query: { ...store.query(), [key]: DEFAULT_QUERY[key], page: 1 } });
+        load({
+          query: { ...store.query(), [key]: DEFAULT_QUERY[key], page: 1 },
+          replaceUrl: false,
+        });
       },
       setPage(page: number): void {
-        load({ query: { ...store.query(), page } });
+        load({ query: { ...store.query(), page }, replaceUrl: false });
       },
       reload(): void {
-        load({ query: store.query() });
+        load({ query: store.query(), replaceUrl: false });
       },
       reloadAfterDelete(): void {
-        load({ query: store.query(), afterDelete: true });
+        load({ query: store.query(), replaceUrl: false, afterDelete: true });
       },
     };
   }),
