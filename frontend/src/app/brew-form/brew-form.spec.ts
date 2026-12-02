@@ -1441,6 +1441,42 @@ describe('BrewForm', () => {
     expect(saved).toHaveBeenCalledTimes(1);
     expect(saved).toHaveBeenCalledWith(SAVED);
   });
+
+  describe('Manage methods…', () => {
+    it('choosing "Manage methods…" emits manageMethods once and leaves the method empty and the form open', async () => {
+      const manage = vi.fn();
+      form.manageMethods.subscribe(() => manage());
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+
+      await method.clickOptions({ text: 'Manage methods…' });
+
+      expect(manage).toHaveBeenCalledTimes(1);
+      expect(form.form.controls.methodId.value).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('after Pour Over is chosen, choosing "Manage methods…" keeps Pour Over as the method', async () => {
+      const manage = vi.fn();
+      form.manageMethods.subscribe(() => manage());
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await method.clickOptions({ text: 'Pour Over' });
+
+      await method.clickOptions({ text: 'Manage methods…' });
+
+      expect(manage).toHaveBeenCalledTimes(1);
+      expect(form.form.controls.methodId.value).toBe(2);
+    });
+
+    it('choosing a method never emits manageMethods', async () => {
+      const manage = vi.fn();
+      form.manageMethods.subscribe(() => manage());
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await method.clickOptions({ text: 'Pour Over' });
+      await method.clickOptions({ text: 'AeroPress' });
+
+      expect(manage).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // BREW-35: edit mode, the brew-gone state, and the busy and error states of an edit
