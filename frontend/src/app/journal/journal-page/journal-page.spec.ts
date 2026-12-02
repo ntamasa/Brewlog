@@ -2356,6 +2356,7 @@ describe('JournalPage delete a brew', () => {
   describe('happy path', () => {
     it('Delete brew on page 4 with 204 shows "Brew deleted", reloads page 4, then page 3 when page 4 is empty, and the URL moves to page 3', async () => {
       const { harness, loader } = await openJournal('/journal?page=4', answer([BREW_37], 4, 4, 37));
+      const navigate = vi.spyOn(router, 'navigate');
       await chooseDeleteFor(loader, 'Kenyan Morning');
       buttonWithText(dialog(), 'Delete brew').click();
       await settle(harness);
@@ -2368,7 +2369,29 @@ describe('JournalPage delete a brew', () => {
       http.expectOne(LIST(3)).flush(answer(twelveBrews(100), 3, 3, 36));
       await settle(harness);
 
-      await vi.waitFor(() => expect(router.url).toContain('page=3'));
+      await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
+    });
+
+    it('Delete brew on page 4 when every brew is gone steps back to page 3 and replaces the URL entry', async () => {
+      const { harness, loader } = await openJournal('/journal?page=4', answer([BREW_37], 4, 4, 37));
+      const navigate = vi.spyOn(router, 'navigate');
+      await chooseDeleteFor(loader, 'Kenyan Morning');
+      buttonWithText(dialog(), 'Delete brew').click();
+      await settle(harness);
+      http.expectOne(DELETE_37).flush(null, { status: 204, statusText: 'No Content' });
+      await settle(harness);
+
+      await vi.waitFor(() => expect(toaster.show).toHaveBeenCalledWith('Brew deleted'));
+      http.expectOne(LIST(4)).flush(answer([], 4, 0, 0));
+      await settle(harness);
+      http.expectOne(LIST(3)).flush(answer([], 3, 0, 0));
+      await settle(harness);
+
+      await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
     });
 
     it('Delete brew on page 2 reloads page 2 and keeps the URL on page 2', async () => {
@@ -2376,6 +2399,7 @@ describe('JournalPage delete a brew', () => {
         '/journal?page=2',
         answer(twelveBrews(1), 2, 2, 24),
       );
+      const navigate = vi.spyOn(router, 'navigate');
       await chooseDeleteFor(loader, 'Brew 1');
       buttonWithText(dialog(), 'Delete brew').click();
       await settle(harness);
@@ -2387,7 +2411,8 @@ describe('JournalPage delete a brew', () => {
       http.expectOne(LIST(2)).flush(answer(twelveBrews(13).slice(0, 11), 2, 2, 23));
       await settle(harness);
 
-      expect(router.url).toContain('page=2');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe('/journal?page=2');
     });
 
     it('the card\'s "Delete brew" opens "Delete this brew?" as an alertdialog with focus on "Keep brew"', async () => {
