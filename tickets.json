@@ -2967,6 +2967,10 @@
         },
         {
           "from": "spec.md",
+          "heading": "Method row highlight"
+        },
+        {
+          "from": "spec.md",
           "heading": "Conventions"
         }
       ],
@@ -3021,7 +3025,8 @@
       ],
       "blockedBy": [
         "S14.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.3",
@@ -3047,6 +3052,35 @@
       "description": [
         {
           "file": "tickets/S14.4.md"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Method row highlight"
+        }
+      ],
+      "blockedBy": [
+        "S14.5"
+      ]
+    },
+    {
+      "id": "S14.5",
+      "type": "subtask",
+      "key": "BREW-170",
+      "parent": "S14",
+      "summary": "Methods dialog: the added row highlight fades after 1200 ms",
+      "description": [
+        {
+          "file": "tickets/S14.5.md"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Method row highlight"
         }
       ],
       "blockedBy": [
@@ -3987,7 +4021,8 @@
       "blockedBy": [
         "S8",
         "S13"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S25.1",
@@ -4000,7 +4035,8 @@
           "file": "tickets/S25.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     }
   ]
 }
