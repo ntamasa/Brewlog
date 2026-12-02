@@ -40,6 +40,22 @@
   min-height: 60px;
   padding: var(--spacing-sm) 0;
   border-bottom: 1px solid var(--color-outline);
+  transition: background-color 600ms ease;
+}
+
+.m-row.highlight {
+  background: var(--color-tertiary-soft);
+  margin: 0 calc(-1 * var(--spacing-md));
+  padding-left: var(--spacing-md);
+  padding-right: var(--spacing-md);
+}
+
+@media (max-width: 767px) {
+  .m-row.highlight {
+    margin: 0 calc(-1 * var(--spacing-lg));
+    padding-left: var(--spacing-lg);
+    padding-right: var(--spacing-lg);
+  }
 }
 
 .m-row app-method-icon {

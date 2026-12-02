@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -47,6 +48,7 @@ export class MethodsDialog {
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
+  private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly addErrorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.addError() !== null,
   };
@@ -55,6 +57,7 @@ export class MethodsDialog {
   constructor() {
     // loads on open: the component is created by MatDialog.open, before any change detection
     this.methodStore.load();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.highlightTimer));
     // #new-m has no ngControl, so MatInput never re-runs addErrorMatcher by itself:
     // re-run it whenever addError changes or the input (re)appears.
     effect(() => {
@@ -78,7 +81,7 @@ export class MethodsDialog {
     }
     this.methodStore.add(value, 'add').subscribe({
       next: (method) => {
-        this.highlightId.set(method.id);
+        this.highlight(method.id);
         this.toaster.show(`“${method.name}” added`);
         this.newInput().nativeElement.value = '';
         this.refocusAddInput();
@@ -92,6 +95,13 @@ export class MethodsDialog {
 
   protected retry(): void {
     this.methodStore.load();
+  }
+
+  // R30: a second add cancels the earlier timer, so its row keeps the full 1200 ms
+  private highlight(id: number): void {
+    clearTimeout(this.highlightTimer);
+    this.highlightId.set(id);
+    this.highlightTimer = setTimeout(() => this.highlightId.set(null), 1200);
   }
 
   // pending() is still 'add' inside next/error (the store's finalize runs right after them),
