@@ -1,4 +1,13 @@
-import { Component, computed, effect, forwardRef, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  forwardRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,6 +27,7 @@ import { BrewMethod } from '../../core/models';
 export class MethodSelect implements ControlValueAccessor {
   methods = input.required<BrewMethod[]>();
   error = input<string | null>(null);
+  readonly manage = output<void>();
   protected readonly errorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.error() !== null,
   };
