@@ -47,10 +47,10 @@ export const JournalStore = signalStore(
     let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
     // afterDelete: a page that came back empty shows the previous page instead, and the empty answer isn't applied
-    const load = rxMethod<{ query: BrewQuery; replaceUrl: boolean; afterDelete?: boolean }>(
+    const load = rxMethod<{ query: BrewQuery; replaceUrl?: boolean; afterDelete?: boolean }>(
       pipe(
         tap(({ query, replaceUrl }) =>
-          patchState(store, { query, urlReplace: replaceUrl, status: 'loading' }),
+          patchState(store, { query, urlReplace: replaceUrl ?? false, status: 'loading' }),
         ),
         switchMap(({ query, afterDelete }) =>
           api.list(query).pipe(
@@ -95,7 +95,7 @@ export const JournalStore = signalStore(
       pipe(
         debounceTime(250),
         filter((text) => text !== store.query().q),
-        tap((text) => load({ query: { ...store.query(), q: text, page: 1 }, replaceUrl: false })),
+        tap((text) => load({ query: { ...store.query(), q: text, page: 1 } })),
       ),
     );
 
@@ -107,34 +107,33 @@ export const JournalStore = signalStore(
         highlightTimer = setTimeout(() => patchState(store, { highlightId: null }), 1200);
       },
       setQuery(query: BrewQuery, opts?: { replaceUrl?: boolean }): void {
-        load({ query, replaceUrl: opts?.replaceUrl ?? false });
+        load({ query, replaceUrl: opts?.replaceUrl });
       },
       markLoading(): void {
         patchState(store, { status: 'loading' });
       },
       setSort(sort: SortKey): void {
-        load({ query: { ...store.query(), sort, page: 1 }, replaceUrl: false });
+        load({ query: { ...store.query(), sort, page: 1 } });
       },
       setFilter(partial: Partial<BrewQuery>): void {
-        load({ query: { ...store.query(), ...partial, page: 1 }, replaceUrl: false });
+        load({ query: { ...store.query(), ...partial, page: 1 } });
       },
       clearFilters(): void {
-        load({ query: { ...DEFAULT_QUERY, sort: store.query().sort }, replaceUrl: false });
+        load({ query: { ...DEFAULT_QUERY, sort: store.query().sort } });
       },
       removeFilter(key: FilterKey): void {
         load({
           query: { ...store.query(), [key]: DEFAULT_QUERY[key], page: 1 },
-          replaceUrl: false,
         });
       },
       setPage(page: number): void {
-        load({ query: { ...store.query(), page }, replaceUrl: false });
+        load({ query: { ...store.query(), page } });
       },
       reload(): void {
-        load({ query: store.query(), replaceUrl: false });
+        load({ query: store.query() });
       },
       reloadAfterDelete(): void {
-        load({ query: store.query(), replaceUrl: false, afterDelete: true });
+        load({ query: store.query(), afterDelete: true });
       },
     };
   }),
