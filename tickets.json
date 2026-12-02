@@ -2815,7 +2815,8 @@
       ],
       "blockedBy": [
         "S13.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13.3",
@@ -2830,6 +2831,52 @@
       ],
       "blockedBy": [
         "S13.4"
+      ],
+      "done": true
+    },
+    {
+      "id": "S13.5",
+      "type": "subtask",
+      "key": "BREW-167",
+      "parent": "S13",
+      "summary": "Fix: replaceUrl optional in the journal store load input",
+      "description": [
+        {
+          "file": "tickets/S13.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S13.3"
+      ]
+    },
+    {
+      "id": "S13.6",
+      "type": "subtask",
+      "key": "BREW-168",
+      "parent": "S13",
+      "summary": "Fix: the after-delete step back replaces the URL entry (urlReplace)",
+      "description": [
+        {
+          "file": "tickets/S13.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S13.5"
+      ]
+    },
+    {
+      "id": "S13.7",
+      "type": "subtask",
+      "key": "BREW-169",
+      "parent": "S13",
+      "summary": "Fix: one number-parsing helper in BrewQueryParams",
+      "description": [
+        {
+          "file": "tickets/S13.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S13.6"
       ]
     },
     {
