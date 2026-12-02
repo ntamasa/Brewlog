@@ -339,4 +339,95 @@ describe('MethodsDialog', () => {
       },
     );
   });
+
+  describe('row highlight', () => {
+    const KALITA: BrewMethod = {
+      id: 10,
+      name: 'Kalita Wave',
+      iconKey: 'cup',
+      predefined: false,
+      protected: false,
+      position: null,
+      brewCount: 0,
+    };
+
+    beforeEach(async () => {
+      await loadedWith(SEEDED);
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    async function settle(): Promise<void> {
+      TestBed.flushEffects();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    async function addAndAccept(name: string, method: BrewMethod): Promise<void> {
+      await typeAndAdd(name);
+      http.expectOne(POST).flush(method, { status: 201, statusText: 'Created' });
+      await settle();
+    }
+
+    it('keeps the added row highlighted for 1200 ms, then fades it back', async () => {
+      await addAndAccept(' Chemex ', ADDED);
+      expect(highlightedNames()).toEqual(['Chemex']);
+
+      vi.advanceTimersByTime(1199);
+      await settle();
+      expect(highlightedNames()).toEqual(['Chemex']);
+
+      vi.advanceTimersByTime(1);
+      await settle();
+      expect(el().querySelector('li.m-row.highlight')).toBeNull();
+    });
+
+    it('a second add keeps its own full 1200 ms and cancels the first timer', async () => {
+      await addAndAccept(' Chemex ', ADDED);
+      vi.advanceTimersByTime(600);
+      await settle();
+
+      await addAndAccept('Kalita Wave', KALITA);
+      expect(highlightedNames()).toEqual(['Kalita Wave']);
+
+      vi.advanceTimersByTime(600);
+      await settle();
+      expect(highlightedNames()).toEqual(['Kalita Wave']);
+
+      vi.advanceTimersByTime(599);
+      await settle();
+      expect(highlightedNames()).toEqual(['Kalita Wave']);
+
+      vi.advanceTimersByTime(1);
+      await settle();
+      expect(el().querySelector('li.m-row.highlight')).toBeNull();
+    });
+
+    it('closing the dialog clears the pending highlight timer', async () => {
+      const set = vi.spyOn(globalThis, 'setTimeout');
+      await addAndAccept(' Chemex ', ADDED);
+      const timerCall = set.mock.calls.findIndex((call) => call[1] === 1200);
+      expect(timerCall).not.toBe(-1);
+      const timer = set.mock.results[timerCall]?.value;
+      const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+      fixture.destroy();
+
+      expect(clear).toHaveBeenCalledWith(timer);
+    });
+
+    it('a rejected duplicate add saves nothing and keeps the highlight where it is', async () => {
+      await addAndAccept(' Chemex ', ADDED);
+
+      await typeAndAdd('Chemex');
+
+      expect(await addErrors()).toEqual(['“Chemex” already exists. Method names must be unique.']);
+      http.expectNone(POST);
+      expect(highlightedNames()).toEqual(['Chemex']);
+    });
+  });
 });
