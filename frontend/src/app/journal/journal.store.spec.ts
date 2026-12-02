@@ -85,6 +85,39 @@ describe('JournalStore', () => {
     expect(store.items()).toHaveLength(12);
   });
 
+  describe('page past the last (R10)', () => {
+    const PAST_LAST: BrewPage = {
+      items: [],
+      page: 9,
+      totalPages: 4,
+      matchingCount: 41,
+      totalCount: 41,
+    };
+
+    it('loads the last page once more when the answer is an empty page past the last', () => {
+      list = vi.fn((query: BrewQuery) =>
+        of(query.page === 9 ? PAST_LAST : { ...FIRST_PAGE, page: 4 }),
+      );
+      TestBed.configureTestingModule({ providers: [{ provide: BrewApi, useValue: { list } }] });
+      store = TestBed.inject(JournalStore);
+
+      store.setQuery({ ...DEFAULT_QUERY, page: 9 });
+
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenLastCalledWith({ ...DEFAULT_QUERY, page: 4 });
+      expect(store.query().page).toBe(4);
+    });
+
+    it('makes no second call when there are no brews at all', () => {
+      setUp(() => of({ items: [], page: 1, totalPages: 0, matchingCount: 0, totalCount: 0 }));
+
+      store.setQuery(DEFAULT_QUERY);
+
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(store.query().page).toBe(1);
+    });
+  });
+
   describe('highlight', () => {
     beforeEach(() => {
       vi.useFakeTimers();
