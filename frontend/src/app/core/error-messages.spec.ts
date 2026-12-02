@@ -1,7 +1,68 @@
 import { describe, expect, it } from 'vitest';
-import { brewFieldMessage, fieldErrorMessage, firstErrorCode } from './error-messages';
+import {
+  brewFieldMessage,
+  checkMethodName,
+  fieldErrorMessage,
+  firstErrorCode,
+  methodNameMessage,
+} from './error-messages';
+import { BrewMethod } from './models';
 
 const FUTURE = { matDatepickerMax: { max: new Date(2026, 10, 1), actual: new Date(2026, 10, 2) } };
+
+const SEEDED: BrewMethod[] = [
+  {
+    id: 2,
+    name: 'Pour Over',
+    iconKey: 'pour-over',
+    predefined: true,
+    protected: false,
+    position: 2,
+    brewCount: 14,
+  },
+  {
+    id: 7,
+    name: 'Other',
+    iconKey: 'cup',
+    predefined: true,
+    protected: true,
+    position: 99,
+    brewCount: 0,
+  },
+];
+
+describe('checkMethodName', () => {
+  it('accepts a trimmed name of up to 50 characters that no other method has', () => {
+    expect(checkMethodName(' Chemex ', SEEDED, null)).toBeNull();
+    expect(checkMethodName('a'.repeat(50), SEEDED, null)).toBeNull();
+    expect(checkMethodName('Pour Over', SEEDED, 2)).toBeNull();
+  });
+
+  it('gives REQUIRED for blank input, TOO_LONG above 50 characters and DUPLICATE with the existing name', () => {
+    expect(checkMethodName('   ', SEEDED, null)).toEqual({ code: 'REQUIRED' });
+    expect(checkMethodName('a'.repeat(51), SEEDED, null)).toEqual({ code: 'TOO_LONG' });
+    expect(checkMethodName('pour over', SEEDED, null)).toEqual({
+      code: 'DUPLICATE',
+      existing: 'Pour Over',
+    });
+  });
+});
+
+describe('methodNameMessage', () => {
+  it('gives the exact text for each code, the duplicate one with the existing name, in the dialog and the form', () => {
+    expect(methodNameMessage('REQUIRED', null, 'dialog')).toBe('Enter a method name');
+    expect(methodNameMessage('TOO_LONG', null, 'dialog')).toBe(
+      'Method name can be at most 50 characters',
+    );
+    expect(methodNameMessage('DUPLICATE', 'Pour Over', 'dialog')).toBe(
+      '“Pour Over” already exists. Method names must be unique.',
+    );
+    expect(methodNameMessage('DUPLICATE', 'Pour Over', 'form')).toBe('“Pour Over” already exists.');
+    expect(methodNameMessage('NETWORK', null, 'dialog')).toBe(
+      'Couldn’t save the method. Try again.',
+    );
+  });
+});
 
 describe('error messages', () => {
   it('brewFieldMessage returns the exact text for each field and code, and fieldErrorMessage shows the duplicate name with its trimmed value', () => {

@@ -1,4 +1,11 @@
-import { brewCount, formatDate, methodsAz, minRatingLegend, ROAST_LABELS } from './format';
+import {
+  brewCount,
+  formatDate,
+  methodsAz,
+  methodsDialogOrder,
+  minRatingLegend,
+  ROAST_LABELS,
+} from './format';
 import { BrewMethod } from './models';
 
 function method(name: string, protectedMethod = false): BrewMethod {
@@ -23,6 +30,41 @@ describe('methodsAz', () => {
     ]).map((m) => m.name);
 
     expect(sorted).toEqual(['AeroPress', 'chemex', 'Pour Over', 'Other']);
+  });
+});
+
+describe('methodsDialogOrder', () => {
+  it('lists the predefined methods by position, then custom ones A-Z, then Other', () => {
+    const predefined = (id: number, name: string, position: number): BrewMethod => ({
+      id,
+      name,
+      iconKey: 'cup',
+      predefined: true,
+      protected: false,
+      position,
+      brewCount: 0,
+    });
+    const sorted = methodsDialogOrder([
+      predefined(4, 'AeroPress', 4),
+      method('chemex'),
+      predefined(6, 'Cold Brew', 6),
+      predefined(1, 'Espresso', 1),
+      predefined(3, 'French Press', 3),
+      predefined(5, 'Moka Pot', 5),
+      predefined(2, 'Pour Over', 2),
+      method('Other', true),
+    ]).map((m) => m.name);
+
+    expect(sorted).toEqual([
+      'Espresso',
+      'Pour Over',
+      'French Press',
+      'AeroPress',
+      'Moka Pot',
+      'Cold Brew',
+      'chemex',
+      'Other',
+    ]);
   });
 });
 
