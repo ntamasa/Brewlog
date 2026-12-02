@@ -22,7 +22,7 @@ import { routes } from '../../app.routes';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { registerIcons } from '../../core/icons';
-import { Brew, BrewMethod, BrewPage } from '../../core/models';
+import { Brew, BrewMethod, BrewPage, DEFAULT_QUERY } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { JournalStore } from '../journal.store';
 import { JournalPage } from './journal-page';
@@ -152,6 +152,15 @@ function buttonWithText(element: HTMLElement, text: string): HTMLButtonElement {
   return found;
 }
 
+// Opening the journal asks for the methods first: the list is requested only once they answer.
+async function answerMethods(
+  http: HttpTestingController,
+  harness: RouterTestingHarness,
+): Promise<void> {
+  http.expectOne('/api/methods').flush(METHODS);
+  TestBed.flushEffects();
+  await harness.fixture.whenStable();
+}
 describe('JournalPage', () => {
   let http: HttpTestingController;
   let toaster: { show: Mock };
@@ -177,6 +186,7 @@ describe('JournalPage', () => {
   it('shows the count, twelve cards in order, the footer and the page numbers for page 1', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -193,6 +203,7 @@ describe('JournalPage', () => {
   it('loads the clicked page and shows the last five brews with their footer', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
     await harness.fixture.whenStable();
 
@@ -207,6 +218,7 @@ describe('JournalPage', () => {
   it('requests the page given in the URL on open', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal?page=2', JournalPage);
+    await answerMethods(http, harness);
 
     http.expectOne('/api/brews?sort=NEWEST&page=2');
   });
@@ -214,6 +226,7 @@ describe('JournalPage', () => {
   it('sends the search 250 ms after it is set, from page 1, and writes it to the URL', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
     await harness.fixture.whenStable();
 
@@ -235,6 +248,7 @@ describe('JournalPage', () => {
   it('shows six skeleton cards in a busy grid, with a skeleton count and no footer, while the first page loads', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
 
@@ -259,6 +273,7 @@ describe('JournalPage', () => {
   it('shows the load error panel with its message when the request fails with status 0', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').error(new ProgressEvent('error'));
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -279,6 +294,7 @@ describe('JournalPage', () => {
   it('reloads the list when Try again is clicked, then shows the first page', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http
       .expectOne('/api/brews?sort=NEWEST&page=1')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -304,6 +320,7 @@ describe('JournalPage', () => {
   it('shows skeleton cards and no footer while a clicked page loads', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -323,6 +340,7 @@ describe('JournalPage', () => {
   it('shows the error panel with no cards and no footer when the first request answers 500', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http
       .expectOne('/api/brews?sort=NEWEST&page=1')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -338,6 +356,7 @@ describe('JournalPage', () => {
   it('shows the error panel again and no skeleton cards when Try again is answered 500 again', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http
       .expectOne('/api/brews?sort=NEWEST&page=1')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -359,6 +378,7 @@ describe('JournalPage', () => {
   it('shows "No brews yet", the empty panel and its button when the journal has no brews', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -374,6 +394,7 @@ describe('JournalPage', () => {
   it('opens the brew form from "Log your first brew" and loads the methods', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -381,13 +402,14 @@ describe('JournalPage', () => {
     buttonWithText(element, 'Log your first brew').click();
     await harness.fixture.whenStable();
 
-    http.expectOne('/api/methods');
+    expect(http.match('/api/methods')).toHaveLength(0);
     expect(element.querySelector('app-brew-form h2')!.textContent).toContain('Log a brew');
   });
 
   it('saves a brew from the form: closes it, shows the toast, highlights the card and reloads the page', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal?page=2', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=2').flush({
       items: [brewAt(13), brewAt(14)],
       page: 2,
@@ -401,7 +423,6 @@ describe('JournalPage', () => {
 
     buttonWithText(element, 'Add brew').click();
     await harness.fixture.whenStable();
-    http.expectOne('/api/methods').flush(METHODS);
     await harness.fixture.whenStable();
     await fillValid(loader, element);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
@@ -430,6 +451,7 @@ describe('JournalPage', () => {
   it('closes only the method listbox on Esc: the drawer stays open and the typed values are kept', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -437,7 +459,6 @@ describe('JournalPage', () => {
 
     buttonWithText(element, 'Add brew').click();
     await harness.fixture.whenStable();
-    http.expectOne('/api/methods').flush(METHODS);
     await harness.fixture.whenStable();
     await (await field(loader, '#name')).setValue('Kenyan Morning');
     const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
@@ -458,6 +479,7 @@ describe('JournalPage', () => {
   it('keeps the chosen method when Esc closes the listbox after an arrow key moved the active option', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -465,7 +487,6 @@ describe('JournalPage', () => {
 
     buttonWithText(element, 'Add brew').click();
     await harness.fixture.whenStable();
-    http.expectOne('/api/methods').flush(METHODS);
     await harness.fixture.whenStable();
     const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
     await select.clickOptions({ text: 'Pour Over' });
@@ -484,6 +505,7 @@ describe('JournalPage', () => {
   it('closes the form on Esc when the method select is focused and its listbox is closed', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -491,7 +513,6 @@ describe('JournalPage', () => {
 
     buttonWithText(element, 'Add brew').click();
     await harness.fixture.whenStable();
-    http.expectOne('/api/methods').flush(METHODS);
     await harness.fixture.whenStable();
     const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
     await select.focus();
@@ -504,6 +525,7 @@ describe('JournalPage', () => {
   it('returns focus to "+ Add brew" when the form is cancelled, and focuses Brew name when it opens', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -524,6 +546,7 @@ describe('JournalPage', () => {
   it('opens the form from the FAB and returns focus to the FAB when it is closed without saving', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -550,6 +573,7 @@ describe('JournalPage', () => {
   it('returns focus to "+ Log your first brew" when the form is cancelled from the empty state', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -570,6 +594,7 @@ describe('JournalPage', () => {
   it('does not show the empty state when the brews request fails', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http
       .expectOne('/api/brews?sort=NEWEST&page=1')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -584,6 +609,7 @@ describe('JournalPage', () => {
   it('keeps focus on the FAB when the form opened from it is cancelled, and opens exactly one focus target', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
     const element: HTMLElement = harness.fixture.nativeElement;
@@ -619,6 +645,7 @@ describe('JournalPage', () => {
     }> {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
       http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
       await harness.fixture.whenStable();
       const element: HTMLElement = harness.fixture.nativeElement;
@@ -697,7 +724,6 @@ describe('JournalPage', () => {
 
     it('while the POST is unflushed, a backdrop click and Esc keep the form open with no prompt, and the 201 closes it with the saved toast', async () => {
       const { element, loader, harness } = await openFormWithOriginChanged();
-      http.expectOne('/api/methods').flush(METHODS);
       await fillValid(loader, element);
       await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
       const request = http.expectOne('/api/brews');
@@ -720,7 +746,6 @@ describe('JournalPage', () => {
 
     it('after the POST answers 503, a backdrop click asks Discard changes? and the form stays open', async () => {
       const { element, loader, harness } = await openFormWithOriginChanged();
-      http.expectOne('/api/methods').flush(METHODS);
       await fillValid(loader, element);
       await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
       http.expectOne('/api/brews').flush({}, { status: 503, statusText: 'Service Unavailable' });
@@ -752,6 +777,7 @@ describe('JournalPage', () => {
     async function openJournal(): Promise<RouterTestingHarness> {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
       http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
       await harness.fixture.whenStable();
       return harness;
@@ -832,6 +858,7 @@ describe('JournalPage', () => {
     it('hides the toolbar and the chips in the empty journal', async () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
       http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
       await harness.fixture.whenStable();
       const element: HTMLElement = harness.fixture.nativeElement;
@@ -845,6 +872,7 @@ describe('JournalPage', () => {
     it('shows the toolbar with Search above the skeleton cards while loading, and still after a failed first load', async () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
       await harness.fixture.whenStable();
       const element: HTMLElement = harness.fixture.nativeElement;
 
@@ -1003,6 +1031,7 @@ describe('JournalPage', () => {
     it('sends the sort chosen in the Sort select, writes it to the URL and lists the response order', async () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
       http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
       await harness.fixture.whenStable();
       const element: HTMLElement = harness.fixture.nativeElement;
@@ -1028,6 +1057,7 @@ describe('JournalPage', () => {
     it('keeps the sort when Clear all is clicked', async () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/journal?q=kenya&sort=HIGHEST', JournalPage);
+      await answerMethods(http, harness);
       http.expectOne('/api/brews?q=kenya&sort=HIGHEST&page=1').flush({
         items: [brewAt(1)],
         page: 1,
@@ -1064,8 +1094,8 @@ describe('JournalPage', () => {
     ): Promise<RouterTestingHarness> {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(url, JournalPage);
+      await answerMethods(http, harness);
       http.expectOne(request).flush(body);
-      http.expectOne('/api/methods').flush(METHODS);
       await harness.fixture.whenStable();
       return harness;
     }
@@ -1188,6 +1218,331 @@ describe('JournalPage', () => {
       expect(must(element, '.count').textContent).toContain('41 brews');
     });
   });
+  describe('URL sync', () => {
+    async function openUrl(url: string): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url, JournalPage);
+      return harness;
+    }
+
+    async function openPage3(): Promise<RouterTestingHarness> {
+      const harness = await openUrl('/journal?page=3');
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=3').flush(page(25, 12, 3));
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function answerPastLast(harness: RouterTestingHarness): Promise<void> {
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=9')
+        .flush({ items: [], page: 9, totalPages: 4, matchingCount: 41, totalCount: 41 });
+      http.expectOne('/api/brews?sort=NEWEST&page=4').flush(page(37, 5, 4));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+    }
+
+    function noBrewsRequest(): boolean {
+      return http.match((request) => request.url === '/api/brews').length === 0;
+    }
+
+    it('shows the URL values in the toolbar and asks the API for the same list (R8)', async () => {
+      const harness = await openUrl('/journal?q=kenya&roast=LIGHT&minRating=4&sort=HIGHEST&page=2');
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?q=kenya&roast=LIGHT&minRating=4&sort=HIGHEST&page=2')
+        .flush(page(13, 12, 2));
+      await harness.fixture.whenStable();
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+
+      expect(
+        await (await loader.getHarness(MatInputHarness.with({ selector: '#q' }))).getValue(),
+      ).toBe('kenya');
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+        ).getValueText(),
+      ).toBe('Light');
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#f-min' }))
+        ).getValueText(),
+      ).toBe('4+ beans');
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#f-sort' }))
+        ).getValueText(),
+      ).toBe('Highest rated');
+    });
+
+    it.each<[string, string, string, string]>([
+      ['method', '#f-method', 'Pour Over', '/api/brews?methodId=2&sort=NEWEST&page=1'],
+      ['roast', '#f-roast', 'Light', '/api/brews?roast=LIGHT&sort=NEWEST&page=1'],
+      ['minimum rating', '#f-min', '4+ beans', '/api/brews?minRating=4&sort=NEWEST&page=1'],
+      ['sort', '#f-sort', 'Oldest first', '/api/brews?sort=OLDEST&page=1'],
+    ])('on page 3, a new %s loads page 1 (R8, B20)', async (_name, selector, option, next) => {
+      const harness = await openPage3();
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector }))
+      ).clickOptions({ text: option });
+
+      http.expectOne(next).flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+    });
+
+    it('on page 3, a new search loads page 1 once it is sent (R8, B20)', async () => {
+      const harness = await openPage3();
+
+      vi.useFakeTimers();
+      try {
+        TestBed.inject(JournalStore).setSearch('kenya');
+        vi.advanceTimersByTime(250);
+
+        http.expectOne('/api/brews?q=kenya&sort=NEWEST&page=1').flush(page(1, 12, 1));
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('going back to /journal after a page click loads page 1, with no navigation (R8)', async () => {
+      const harness = await openUrl('/journal');
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      buttonWithText(harness.fixture.nativeElement, '2').click();
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      expect(navigate).toHaveBeenCalledTimes(1);
+
+      await TestBed.inject(Router).navigateByUrl('/journal');
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(harness.fixture.nativeElement.textContent).toContain('Showing 1–12 of 41');
+    });
+
+    it('a page past the last loads the last page and replaces the entry (R10, B29)', async () => {
+      const harness = await RouterTestingHarness.create();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      await harness.navigateByUrl('/journal?page=9', JournalPage);
+      await answerMethods(http, harness);
+      await answerPastLast(harness);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 4 }, replaceUrl: true });
+      expect(TestBed.inject(Router).url).toBe('/journal?page=4');
+    });
+
+    it('while the methods load, a leftover page shows skeletons, then loads page 1 with no navigation (R8, R9)', async () => {
+      TestBed.inject(JournalStore).setQuery({ ...DEFAULT_QUERY, page: 3 });
+      http.expectOne('/api/brews?sort=NEWEST&page=3').flush(page(25, 12, 3));
+      const harness = await RouterTestingHarness.create();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+      await harness.navigateByUrl('/journal', JournalPage);
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(element.querySelectorAll('.skel-card')).toHaveLength(6);
+      expect(element.querySelectorAll('app-brew-card')).toHaveLength(0);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/journal');
+    });
+
+    it('shows six skeleton cards and no "No brews yet" until the methods answer, with no list request (R9)', async () => {
+      const harness = await openUrl('/journal');
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(element.querySelectorAll('.skel-card')).toHaveLength(6);
+      expect(element.textContent).not.toContain('No brews yet');
+      expect(noBrewsRequest()).toBe(true);
+    });
+
+    it('drops an unknown method and an invalid roast from the URL, replacing the entry, and lists all brews (R9, B29)', async () => {
+      const harness = await RouterTestingHarness.create();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      await harness.navigateByUrl('/journal?roast=FOO&methodId=9', JournalPage);
+      await harness.fixture.whenStable();
+
+      expect(noBrewsRequest()).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/journal?roast=FOO&methodId=9');
+
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: {}, replaceUrl: true });
+      expect(TestBed.inject(Router).url).toBe('/journal');
+      expect(noBrewsRequest()).toBe(true);
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+        ).getValueText(),
+      ).toBe('All roasts');
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#f-method' }))
+        ).getValueText(),
+      ).toBe('All methods');
+    });
+
+    it('keeps the method in the URL and skips its check when the methods fail to load (R9)', async () => {
+      const harness = await RouterTestingHarness.create();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      await harness.navigateByUrl('/journal?methodId=9', JournalPage);
+      http
+        .expectOne('/api/methods')
+        .flush('', { status: 500, statusText: 'Internal Server Error' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      http.expectOne('/api/brews?methodId=9&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/journal?methodId=9');
+    });
+
+    it('does not navigate when the URL already matches the loaded query (R8)', async () => {
+      const harness = await RouterTestingHarness.create();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      await harness.navigateByUrl('/journal?q=kenya&sort=HIGHEST&page=2', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?q=kenya&sort=HIGHEST&page=2').flush(page(13, 12, 2));
+      await harness.fixture.whenStable();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/journal?q=kenya&sort=HIGHEST&page=2');
+    });
+
+    it('after the page past the last is corrected, sends no further list request (R10)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?page=9', JournalPage);
+      await answerMethods(http, harness);
+      await answerPastLast(harness);
+
+      expect(TestBed.inject(Router).url).toBe('/journal?page=4');
+      expect(noBrewsRequest()).toBe(true);
+    });
+
+    it('a page click pushes one history entry: one navigate with the page and no replaceUrl (R8, B29)', async () => {
+      const harness = await openUrl('/journal');
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+      buttonWithText(harness.fixture.nativeElement, '2').click();
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 2 } });
+      expect(navigate.mock.calls[0][1]).not.toHaveProperty('replaceUrl');
+      expect(noBrewsRequest()).toBe(true);
+    });
+
+    it('on the last page, the next button is disabled (R8)', async () => {
+      const harness = await openUrl('/journal?page=4');
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=4').flush(page(37, 5, 4));
+      await harness.fixture.whenStable();
+
+      expect(buttonWithText(harness.fixture.nativeElement, '›').disabled).toBe(true);
+    });
+
+    describe('paging scroll', () => {
+      let reducedMotion = false;
+      let scrollIntoView: Mock;
+
+      beforeEach(() => {
+        scrollIntoView = vi.fn();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          matches: reducedMotion && query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }));
+      });
+
+      afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        vi.unstubAllGlobals();
+        reducedMotion = false;
+      });
+
+      it('scrolls the grid top smoothly when a page is clicked, and keeps the marker while the page loads (R8)', async () => {
+        const harness = await openUrl('/journal');
+        await answerMethods(http, harness);
+        http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+        await harness.fixture.whenStable();
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        buttonWithText(element, '2').click();
+        await harness.fixture.whenStable();
+
+        const marker = must(element, '.grid-top');
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(marker);
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+        expect(marker.getAttribute('aria-hidden')).toBe('true');
+        expect(element.querySelectorAll('.skel-card')).toHaveLength(6);
+
+        http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+        await harness.fixture.whenStable();
+      });
+
+      it('scrolls the grid top instantly when the browser asks for reduced motion (R8)', async () => {
+        reducedMotion = true;
+        const harness = await openUrl('/journal');
+        await answerMethods(http, harness);
+        http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+        await harness.fixture.whenStable();
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        buttonWithText(element, '2').click();
+        await harness.fixture.whenStable();
+
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(must(element, '.grid-top'));
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+
+        http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+        await harness.fixture.whenStable();
+      });
+
+      it('does not scroll when the list is first loaded from the URL (R8)', async () => {
+        const harness = await openUrl('/journal?page=2');
+        await answerMethods(http, harness);
+        http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+        await harness.fixture.whenStable();
+
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+    });
+  });
 });
 
 // BREW-35: the card's Actions menu opens the form in edit mode
@@ -1221,6 +1576,7 @@ describe('JournalPage edit from a card', () => {
   }> {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush({
       items: [SAVED],
       page: 1,
@@ -1381,6 +1737,7 @@ describe('JournalPage focus after the brew form closes', () => {
   }> {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne(RELOAD).flush(list);
     await harness.fixture.whenStable();
     return {
@@ -1954,6 +2311,7 @@ describe('JournalPage delete a brew', () => {
   ): Promise<{ harness: RouterTestingHarness; element: HTMLElement; loader: HarnessLoader }> {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url, JournalPage);
+    await answerMethods(http, harness);
     http.expectOne(LIST(first.page)).flush(first);
     await harness.fixture.whenStable();
     return {
@@ -2328,8 +2686,8 @@ describe('JournalPage on phone', () => {
   async function openPhoneJournal(): Promise<RouterTestingHarness> {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
     http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
-    http.expectOne('/api/methods').flush(METHODS);
     await harness.fixture.whenStable();
     return harness;
   }
