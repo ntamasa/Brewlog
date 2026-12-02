@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   OnInit,
@@ -11,15 +12,17 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { filter, switchMap, take } from 'rxjs';
 import { BrewForm } from '../../brew-form/brew-form';
 import { brewCount } from '../../core/format';
-import { Brew } from '../../core/models';
+import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { BrewCard } from '../brew-card/brew-card';
@@ -28,7 +31,7 @@ import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-d
 import { FilterChips } from '../filter-chips/filter-chips';
 import { FiltersSheet } from '../filters-sheet/filters-sheet';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
-import { queryFromParams, queryToParams } from '../journal-query';
+import { queryFromParams, queryToParams, sanitizeQuery } from '../journal-query';
 import { JournalStore } from '../journal.store';
 import { Pagination } from '../pagination/pagination';
 
@@ -67,6 +70,9 @@ export class JournalPage implements OnInit {
   private readonly focusPending = signal(false);
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
+  private readonly urlReady = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly store = inject(JournalStore);
   protected readonly methodStore = inject(MethodStore);
   protected readonly sidenav = viewChild.required(MatSidenav);
@@ -90,8 +96,16 @@ export class JournalPage implements OnInit {
   });
 
   constructor() {
+    // the only writer of the URL: a change replaces the entry only when the store says so (B29)
     effect(() => {
-      void this.router.navigate([], { queryParams: queryToParams(this.store.query()) });
+      if (!this.urlReady()) return;
+      const params = queryToParams(this.store.query());
+      const replaceUrl = this.store.urlReplace();
+      if (sameParams(this.route.snapshot.queryParams, params)) return;
+      void this.router.navigate(
+        [],
+        replaceUrl ? { queryParams: params, replaceUrl: true } : { queryParams: params },
+      );
     });
     // a close without saving focuses at once; a save waits until the reloaded list is in
     effect(() => {
@@ -103,8 +117,29 @@ export class JournalPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.store.markLoading();
     this.methodStore.load();
-    this.store.setQuery(queryFromParams(this.route.snapshot.queryParamMap).query);
+    // the list waits for the methods, so a URL with an unknown method is cleaned before it loads
+    toObservable(this.methodStore.status, { injector: this.injector })
+      .pipe(
+        filter((status) => status === 'ready' || status === 'error'),
+        take(1),
+        switchMap(() => this.route.queryParamMap),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((map) => this.applyUrlQuery(map));
+  }
+
+  private applyUrlQuery(map: ParamMap): void {
+    let query = queryFromParams(map).query;
+    if (this.methodStore.status() === 'ready') {
+      query = sanitizeQuery(query, this.methodStore.methods()).query;
+    }
+    // the first query always loads, also when it equals an earlier visit's; later ones
+    // (Back, Forward, links, our own URL writes) only when the query really changed
+    if (this.urlReady() && sameQuery(query, this.store.query())) return;
+    this.store.setQuery(query, { replaceUrl: true });
+    this.urlReady.set(true);
   }
 
   protected openCreate(event: Event): void {
@@ -217,6 +252,10 @@ export class JournalPage implements OnInit {
 
   protected onPageChange(page: number): void {
     this.store.setPage(page);
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+    this.gridTop()?.nativeElement.scrollIntoView({ block: 'start', behavior });
   }
 
   protected openFilters(): void {
@@ -225,4 +264,16 @@ export class JournalPage implements OnInit {
       panelClass: 'filters-sheet-panel',
     });
   }
+}
+
+// URL params are strings; queryToParams gives numbers for methodId, minRating and page
+function sameParams(url: Params, wanted: Params): boolean {
+  const keys = Object.keys(wanted);
+  return (
+    Object.keys(url).length === keys.length && keys.every((key) => url[key] === String(wanted[key]))
+  );
+}
+
+function sameQuery(a: BrewQuery, b: BrewQuery): boolean {
+  return JSON.stringify(queryToParams(a)) === JSON.stringify(queryToParams(b)); // same key order
 }
