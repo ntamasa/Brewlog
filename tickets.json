@@ -2770,7 +2770,8 @@
         "design/screenshots/brews.default.mobile.png",
         "design/screenshots/brews.filtered.desktop.png",
         "design/screenshots/brews.filtered.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13.1",
@@ -2847,7 +2848,8 @@
       ],
       "blockedBy": [
         "S13.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13.6",
@@ -2862,7 +2864,8 @@
       ],
       "blockedBy": [
         "S13.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S13.7",
@@ -2877,7 +2880,8 @@
       ],
       "blockedBy": [
         "S13.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14",
