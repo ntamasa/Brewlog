@@ -10,4 +10,8 @@ export class MethodApi {
   list(): Observable<BrewMethod[]> {
     return this.http.get<BrewMethod[]>('/api/methods');
   }
+
+  create(name: string): Observable<BrewMethod> {
+    throw new Error(`BREW-59: not implemented (${name})`);
+  }
 }

@@ -1,5 +1,6 @@
 import { ValidationErrors } from '@angular/forms';
 import { BREW_TEXT_LIMITS } from './brew-limits';
+import { BrewMethod } from './models';
 
 const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   name: {
@@ -59,6 +60,22 @@ export const BREW_ERROR_ORDER: readonly string[] = [
 export function firstErrorCode(errors: ValidationErrors | null): string | null {
   if (errors === null) return null;
   return BREW_ERROR_ORDER.find((code) => Object.hasOwn(errors, code)) ?? null;
+}
+
+export function checkMethodName(
+  name: string,
+  methods: BrewMethod[],
+  selfId: number | null,
+): { code: 'REQUIRED' | 'TOO_LONG' | 'DUPLICATE'; existing?: string } | null {
+  throw new Error(`BREW-59: not implemented (${name}, ${methods.length}, ${selfId})`);
+}
+
+export function methodNameMessage(
+  code: string,
+  existing: string | null,
+  place: 'dialog' | 'form',
+): string {
+  throw new Error(`BREW-59: not implemented (${code}, ${existing}, ${place})`);
 }
 
 export function fieldErrorMessage(

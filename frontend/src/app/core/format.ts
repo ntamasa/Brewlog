@@ -9,6 +9,10 @@ export function methodsAz(methods: BrewMethod[]): BrewMethod[] {
   );
 }
 
+export function methodsDialogOrder(methods: BrewMethod[]): BrewMethod[] {
+  throw new Error(`BREW-59: not implemented (${methods.length})`);
+}
+
 export function formatDate(iso: string): string {
   return format(parseISO(iso), 'd MMM yyyy');
 }
