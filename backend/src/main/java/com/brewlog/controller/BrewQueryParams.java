@@ -29,18 +29,7 @@ public class BrewQueryParams {
     BrewQuery toQuery() {
         List<FieldErrorDto> errors = new ArrayList<>();
 
-        Long methodIdValue = null;
-        if (isPresent(methodId)) {
-            try {
-                methodIdValue = Long.parseLong(methodId);
-                if (methodIdValue <= 0) {
-                    methodIdValue = null;
-                    errors.add(invalid("methodId"));
-                }
-            } catch (NumberFormatException e) {
-                errors.add(invalid("methodId"));
-            }
-        }
+        Long methodIdValue = parseNumber("methodId", methodId, 1, Long.MAX_VALUE, errors);
 
         Roast roastValue = null;
         if (isPresent(roast)) {
@@ -50,19 +39,8 @@ public class BrewQueryParams {
             }
         }
 
-        Integer minRatingValue = null;
-        if (isPresent(minRating)) {
-            try {
-                int rating = Integer.parseInt(minRating);
-                if (rating >= 2 && rating <= 5) {
-                    minRatingValue = rating;
-                } else {
-                    errors.add(invalid("minRating"));
-                }
-            } catch (NumberFormatException e) {
-                errors.add(invalid("minRating"));
-            }
-        }
+        Long rating = parseNumber("minRating", minRating, 2, 5, errors);
+        Integer minRatingValue = rating == null ? null : rating.intValue();
 
         SortKey sortValue = SortKey.NEWEST;
         if (isPresent(sort)) {
@@ -72,17 +50,8 @@ public class BrewQueryParams {
             }
         }
 
-        int pageValue = 1;
-        if (isPresent(page)) {
-            try {
-                pageValue = Integer.parseInt(page);
-                if (pageValue < 1) {
-                    errors.add(invalid("page"));
-                }
-            } catch (NumberFormatException e) {
-                errors.add(invalid("page"));
-            }
-        }
+        Long pageNumber = parseNumber("page", page, 1, Integer.MAX_VALUE, errors);
+        int pageValue = pageNumber == null ? 1 : pageNumber.intValue();
 
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
@@ -92,6 +61,24 @@ public class BrewQueryParams {
 
     private static boolean isPresent(String value) {
         return value != null && !value.isEmpty();
+    }
+
+    private static Long parseNumber(String field, String raw, long min, long max, List<FieldErrorDto> errors) {
+        if (!isPresent(raw)) {
+            return null;
+        }
+        long value;
+        try {
+            value = Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            errors.add(invalid(field));
+            return null;
+        }
+        if (value < min || value > max) {
+            errors.add(invalid(field));
+            return null;
+        }
+        return value;
     }
 
     private static FieldErrorDto invalid(String field) {
