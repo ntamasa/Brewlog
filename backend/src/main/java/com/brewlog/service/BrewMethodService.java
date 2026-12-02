@@ -1,6 +1,11 @@
 package com.brewlog.service;
 
+import com.brewlog.dto.FieldErrorDto;
+import com.brewlog.dto.MethodRequest;
 import com.brewlog.dto.MethodResponse;
+import com.brewlog.entity.BrewMethod;
+import com.brewlog.exception.ErrorCode;
+import com.brewlog.exception.ValidationException;
 import com.brewlog.repository.BrewMethodRepository;
 import com.brewlog.repository.MethodWithCount;
 import java.util.Comparator;
@@ -22,6 +27,37 @@ public class BrewMethodService {
                 .map(BrewMethodService::toResponse)
                 .sorted(ORDER)
                 .toList();
+    }
+
+    public MethodResponse create(MethodRequest request) {
+        String name = validateName(request.name(), null);
+        BrewMethod saved = brewMethodRepository.saveAndFlush(new BrewMethod(name, "cup", false, false, null));
+        return new MethodResponse(
+                saved.getId(),
+                saved.getName(),
+                saved.getIconKey(),
+                saved.isPredefined(),
+                saved.isProtected(),
+                saved.getPosition(),
+                0);
+    }
+
+    private String validateName(String name, Long selfId) {
+        String stripped = name == null ? "" : name.strip();
+        if (stripped.isEmpty()) {
+            throw nameError(ErrorCode.REQUIRED);
+        }
+        if (stripped.length() > 50) {
+            throw nameError(ErrorCode.TOO_LONG);
+        }
+        if (brewMethodRepository.existsByNameIgnoreCaseAndIdNot(stripped, selfId == null ? -1L : selfId)) {
+            throw nameError(ErrorCode.DUPLICATE);
+        }
+        return stripped;
+    }
+
+    private static ValidationException nameError(ErrorCode code) {
+        return new ValidationException(List.of(new FieldErrorDto("name", code)));
     }
 
     private static MethodResponse toResponse(MethodWithCount row) {

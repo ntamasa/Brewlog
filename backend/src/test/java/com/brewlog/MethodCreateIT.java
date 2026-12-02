@@ -22,9 +22,7 @@ class MethodCreateIT extends IntegrationTest {
     @Test
     @DisplayName("POST trims the name and answers 201 with a custom cup method that has no brews")
     void createTrimsNameAndReturnsCustomMethod() throws Exception {
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\" Chemex \"}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" Chemex \"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(8))
                 .andExpect(jsonPath("$.name").value("Chemex"))
@@ -48,9 +46,7 @@ class MethodCreateIT extends IntegrationTest {
     @Test
     @DisplayName("after a POST, GET lists the seeded methods and the new one A-Z with Other last")
     void addedMethodIsListedWithSeededOnes() throws Exception {
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"chemex\"}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"chemex\"}"))
                 .andExpect(status().isCreated());
 
         mvc.perform(get("/api/methods"))
@@ -73,17 +69,13 @@ class MethodCreateIT extends IntegrationTest {
     @Test
     @DisplayName("a blank or missing name answers 400 REQUIRED and inserts nothing")
     void blankOrMissingNameIsRequired() throws Exception {
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"   \"}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
                 .andExpect(jsonPath("$.errors[0].code").value("REQUIRED"));
 
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
@@ -108,17 +100,13 @@ class MethodCreateIT extends IntegrationTest {
     @Test
     @DisplayName("a name equal to an existing one ignoring case answers 400 DUPLICATE, including Other")
     void duplicateNameIgnoringCaseIsRejected() throws Exception {
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"pour over\"}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"pour over\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
                 .andExpect(jsonPath("$.errors[0].code").value("DUPLICATE"));
 
-        mvc.perform(post("/api/methods")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"OTHER\"}"))
+        mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"OTHER\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
                 .andExpect(jsonPath("$.errors[0].code").value("DUPLICATE"));
