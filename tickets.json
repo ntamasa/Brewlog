@@ -3987,7 +3987,8 @@
       "blockedBy": [
         "S8",
         "S13"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S25.1",
@@ -4000,7 +4001,8 @@
           "file": "tickets/S25.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     }
   ]
 }
