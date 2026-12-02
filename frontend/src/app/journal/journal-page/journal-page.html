@@ -15,6 +15,7 @@
         (saved)="onSaved($event)"
         (closed)="onFormClosed()"
         (stale)="onStale()"
+        (manageMethods)="openMethods()"
       />
     }
   </mat-sidenav>
@@ -27,6 +28,19 @@
           ><span class="brand-name">Brewlog</span></a
         >
         <span class="spacer"></span>
+        <button matButton="text" type="button" class="desktop-only" (click)="openMethods()">
+          <mat-icon svgIcon="sliders" class="icon icon-sm" aria-hidden="true"></mat-icon>Manage
+          methods
+        </button>
+        <button
+          matIconButton
+          type="button"
+          class="mobile-only"
+          aria-label="Manage methods"
+          (click)="openMethods()"
+        >
+          <mat-icon svgIcon="sliders" class="icon" aria-hidden="true"></mat-icon>
+        </button>
         <button matButton="filled" type="button" class="desktop-only" (click)="openCreate($event)">
           <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true"></mat-icon>Add brew
         </button>

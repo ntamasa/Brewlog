@@ -1,11 +1,117 @@
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { ErrorStateMatcher } from '@angular/material/core';
+import { MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInput, MatInputModule } from '@angular/material/input';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { checkMethodName, methodNameMessage } from '../../core/error-messages';
+import { brewCount, methodsDialogOrder } from '../../core/format';
+import { BrewMethod } from '../../core/models';
+import { Toaster } from '../../core/toast';
+import { MethodIcon } from '../../shared/method-icon/method-icon';
+import { MethodStore } from '../method.store';
 
 @Component({
   selector: 'app-methods-dialog',
-  template: '',
+  imports: [
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatTooltipModule,
+    MethodIcon,
+  ],
+  templateUrl: './methods-dialog.html',
+  styleUrl: './methods-dialog.scss',
 })
 export class MethodsDialog {
+  protected readonly methodStore = inject(MethodStore);
+  private readonly toaster = inject(Toaster);
+  private readonly injector = inject(Injector);
+  private readonly newInput = viewChild.required<ElementRef<HTMLInputElement>>('newInput');
+  private readonly newMatInput = viewChild('newInput', { read: MatInput });
+
+  protected readonly addError = signal<string | null>(null);
+  protected readonly highlightId = signal<number | null>(null);
+  protected readonly addErrorMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.addError() !== null,
+  };
+  protected readonly ordered = computed(() => methodsDialogOrder(this.methodStore.methods()));
+
+  constructor() {
+    // loads on open: the component is created by MatDialog.open, before any change detection
+    this.methodStore.load();
+    // #new-m has no ngControl, so MatInput never re-runs addErrorMatcher by itself:
+    // re-run it whenever addError changes or the input (re)appears.
+    effect(() => {
+      this.addError();
+      this.newMatInput()?.updateErrorState();
+    });
+  }
+
+  protected countText(method: BrewMethod): string {
+    return brewCount(method.brewCount) + (method.predefined ? '' : ' · added by you');
+  }
+
   protected add(): void {
-    throw new Error('BREW-60: not implemented');
+    if (this.methodStore.pending()) return;
+    this.addError.set(null);
+    const value = this.newInput().nativeElement.value;
+    const check = checkMethodName(value, this.methodStore.methods(), null);
+    if (check) {
+      this.addError.set(methodNameMessage(check.code, check.existing ?? null, 'dialog'));
+      return;
+    }
+    this.methodStore.add(value, 'add').subscribe({
+      next: (method) => {
+        this.highlightId.set(method.id);
+        this.toaster.show(`“${method.name}” added`);
+        this.newInput().nativeElement.value = '';
+        this.refocusAddInput();
+      },
+      error: (error: unknown) => {
+        this.addError.set(this.saveErrorMessage(error, value));
+        this.refocusAddInput();
+      },
+    });
+  }
+
+  protected retry(): void {
+    this.methodStore.load();
+  }
+
+  // pending() is still 'add' inside next/error (the store's finalize runs right after them),
+  // so #new-m is still disabled there: focus it after the render that enables it again.
+  private refocusAddInput(): void {
+    afterNextRender(() => this.newInput().nativeElement.focus(), { injector: this.injector });
+  }
+
+  private saveErrorMessage(error: unknown, typed: string): string {
+    const errors =
+      error instanceof HttpErrorResponse && error.status === 400
+        ? ((error.error as { errors?: { field: string; code: string }[] } | null)?.errors ?? [])
+        : [];
+    const nameError = errors.find((e) => e.field === 'name');
+    if (!nameError) return methodNameMessage('NETWORK', null, 'dialog');
+    const existing =
+      this.methodStore
+        .methods()
+        .find((m) => m.name.localeCompare(typed.trim(), 'en', { sensitivity: 'base' }) === 0)
+        ?.name ?? typed.trim();
+    return methodNameMessage(nameError.code, existing, 'dialog');
   }
 }

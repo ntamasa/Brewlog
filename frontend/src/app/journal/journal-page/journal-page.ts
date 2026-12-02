@@ -25,6 +25,7 @@ import { brewCount } from '../../core/format';
 import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
+import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
@@ -256,6 +257,10 @@ export class JournalPage implements OnInit {
       ? 'auto'
       : 'smooth';
     this.gridTop()?.nativeElement.scrollIntoView({ block: 'start', behavior });
+  }
+
+  protected openMethods(): void {
+    this.dialog.open(MethodsDialog, { width: '560px', autoFocus: '[cdkFocusInitial]' });
   }
 
   protected openFilters(): void {

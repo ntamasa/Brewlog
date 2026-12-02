@@ -17,6 +17,17 @@ mat-form-field {
   color: var(--color-tertiary);
 }
 
+.sep {
+  height: 1px;
+  margin: var(--spacing-xs) 0;
+  background: var(--color-outline);
+}
+
+.mat-mdc-option.add {
+  color: var(--color-tertiary);
+  font-weight: var(--font-weight-label-md);
+}
+
 .mat-mdc-option.mdc-list-item--selected {
   font-weight: var(--font-weight-title-md);
 }

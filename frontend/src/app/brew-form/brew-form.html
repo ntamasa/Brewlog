@@ -120,6 +120,7 @@
     formControlName="methodId"
     [methods]="methods()"
     [error]="shownMessage('methodId')"
+    (manage)="manageMethods.emit()"
   />
 
   <fieldset
