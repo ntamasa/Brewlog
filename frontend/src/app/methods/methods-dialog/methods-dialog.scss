@@ -11,6 +11,25 @@
   gap: var(--spacing-md);
 }
 
+/* R47 keeps initial focus on ×: no state-layer fill from focus, ring only on :focus-visible (DESIGN.md Focus rings). */
+.dialog-head .close {
+  --mat-icon-button-focus-state-layer-opacity: 0;
+  --mat-focus-indicator-display: none;
+}
+
+/* Material's focus fill rule beats its hover rule; while hovered, focus uses the hover opacity. */
+.dialog-head .close:hover {
+  --mat-icon-button-focus-state-layer-opacity: var(
+    --mat-icon-button-hover-state-layer-opacity,
+    var(--mat-sys-hover-state-layer-opacity)
+  );
+}
+
+.dialog-head .close:focus-visible {
+  outline: 2px solid var(--color-tertiary);
+  outline-offset: 2px;
+}
+
 .lede {
   color: var(--color-on-surface-muted);
   margin-top: var(--spacing-xs);
