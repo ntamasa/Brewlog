@@ -48,6 +48,17 @@ const METHODS: BrewMethod[] = [
   method(99, 'Other', 'cup', true),
 ];
 
+const CHEMEX: BrewMethod = {
+  id: 8,
+  name: 'Chemex',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+const POST_METHOD = { method: 'POST', url: '/api/methods' };
+
 const SAVED: Brew = {
   id: 7,
   name: 'Kenyan Morning',
@@ -1480,16 +1491,6 @@ describe('BrewForm', () => {
   });
 
   describe('quick-add', () => {
-    const CHEMEX: BrewMethod = {
-      id: 8,
-      name: 'Chemex',
-      iconKey: 'cup',
-      predefined: false,
-      protected: false,
-      position: null,
-      brewCount: 0,
-    };
-    const POST_METHOD = { method: 'POST', url: '/api/methods' };
     let methodStore: InstanceType<typeof MethodStore>;
 
     function syncMethods(): void {
@@ -2312,5 +2313,108 @@ describe('BrewForm in edit mode', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(bannerEl()));
     expect(bannerTitle()).toBe('Couldn’t save your changes');
     expect(goneBannerEl()).not.toBeNull();
+  });
+
+  // BREW-179: the brew-gone foot while quick-add Add is pending
+  async function answerMethodPost(body: object | null, status: number): Promise<void> {
+    const request = http.expectOne(POST_METHOD);
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush(body, { status, statusText: String(status) });
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function goneWithQuickAddPending(): Promise<void> {
+    await brewGone();
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+    ).clickOptions({ text: 'Add new method…' });
+    await (await field('#new-method')).setValue('Chemex');
+    await (
+      await loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Add' }))
+    ).click();
+  }
+
+  function footButton(label: string): HTMLButtonElement {
+    return Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('footer.foot button'),
+    ).find((button) => button.textContent?.trim() === label)!;
+  }
+
+  it('while quick-add Add saves, Save as new brew and Close are blocked with no busy look', async () => {
+    await goneWithQuickAddPending();
+
+    const save = footButton('Save as new brew');
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(save.getAttribute('tabindex')).toBe('-1');
+    expect(save.hasAttribute('aria-busy')).toBe(false);
+    expect(save.querySelector('span.spinner')).toBeNull();
+    expect(save.textContent?.trim()).toBe('Save as new brew');
+
+    const close = footButton('Close');
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+    expect(close.getAttribute('tabindex')).toBe('-1');
+
+    await answerMethodPost(CHEMEX, 201);
+  });
+
+  it('when quick-add Add answers 201, Save as new brew and Close are enabled, and Save as new brew POSTs with methodId 8 and rating 4', async () => {
+    await goneWithQuickAddPending();
+
+    await answerMethodPost(CHEMEX, 201);
+    fixture.detectChanges();
+
+    expect(footButton('Save as new brew').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Save as new brew').getAttribute('tabindex')).toBe('0');
+    expect(footButton('Close').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Close').getAttribute('tabindex')).toBe('0');
+
+    footButton('Save as new brew').click();
+    fixture.detectChanges();
+    const request = http.expectOne('/api/brews');
+    expect(request.request.body).toMatchObject({ methodId: 8, rating: 4 });
+    request.flush(
+      { ...KENYAN_RATED_FOUR, id: 9, method: { id: 8, name: 'Chemex', iconKey: 'cup' } },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+
+    expect(host.saved).toHaveBeenCalledTimes(1);
+    expect(host.saved).toHaveBeenCalledWith({
+      ...KENYAN_RATED_FOUR,
+      id: 9,
+      method: { id: 8, name: 'Chemex', iconKey: 'cup' },
+    });
+  });
+
+  it('when quick-add Add fails with 503, Close is enabled again and emits closed once, with no Discard changes?', async () => {
+    await goneWithQuickAddPending();
+
+    await answerMethodPost(null, 503);
+    fixture.detectChanges();
+
+    expect(footButton('Close').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Close').getAttribute('tabindex')).toBe('0');
+
+    footButton('Close').click();
+    fixture.detectChanges();
+
+    expect(host.closed).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('Discard changes?');
+  });
+
+  it('while quick-add Add saves, a click on Save as new brew sends no brew request, and a click on Close emits nothing', async () => {
+    await goneWithQuickAddPending();
+
+    footButton('Save as new brew').click();
+    footButton('Close').click();
+    fixture.detectChanges();
+
+    http.expectNone('/api/brews');
+    expect(host.closed).not.toHaveBeenCalled();
+    expect(footButton('Close')).toBeDefined();
+    expect(footButton('Save as new brew')).toBeDefined();
+
+    await answerMethodPost(CHEMEX, 201);
   });
 });
