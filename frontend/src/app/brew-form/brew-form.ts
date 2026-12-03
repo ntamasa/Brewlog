@@ -101,6 +101,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   readonly saved = output<Brew>();
   readonly closed = output<void>();
   readonly stale = output<void>();
+  readonly manageMethods = output<void>();
 
   private readonly brewApi = inject(BrewApi);
   private readonly methodStore = inject(MethodStore);

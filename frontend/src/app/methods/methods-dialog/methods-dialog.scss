@@ -1,0 +1,151 @@
+:host {
+  display: block;
+  width: min(560px, calc(100vw - 2 * var(--spacing-md)));
+  padding: var(--spacing-xl);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+/* R47 keeps initial focus on ×: no state-layer fill from focus, ring only on :focus-visible (DESIGN.md Focus rings). */
+.dialog-head .close {
+  --mat-icon-button-focus-state-layer-opacity: 0;
+  --mat-focus-indicator-display: none;
+}
+
+/* Material's focus fill rule beats its hover rule; while hovered, focus uses the hover opacity. */
+.dialog-head .close:hover {
+  --mat-icon-button-focus-state-layer-opacity: var(
+    --mat-icon-button-hover-state-layer-opacity,
+    var(--mat-sys-hover-state-layer-opacity)
+  );
+}
+
+.dialog-head .close:focus-visible {
+  outline: 2px solid var(--color-tertiary);
+  outline-offset: 2px;
+}
+
+.lede {
+  color: var(--color-on-surface-muted);
+  margin-top: var(--spacing-xs);
+}
+
+.add-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-lg) 0 var(--spacing-xs);
+  container-type: inline-size;
+}
+
+.add-row mat-form-field {
+  flex: 1;
+}
+
+/* R30: the error slot spans the whole add row (input + "+ Add"), not just the input. */
+.add-row mat-error {
+  width: 100cqi;
+}
+
+.m-list {
+  list-style: none;
+  margin: var(--spacing-lg) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--color-outline);
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-height: 60px;
+  padding: var(--spacing-sm) 0;
+  border-bottom: 1px solid var(--color-outline);
+  transition: background-color 600ms ease;
+}
+
+.m-row.highlight {
+  background: var(--color-tertiary-soft);
+  margin: 0 calc(-1 * var(--spacing-md));
+  padding-left: var(--spacing-md);
+  padding-right: var(--spacing-md);
+}
+
+@media (max-width: 767px) {
+  :host {
+    padding: var(--spacing-lg);
+  }
+
+  .m-row.highlight {
+    margin: 0 calc(-1 * var(--spacing-lg));
+    padding-left: var(--spacing-lg);
+    padding-right: var(--spacing-lg);
+  }
+}
+
+.m-row app-method-icon {
+  color: var(--color-tertiary);
+}
+
+.m-row .name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.m-row .name strong {
+  font-weight: var(--font-weight-title-md);
+  font-size: var(--text-body-md);
+}
+
+.m-row .name span {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-muted);
+}
+
+.m-row .locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  color: var(--color-on-surface-muted);
+  padding-right: var(--spacing-sm);
+}
+
+.hint {
+  margin-top: var(--spacing-md);
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-muted);
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--spacing-lg);
+}
+
+.banner-error {
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: flex-start;
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--color-error-soft);
+}
+
+.banner-error .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.banner-error strong {
+  display: block;
+  font-size: var(--text-label-md);
+  font-weight: var(--font-weight-title-md);
+  margin-bottom: var(--spacing-xxs);
+}

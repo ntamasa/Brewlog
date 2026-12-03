@@ -1,0 +1,487 @@
+import { expect, test, type Page } from "@playwright/test";
+import { uniqueName } from "./support";
+
+test.describe("brew methods", () => {
+  test("adds a method from the journal and refuses the same name again", async ({
+    page,
+  }) => {
+    const name = uniqueName("Chemex");
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Manage methods" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+
+    await dialog.locator("#new-m").fill(name);
+    await add.click();
+
+    await expect(page.locator("mat-snack-bar-container")).toContainText(
+      `“${name}” added`,
+    );
+    await expect(dialog.locator("li.m-row", { hasText: name })).toContainText(
+      "0 brews · added by you",
+    );
+
+    await dialog.locator("#new-m").fill(name);
+    await add.click();
+
+    await expect(dialog).toContainText(
+      `“${name}” already exists. Method names must be unique.`,
+    );
+  });
+
+  async function openMethodsDialog(page: Page) {
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await expect(
+      dialog.locator("li.m-row", { hasText: "Other" }),
+    ).toBeVisible();
+    return {
+      dialog,
+      host: dialog.locator("app-methods-dialog"),
+      title: dialog.getByRole("heading", { name: "Brew methods" }),
+    };
+  }
+
+  test("desktop: the dialog content is inset 32 px from the dialog edge", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, host, title } = await openMethodsDialog(page);
+
+    await expect(host).toHaveCSS("padding-top", "32px");
+    await expect(host).toHaveCSS("padding-right", "32px");
+    await expect(host).toHaveCSS("padding-bottom", "32px");
+    await expect(host).toHaveCSS("padding-left", "32px");
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !titleBox) return false;
+        return (
+          Math.abs(titleBox.x - box.x - 32) <= 1 && titleBox.y - box.y >= 32
+        );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the dialog content is inset 24 px from the dialog edge", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, host, title } = await openMethodsDialog(page);
+
+    await expect(host).toHaveCSS("padding-top", "24px");
+    await expect(host).toHaveCSS("padding-right", "24px");
+    await expect(host).toHaveCSS("padding-bottom", "24px");
+    await expect(host).toHaveCSS("padding-left", "24px");
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !titleBox) return false;
+        return Math.abs(titleBox.x - box.x - 24) <= 1;
+      })
+      .toBe(true);
+  });
+
+  test("the phone inset does not leak to desktop and the desktop inset not to phone", async ({
+    page,
+  }, testInfo) => {
+    const { host } = await openMethodsDialog(page);
+
+    if (testInfo.project.name === "desktop") {
+      await expect(host).not.toHaveCSS("padding-left", "24px");
+    } else {
+      await expect(host).not.toHaveCSS("padding-left", "32px");
+    }
+  });
+
+  test("desktop: the add row's error message spans the add row on one line", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await add.click();
+    await expect(error).toHaveText("Enter a method name");
+    const oneLine = (await error.boundingBox())!.height;
+
+    const checkRow = async (message: string) => {
+      await expect(error).toHaveText(message);
+      await expect
+        .poll(async () => {
+          const rowBox = await row.boundingBox();
+          const errorBox = await error.boundingBox();
+          const addBox = await add.boundingBox();
+          if (!rowBox || !errorBox || !addBox) return false;
+          return (
+            Math.abs(errorBox.x - rowBox.x) <= 1 &&
+            Math.abs(errorBox.width - rowBox.width) <= 1 &&
+            Math.abs(errorBox.height - oneLine) <= 1 &&
+            errorBox.y >= addBox.y + addBox.height
+          );
+        })
+        .toBe(true);
+    };
+
+    await checkRow("Enter a method name");
+
+    await input.fill("a".repeat(51));
+    await add.click();
+    await checkRow("Method name can be at most 50 characters");
+
+    await input.fill("pour over");
+    await add.click();
+    await checkRow("“Pour Over” already exists. Method names must be unique.");
+  });
+
+  test("desktop: the save error message spans the add row on one line and keeps the input", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.route("**/api/methods", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500 })
+        : route.continue(),
+    );
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await add.click();
+    await expect(error).toHaveText("Enter a method name");
+    const oneLine = (await error.boundingBox())!.height;
+
+    await input.fill("Chemex");
+    await add.click();
+    await expect(error).toHaveText("Couldn’t save the method. Try again.");
+    await expect(input).toHaveValue("Chemex");
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const errorBox = await error.boundingBox();
+        if (!rowBox || !errorBox) return false;
+        return (
+          Math.abs(errorBox.x - rowBox.x) <= 1 &&
+          Math.abs(errorBox.width - rowBox.width) <= 1 &&
+          Math.abs(errorBox.height - oneLine) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the add row's error message stays inside the add row", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await input.fill("pour over");
+    await add.click();
+    await expect(error).toHaveText(
+      "“Pour Over” already exists. Method names must be unique.",
+    );
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const errorBox = await error.boundingBox();
+        if (!rowBox || !errorBox) return false;
+        return (
+          Math.abs(errorBox.x - rowBox.x) <= 1 &&
+          Math.abs(errorBox.width - rowBox.width) <= 1 &&
+          errorBox.x + errorBox.width <= rowBox.x + rowBox.width + 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("the add row's error keeps its field styling and sits above the list", async ({
+    page,
+  }) => {
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await expect(error).toHaveCount(0);
+
+    await input.fill("pour over");
+    await add.click();
+    await expect(error).toHaveText(
+      "“Pour Over” already exists. Method names must be unique.",
+    );
+
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    const errorId = await error.getAttribute("id");
+    expect(errorId).not.toBeNull();
+    expect(await input.getAttribute("aria-describedby")).toContain(errorId!);
+    await expect(
+      row.locator(
+        '.mat-mdc-form-field-subscript-wrapper[aria-live="polite"] mat-error',
+      ),
+    ).toHaveCount(1);
+    await expect(error).toHaveCSS("color", "rgb(163, 48, 42)");
+    await expect(error).toHaveCSS("font-size", "13px");
+    await expect(error.locator('mat-icon[svgicon="alert"]')).toHaveCount(1);
+    await expect(row.locator(".mat-mdc-text-field-wrapper")).toHaveCSS(
+      "background-color",
+      "rgb(247, 227, 223)",
+    );
+    await expect
+      .poll(async () => {
+        const errorBox = await error.boundingBox();
+        const listBox = await dialog.locator("ul.m-list").boundingBox();
+        if (!errorBox || !listBox) return false;
+        return errorBox.y + errorBox.height <= listBox.y;
+      })
+      .toBe(true);
+  });
+
+  test("desktop: opened by mouse, the dialog's close button is focused with no fill and no ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await expect(close).toBeFocused();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("desktop: opened by keyboard, the close button shows only the 2 px terracotta ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.locator("mat-dialog-container");
+    await expect(
+      dialog.locator("li.m-row", { hasText: "Other" }),
+    ).toBeVisible();
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "solid");
+    await expect(close).toHaveCSS("outline-width", "2px");
+    await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
+    await expect(close).toHaveCSS("outline-offset", "2px");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("desktop: hovering the focused close button keeps the hover fill only", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await close.hover();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0.08");
+
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toBeFocused();
+  });
+
+  test("desktop: once focus leaves the close button it shows nothing", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await page.keyboard.press("Tab");
+    await expect(close).not.toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+  });
+
+  test("desktop: on a 700 px viewport the dialog is capped at 64 px less and its content scrolls to Done", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const created = await page.request.post("/api/methods", {
+      data: { name: uniqueName("Siphon") },
+    });
+    expect(created.status()).toBe(201);
+    await page.setViewportSize({ width: 1280, height: 700 });
+    const { dialog } = await openMethodsDialog(page);
+    const host = dialog.locator("app-methods-dialog");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const done = dialog.getByRole("button", { name: "Done" });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height <= 637 &&
+          Math.abs(box.y - 32) <= 1 &&
+          Math.abs(box.y - (700 - box.height) / 2) <= 1
+        );
+      })
+      .toBe(true);
+    await expect
+      .poll(
+        async () =>
+          Math.abs(((await dialog.boundingBox())?.width ?? 0) - 560) <= 1,
+      )
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "32px");
+    await expect(host).toHaveCSS("padding-left", "32px");
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    expect(await surface.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await done.scrollIntoViewIfNeeded();
+    expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(done).toBeInViewport();
+    await done.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.setViewportSize({ width: 390, height: 640 });
+    const { dialog } = await openMethodsDialog(page);
+    const host = dialog.locator("app-methods-dialog");
+    const done = dialog.getByRole("button", { name: "Done" });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height <= 577 && Math.abs(box.y - (640 - box.height) / 2) <= 1
+        );
+      })
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "24px");
+    await done.scrollIntoViewIfNeeded();
+    await done.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("desktop: a dialog that fits the viewport is not capped, scrolled or moved", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    const { dialog } = await openMethodsDialog(page);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(false);
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height < 1536 &&
+          Math.abs(box.y - (1600 - box.height) / 2) <= 1 &&
+          Math.abs(box.width - 560) <= 1
+        );
+      })
+      .toBe(true);
+  });
+});

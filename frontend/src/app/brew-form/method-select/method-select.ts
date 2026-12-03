@@ -1,4 +1,13 @@
-import { Component, computed, effect, forwardRef, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  forwardRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,6 +15,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { methodsAz } from '../../core/format';
 import { BrewMethod } from '../../core/models';
+
+// the value of the "Manage methods…" option: it never becomes the selected method
+const MANAGE_VALUE = 'manage-methods';
+
 @Component({
   selector: 'app-method-select',
   imports: [MatFormFieldModule, MatIconModule, MatSelectModule],
@@ -18,6 +31,7 @@ import { BrewMethod } from '../../core/models';
 export class MethodSelect implements ControlValueAccessor {
   methods = input.required<BrewMethod[]>();
   error = input<string | null>(null);
+  readonly manage = output<void>();
   protected readonly errorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.error() !== null,
   };
@@ -57,9 +71,17 @@ export class MethodSelect implements ControlValueAccessor {
     this.isDisabled.set(disabled);
   }
 
-  protected select(id: number): void {
-    this.value.set(id);
-    this.onChange(id);
+  protected readonly manageValue = MANAGE_VALUE;
+
+  protected select(id: number | string): void {
+    if (id === MANAGE_VALUE) {
+      // the select shows the method it had before, and only the manage output is sent
+      this.matSelect().value = this.value();
+      this.manage.emit();
+      return;
+    }
+    this.value.set(id as number);
+    this.onChange(id as number);
   }
 
   protected touch(): void {

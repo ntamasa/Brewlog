@@ -10,4 +10,8 @@ export class MethodApi {
   list(): Observable<BrewMethod[]> {
     return this.http.get<BrewMethod[]>('/api/methods');
   }
+
+  create(name: string): Observable<BrewMethod> {
+    return this.http.post<BrewMethod>('/api/methods', { name });
+  }
 }

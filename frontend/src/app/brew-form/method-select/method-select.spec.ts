@@ -79,6 +79,7 @@ describe('MethodSelect', () => {
       'Moka Pot',
       'Pour Over',
       'Other',
+      'Manage methods…',
     ]);
 
     await select.clickOptions({ text: 'Pour Over' });
@@ -129,7 +130,7 @@ describe('MethodSelect', () => {
     expect(await iconNames(loader, '#method-btn')).toEqual(['aeropress']);
   });
 
-  it('gives each option its icon, in A-Z order with Other last', async () => {
+  it('gives each option its icon, in A-Z order with Other last, then the manage option with its sliders icon', async () => {
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatSelectHarness)).open();
 
@@ -143,6 +144,7 @@ describe('MethodSelect', () => {
       'moka-pot',
       'pour-over',
       'cup',
+      'sliders',
     ]);
   });
 

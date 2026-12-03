@@ -2773,3 +2773,210 @@ describe('JournalPage on phone', () => {
     expect(document.activeElement?.id).not.toBe('s-method');
   });
 });
+
+// BREW-60: the "Brew methods" dialog opened from the journal
+describe('JournalPage: Brew methods dialog', () => {
+  let http: HttpTestingController;
+
+  const LIST: BrewMethod[] = [
+    {
+      id: 1,
+      name: 'Espresso',
+      iconKey: 'espresso',
+      predefined: true,
+      protected: false,
+      position: 1,
+      brewCount: 1,
+    },
+    {
+      id: 4,
+      name: 'AeroPress',
+      iconKey: 'aeropress',
+      predefined: true,
+      protected: false,
+      position: 4,
+      brewCount: 0,
+    },
+    {
+      id: 6,
+      name: 'Cold Brew',
+      iconKey: 'cold-brew',
+      predefined: true,
+      protected: false,
+      position: 6,
+      brewCount: 0,
+    },
+    {
+      id: 2,
+      name: 'Pour Over',
+      iconKey: 'pour-over',
+      predefined: true,
+      protected: false,
+      position: 2,
+      brewCount: 14,
+    },
+    {
+      id: 99,
+      name: 'Other',
+      iconKey: 'cup',
+      predefined: true,
+      protected: true,
+      position: 99,
+      brewCount: 0,
+    },
+  ];
+  const ADDED: BrewMethod = {
+    id: 9,
+    name: 'Chemex',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openJournal(): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  // clicks the header "Manage methods" and answers the dialog's own GET
+  async function openDialogFromHeader(harness: RouterTestingHarness): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(LIST);
+    await harness.fixture.whenStable();
+  }
+
+  async function openFormFromHeader(harness: RouterTestingHarness): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Add brew').click();
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+  }
+
+  function dialogEl(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-dialog-container');
+  }
+
+  function dialogClose(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-dialog-container button[aria-label="Close"]');
+  }
+
+  describe('opening', () => {
+    it('the header "Manage methods" opens "Brew methods"', async () => {
+      const harness = await openJournal();
+
+      await openDialogFromHeader(harness);
+
+      await vi.waitFor(() => expect(dialogEl()?.textContent).toContain('Brew methods'));
+    });
+
+    it('with the form open, choosing "Manage methods…" opens the dialog and leaves the method unchanged', async () => {
+      const harness = await openJournal();
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await openFormFromHeader(harness);
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      const before = await method.getValueText();
+
+      await method.clickOptions({ text: 'Manage methods…' });
+      http.expectOne('/api/methods').flush(LIST);
+
+      await vi.waitFor(() => expect(dialogEl()?.textContent).toContain('Brew methods'));
+      expect(await method.getValueText()).toBe(before);
+    });
+
+    it('a method added in the dialog is in the Method filter and the form list, between AeroPress and Cold Brew', async () => {
+      const harness = await openJournal();
+      const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+      await openDialogFromHeader(harness);
+      await (
+        await loader.getHarness(MatInputHarness.with({ selector: '#new-m' }))
+      ).setValue('Chemex');
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Add' }))).click();
+      http
+        .expectOne({ method: 'POST', url: '/api/methods' })
+        .flush(ADDED, { status: 201, statusText: 'Created' });
+      await harness.fixture.whenStable();
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Done' }))).click();
+      await harness.fixture.whenStable();
+
+      const filter = await loader.getHarness(MatSelectHarness.with({ selector: '#f-method' }));
+      await filter.open();
+      const filterNames = await Promise.all((await filter.getOptions()).map((o) => o.getText()));
+      await filter.close();
+      const between = (names: string[]): string[] =>
+        names.slice(names.indexOf('AeroPress') + 1, names.indexOf('Cold Brew'));
+      expect(between(filterNames)).toEqual(['Chemex']);
+
+      await openFormFromHeader(harness);
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await method.open();
+      const formNames = await Promise.all((await method.getOptions()).map((o) => o.getText()));
+      expect(between(formNames)).toEqual(['Chemex']);
+    });
+  });
+
+  describe('focus', () => {
+    it('the dialog opens with focus on its × Close, the only [cdkFocusInitial]', async () => {
+      const harness = await openJournal();
+
+      await openDialogFromHeader(harness);
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(dialogClose()));
+      const focusInitial = document.querySelectorAll('mat-dialog-container [cdkFocusInitial]');
+      expect(focusInitial).toHaveLength(1);
+      expect(focusInitial[0]).toBe(dialogClose());
+    });
+
+    it('opened from the form, the dialog also opens with focus on its × Close', async () => {
+      const harness = await openJournal();
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await openFormFromHeader(harness);
+      const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await method.clickOptions({ text: 'Manage methods…' });
+      http.expectOne('/api/methods').flush(LIST);
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(dialogClose()));
+    });
+
+    it('when the list fails to load, the dialog opens with focus on × Close and has no add input', async () => {
+      const harness = await openJournal();
+
+      buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+      http.expectOne('/api/methods').flush(null, { status: 0, statusText: 'Unknown Error' });
+      await harness.fixture.whenStable();
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(dialogClose()));
+      expect(dialogEl()?.querySelector('#new-m')).toBeNull();
+    });
+
+    it('when loaded, the add input does not have focus', async () => {
+      const harness = await openJournal();
+
+      await openDialogFromHeader(harness);
+      await vi.waitFor(() => expect(document.activeElement).toBe(dialogClose()));
+
+      expect(document.activeElement).not.toBe(dialogEl()?.querySelector('#new-m'));
+    });
+  });
+});

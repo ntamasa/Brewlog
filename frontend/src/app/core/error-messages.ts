@@ -1,5 +1,6 @@
 import { ValidationErrors } from '@angular/forms';
 import { BREW_TEXT_LIMITS } from './brew-limits';
+import { BrewMethod } from './models';
 
 const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   name: {
@@ -59,6 +60,48 @@ export const BREW_ERROR_ORDER: readonly string[] = [
 export function firstErrorCode(errors: ValidationErrors | null): string | null {
   if (errors === null) return null;
   return BREW_ERROR_ORDER.find((code) => Object.hasOwn(errors, code)) ?? null;
+}
+
+export function findMethodByName(
+  name: string,
+  methods: BrewMethod[],
+  selfId: number | null,
+): BrewMethod | undefined {
+  const trimmed = name.trim();
+  return methods.find(
+    (m) => m.id !== selfId && m.name.localeCompare(trimmed, 'en', { sensitivity: 'base' }) === 0,
+  );
+}
+
+export function checkMethodName(
+  name: string,
+  methods: BrewMethod[],
+  selfId: number | null,
+): { code: 'REQUIRED' | 'TOO_LONG' | 'DUPLICATE'; existing?: string } | null {
+  const trimmed = name.trim();
+  if (trimmed === '') return { code: 'REQUIRED' };
+  if (trimmed.length > BREW_TEXT_LIMITS.methodName) return { code: 'TOO_LONG' };
+  const clash = findMethodByName(trimmed, methods, selfId);
+  return clash ? { code: 'DUPLICATE', existing: clash.name } : null;
+}
+
+export function methodNameMessage(
+  code: string,
+  existing: string | null,
+  place: 'dialog' | 'form',
+): string {
+  switch (code) {
+    case 'REQUIRED':
+      return 'Enter a method name';
+    case 'TOO_LONG':
+      return `Method name can be at most ${BREW_TEXT_LIMITS.methodName} characters`;
+    case 'DUPLICATE':
+      return place === 'dialog'
+        ? `“${existing}” already exists. Method names must be unique.`
+        : `“${existing}” already exists.`;
+    default:
+      return 'Couldn’t save the method. Try again.';
+  }
 }
 
 export function fieldErrorMessage(

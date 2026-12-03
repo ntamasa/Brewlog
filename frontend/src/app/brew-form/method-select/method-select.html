@@ -27,6 +27,11 @@
           {{ method.name }}
         </mat-option>
       }
+      <div class="sep" role="presentation"></div>
+      <mat-option class="add" [value]="manageValue">
+        <mat-icon class="icon" svgIcon="sliders" aria-hidden="true" />
+        Manage methods…
+      </mat-option>
     </mat-select>
     <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
     @if (error(); as message) {

@@ -39,3 +39,39 @@ describe('MethodApi.list', () => {
     expect(result).toEqual([AEROPRESS]);
   });
 });
+
+describe('MethodApi.create', () => {
+  let api: MethodApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(MethodApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends a POST to /api/methods with the name and emits the created method', () => {
+    const CHEMEX: BrewMethod = {
+      id: 8,
+      name: 'Chemex',
+      iconKey: 'cup',
+      predefined: false,
+      protected: false,
+      position: null,
+      brewCount: 0,
+    };
+    let result: BrewMethod | undefined;
+    api.create('Chemex').subscribe((method) => (result = method));
+
+    const req = http.expectOne('/api/methods');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ name: 'Chemex' });
+    req.flush(CHEMEX);
+
+    expect(result).toEqual(CHEMEX);
+  });
+});

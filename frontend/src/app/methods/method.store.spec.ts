@@ -55,3 +55,70 @@ describe('MethodStore.load', () => {
     expect(store.methods()).toEqual(SEVEN_METHODS);
   });
 });
+
+describe('MethodStore.add', () => {
+  const CHEMEX: BrewMethod = {
+    id: 8,
+    name: 'Chemex',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  let create: (name: string) => Observable<BrewMethod>;
+  let store: InstanceType<typeof MethodStore>;
+
+  function setUp(answer: (name: string) => Observable<BrewMethod>): void {
+    create = vi.fn(answer);
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list: () => of([]), create } }],
+    });
+    store = TestBed.inject(MethodStore);
+  }
+
+  it('appends the created method to the list once the answer arrives', () => {
+    setUp(() => of(CHEMEX));
+
+    store.add('Chemex', 'add').subscribe();
+
+    expect(store.methods()).toEqual([CHEMEX]);
+  });
+
+  it('is pending with the caller until the request answers, for add and for quick-add alike', () => {
+    let answer = new Subject<BrewMethod>();
+    setUp(() => answer);
+
+    store.add('Chemex', 'add').subscribe();
+    expect(store.pending()).toBe('add');
+    answer.next(CHEMEX);
+    answer.complete();
+    expect(store.pending()).toBeNull();
+    expect(store.methods()).toEqual([CHEMEX]);
+
+    answer = new Subject<BrewMethod>();
+    store.add('Chemex', 'quick-add').subscribe();
+    expect(store.pending()).toBe('quick-add');
+  });
+
+  it('on failure leaves the list unchanged, passes the error on and is no longer pending', () => {
+    setUp(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    let failure: unknown;
+
+    store.add('Chemex', 'add').subscribe({ error: (err) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect(store.methods()).toEqual([]);
+    expect(store.pending()).toBeNull();
+  });
+
+  it('starts with nothing pending, and an add nobody subscribes to sends nothing', () => {
+    setUp(() => of(CHEMEX));
+    expect(store.pending()).toBeNull();
+
+    store.add('Chemex', 'add');
+
+    expect(store.pending()).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+});

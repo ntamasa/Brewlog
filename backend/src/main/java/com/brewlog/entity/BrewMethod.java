@@ -34,4 +34,12 @@ public class BrewMethod {
 
     @Column(name = "position")
     private Integer position;
+
+    public BrewMethod(String name, String iconKey, boolean predefined, boolean isProtected, Integer position) {
+        this.name = name;
+        this.iconKey = iconKey;
+        this.predefined = predefined;
+        this.isProtected = isProtected;
+        this.position = position;
+    }
 }
