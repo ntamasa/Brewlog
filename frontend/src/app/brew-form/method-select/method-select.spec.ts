@@ -79,9 +79,10 @@ describe('MethodSelect', () => {
       'Moka Pot',
       'Pour Over',
       'Other',
-      '+ Add new method…',
+      'Add new method…',
       'Manage methods…',
     ]);
+    expect(names.some((name) => name.includes('+'))).toBe(false);
 
     await select.clickOptions({ text: 'Pour Over' });
     expect(host.control.value).toBe(2);

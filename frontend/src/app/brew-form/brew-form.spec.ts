@@ -1518,7 +1518,7 @@ describe('BrewForm', () => {
     async function chooseAddNew(): Promise<void> {
       await (
         await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
-      ).clickOptions({ text: '+ Add new method…' });
+      ).clickOptions({ text: 'Add new method…' });
     }
 
     async function typeNew(name: string): Promise<void> {
@@ -1678,7 +1678,7 @@ describe('BrewForm', () => {
       expect(await addBoxErrors()).toEqual(['“pour over” already exists.']);
     });
 
-    it('after the error, Cancel and choosing "+ Add new method…" again show a clean box', async () => {
+    it('after the error, Cancel and choosing "Add new method…" again show a clean box', async () => {
       await chooseAddNew();
       await (await addButton()).click();
       expect(addBoxInvalid()).toBe(true);
@@ -1690,7 +1690,7 @@ describe('BrewForm', () => {
       expect(await addBoxErrors()).toEqual([]);
     });
 
-    it('with the method invalid, Cancel after choosing "+ Add new method…" shows the method error again', async () => {
+    it('with the method invalid, Cancel after choosing "Add new method…" shows the method error again', async () => {
       await addToJournal();
 
       await chooseAddNew();
