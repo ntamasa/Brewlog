@@ -3129,7 +3129,8 @@
       ],
       "blockedBy": [
         "S14.8"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.10",
@@ -3144,7 +3145,8 @@
       ],
       "blockedBy": [
         "S14.9"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.11",
@@ -3159,6 +3161,37 @@
       ],
       "blockedBy": [
         "S14.10"
+      ],
+      "done": true
+    },
+    {
+      "id": "S14.12",
+      "type": "subtask",
+      "key": "BREW-177",
+      "parent": "S14",
+      "summary": "Fix: methods dialog at most the viewport height minus 64 px, its content scrolls so Done stays reachable",
+      "description": [
+        {
+          "file": "tickets/S14.12.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.11"
+      ]
+    },
+    {
+      "id": "S14.13",
+      "type": "subtask",
+      "key": "BREW-178",
+      "parent": "S14",
+      "summary": "Fix: method name clash check without the fake -1 id, existsByNameIgnoreCase when there is no self id",
+      "description": [
+        {
+          "file": "tickets/S14.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.12"
       ]
     },
     {
