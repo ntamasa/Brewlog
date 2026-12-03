@@ -103,4 +103,156 @@ test.describe("brew methods", () => {
       await expect(host).not.toHaveCSS("padding-left", "32px");
     }
   });
+
+  test("desktop: the add row's error message spans the add row on one line", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await add.click();
+    await expect(error).toHaveText("Enter a method name");
+    const oneLine = (await error.boundingBox())!.height;
+
+    const checkRow = async (message: string) => {
+      await expect(error).toHaveText(message);
+      await expect
+        .poll(async () => {
+          const rowBox = await row.boundingBox();
+          const errorBox = await error.boundingBox();
+          const addBox = await add.boundingBox();
+          if (!rowBox || !errorBox || !addBox) return false;
+          return (
+            Math.abs(errorBox.x - rowBox.x) <= 1 &&
+            Math.abs(errorBox.width - rowBox.width) <= 1 &&
+            Math.abs(errorBox.height - oneLine) <= 1 &&
+            errorBox.y >= addBox.y + addBox.height
+          );
+        })
+        .toBe(true);
+    };
+
+    await checkRow("Enter a method name");
+
+    await input.fill("a".repeat(51));
+    await add.click();
+    await checkRow("Method name can be at most 50 characters");
+
+    await input.fill("pour over");
+    await add.click();
+    await checkRow("“Pour Over” already exists. Method names must be unique.");
+  });
+
+  test("desktop: the save error message spans the add row on one line and keeps the input", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.route("**/api/methods", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500 })
+        : route.continue(),
+    );
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await add.click();
+    await expect(error).toHaveText("Enter a method name");
+    const oneLine = (await error.boundingBox())!.height;
+
+    await input.fill("Chemex");
+    await add.click();
+    await expect(error).toHaveText("Couldn’t save the method. Try again.");
+    await expect(input).toHaveValue("Chemex");
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const errorBox = await error.boundingBox();
+        if (!rowBox || !errorBox) return false;
+        return (
+          Math.abs(errorBox.x - rowBox.x) <= 1 &&
+          Math.abs(errorBox.width - rowBox.width) <= 1 &&
+          Math.abs(errorBox.height - oneLine) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the add row's error message stays inside the add row", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await input.fill("pour over");
+    await add.click();
+    await expect(error).toHaveText(
+      "“Pour Over” already exists. Method names must be unique.",
+    );
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const errorBox = await error.boundingBox();
+        if (!rowBox || !errorBox) return false;
+        return (
+          Math.abs(errorBox.x - rowBox.x) <= 1 &&
+          Math.abs(errorBox.width - rowBox.width) <= 1 &&
+          errorBox.x + errorBox.width <= rowBox.x + rowBox.width + 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("the add row's error keeps its field styling and sits above the list", async ({
+    page,
+  }) => {
+    const { dialog } = await openMethodsDialog(page);
+    const row = dialog.locator("form.add-row");
+    const input = dialog.locator("#new-m");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    const error = row.locator("mat-error");
+
+    await expect(error).toHaveCount(0);
+
+    await input.fill("pour over");
+    await add.click();
+    await expect(error).toHaveText(
+      "“Pour Over” already exists. Method names must be unique.",
+    );
+
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    const errorId = await error.getAttribute("id");
+    expect(errorId).not.toBeNull();
+    expect(await input.getAttribute("aria-describedby")).toContain(errorId!);
+    await expect(
+      row.locator(
+        '.mat-mdc-form-field-subscript-wrapper[aria-live="polite"] mat-error',
+      ),
+    ).toHaveCount(1);
+    await expect(error).toHaveCSS("color", "rgb(163, 48, 42)");
+    await expect(error).toHaveCSS("font-size", "13px");
+    await expect(error.locator('mat-icon[svgicon="alert"]')).toHaveCount(1);
+    await expect(row.locator(".mat-mdc-text-field-wrapper")).toHaveCSS(
+      "background-color",
+      "rgb(247, 227, 223)",
+    );
+    await expect
+      .poll(async () => {
+        const errorBox = await error.boundingBox();
+        const listBox = await dialog.locator("ul.m-list").boundingBox();
+        if (!errorBox || !listBox) return false;
+        return errorBox.y + errorBox.height <= listBox.y;
+      })
+      .toBe(true);
+  });
 });
