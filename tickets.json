@@ -3081,7 +3081,8 @@
       ],
       "blockedBy": [
         "S14.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.7",
@@ -3096,7 +3097,8 @@
       ],
       "blockedBy": [
         "S14.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.8",
@@ -3111,6 +3113,52 @@
       ],
       "blockedBy": [
         "S14.7"
+      ],
+      "done": true
+    },
+    {
+      "id": "S14.9",
+      "type": "subtask",
+      "key": "BREW-174",
+      "parent": "S14",
+      "summary": "Fix: rejected TOO_LONG and DUPLICATE method names provably save nothing",
+      "description": [
+        {
+          "file": "tickets/S14.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.8"
+      ]
+    },
+    {
+      "id": "S14.10",
+      "type": "subtask",
+      "key": "BREW-175",
+      "parent": "S14",
+      "summary": "Fix: add row error message spans the whole add row, one line at desktop",
+      "description": [
+        {
+          "file": "tickets/S14.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.9"
+      ]
+    },
+    {
+      "id": "S14.11",
+      "type": "subtask",
+      "key": "BREW-176",
+      "parent": "S14",
+      "summary": "Fix: methods dialog × without focus fill, terracotta ring only on keyboard focus",
+      "description": [
+        {
+          "file": "tickets/S14.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.10"
       ]
     },
     {
