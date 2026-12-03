@@ -3290,7 +3290,7 @@
           "file": "tickets/S15.1.md"
         },
         {
-          "text": "## Current text of R30 (from the spec)\n\nR30 changed after its story BREW-57 was done, so BREW-57 shows an older text."
+          "text": "## Current R30 (from the spec; BREW-57 shows older text)"
         },
         {
           "from": "spec.md",
@@ -3310,7 +3310,7 @@
           "file": "tickets/S15.2.md"
         },
         {
-          "text": "## Current text of R49 and R56 (from the spec)\n\nBoth changed after their stories were done (R49: BREW-17; R56: BREW-36 and BREW-138), so those stories show older text."
+          "text": "## Current R49 and R56 (from the spec; BREW-17, BREW-36 and BREW-138 show older text)"
         },
         {
           "from": "spec.md",
@@ -3323,6 +3323,28 @@
       ],
       "blockedBy": [
         "S15.1"
+      ]
+    },
+    {
+      "id": "S15.3",
+      "type": "subtask",
+      "key": "BREW-179",
+      "parent": "S15",
+      "summary": "Brew-gone \"Save as new brew\" and \"Close\" blocked while quick-add \"Add\" is pending",
+      "description": [
+        {
+          "file": "tickets/S15.3.md"
+        },
+        {
+          "text": "## Current R48 (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R48"
+        }
+      ],
+      "blockedBy": [
+        "S15.2"
       ]
     },
     {
