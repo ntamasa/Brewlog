@@ -3,6 +3,7 @@ import {
   brewFieldMessage,
   checkMethodName,
   fieldErrorMessage,
+  findMethodByName,
   firstErrorCode,
   methodNameMessage,
 } from './error-messages';
@@ -30,6 +31,24 @@ const SEEDED: BrewMethod[] = [
     brewCount: 0,
   },
 ];
+
+describe('findMethodByName', () => {
+  it('finds a method by trimmed name, ignoring capitals, and leaves out the method with selfId', () => {
+    expect(findMethodByName(' pour over ', SEEDED, null)).toBe(SEEDED[0]);
+    expect(findMethodByName('OTHER', SEEDED, 2)).toBe(SEEDED[1]);
+  });
+
+  it('leaves out the method itself, so renaming it to its own name is no clash', () => {
+    expect(findMethodByName('Pour Over', SEEDED, 2)).toBeUndefined();
+  });
+
+  it('finds nothing for a name no method has, for a prefix of one, and for blank input', () => {
+    expect(findMethodByName('Chemex', SEEDED, null)).toBeUndefined();
+    expect(findMethodByName('Pour Overs', SEEDED, null)).toBeUndefined();
+    expect(findMethodByName('   ', SEEDED, null)).toBeUndefined();
+    expect(findMethodByName('', [], null)).toBeUndefined();
+  });
+});
 
 describe('checkMethodName', () => {
   it('accepts a trimmed name of up to 50 characters that no other method has', () => {
