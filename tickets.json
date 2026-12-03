@@ -3262,6 +3262,17 @@
         {
           "from": "spec.md",
           "heading": "Conventions"
+        },
+        {
+          "text": "## Current R49 and R56 (from the spec; BREW-17, BREW-36 and BREW-138 show older text; BREW-107 and BREW-179 use them)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R49"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
         }
       ],
       "blockedBy": [
@@ -3297,7 +3308,23 @@
           "heading": "R30"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
+    },
+    {
+      "id": "S15.4",
+      "type": "subtask",
+      "key": "BREW-180",
+      "parent": "S15",
+      "summary": "Fix: method option reads \"Add new method…\" beside its plus icon",
+      "description": [
+        {
+          "file": "tickets/S15.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S15.1"
+      ]
     },
     {
       "id": "S15.2",
@@ -3308,21 +3335,10 @@
       "description": [
         {
           "file": "tickets/S15.2.md"
-        },
-        {
-          "text": "## Current R49 and R56 (from the spec; BREW-17, BREW-36 and BREW-138 show older text)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "R49"
-        },
-        {
-          "from": "spec.md",
-          "heading": "R56"
         }
       ],
       "blockedBy": [
-        "S15.1"
+        "S15.4"
       ]
     },
     {
