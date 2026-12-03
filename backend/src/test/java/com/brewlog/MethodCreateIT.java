@@ -86,7 +86,7 @@ class MethodCreateIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("a name of 51 characters answers 400 TOO_LONG")
+    @DisplayName("a name of 51 characters answers 400 TOO_LONG and inserts nothing")
     void fiftyOneCharacterNameIsTooLong() throws Exception {
         mvc.perform(post("/api/methods")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -95,10 +95,14 @@ class MethodCreateIT extends IntegrationTest {
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
                 .andExpect(jsonPath("$.errors[0].code").value("TOO_LONG"));
+
+        Integer rows = jdbc.queryForObject("SELECT count(*) FROM brew_method", Integer.class);
+        assertThat(rows).isEqualTo(7);
     }
 
     @Test
-    @DisplayName("a name equal to an existing one ignoring case answers 400 DUPLICATE, including Other")
+    @DisplayName(
+            "a name equal to an existing one ignoring case answers 400 DUPLICATE, including Other, and inserts nothing")
     void duplicateNameIgnoringCaseIsRejected() throws Exception {
         mvc.perform(post("/api/methods").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"pour over\"}"))
                 .andExpect(status().isBadRequest())
@@ -110,5 +114,8 @@ class MethodCreateIT extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("name"))
                 .andExpect(jsonPath("$.errors[0].code").value("DUPLICATE"));
+
+        Integer rows = jdbc.queryForObject("SELECT count(*) FROM brew_method", Integer.class);
+        assertThat(rows).isEqualTo(7);
     }
 }
