@@ -13,6 +13,8 @@ interface MethodState {
   pending: MethodPending | null;
 }
 
+export type MethodStatus = MethodState['status'];
+
 export const MethodStore = signalStore(
   { providedIn: 'root' },
   withState<MethodState>({ methods: [], status: 'idle', pending: null }),

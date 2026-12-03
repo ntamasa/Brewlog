@@ -8,12 +8,13 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatDialogModule } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
@@ -23,7 +24,7 @@ import { brewCount, methodsDialogOrder } from '../../core/format';
 import { BrewMethod } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodIcon } from '../../shared/method-icon/method-icon';
-import { MethodStore } from '../method.store';
+import { MethodStatus, MethodStore } from '../method.store';
 
 @Component({
   selector: 'app-methods-dialog',
@@ -41,6 +42,7 @@ import { MethodStore } from '../method.store';
 })
 export class MethodsDialog {
   protected readonly methodStore = inject(MethodStore);
+  private readonly ref = inject(MatDialogRef);
   private readonly toaster = inject(Toaster);
   private readonly injector = inject(Injector);
   private readonly newInput = viewChild.required<ElementRef<HTMLInputElement>>('newInput');
@@ -53,6 +55,13 @@ export class MethodsDialog {
     isErrorState: () => this.addError() !== null,
   };
   protected readonly ordered = computed(() => methodsDialogOrder(this.methodStore.methods()));
+  // R39: the error panel stays while "Try again" reloads (status 'loading' after 'error'),
+  // and goes away only when the answer is 'ready'.
+  protected readonly loadFailed = linkedSignal<MethodStatus, boolean>({
+    source: this.methodStore.status,
+    computation: (status, previous) =>
+      status === 'loading' ? (previous?.value ?? false) : status === 'error',
+  });
 
   constructor() {
     // loads on open: the component is created by MatDialog.open, before any change detection
@@ -63,6 +72,10 @@ export class MethodsDialog {
     effect(() => {
       this.addError();
       this.newMatInput()?.updateErrorState();
+    });
+    // R56: Esc and the backdrop do nothing while a change is in flight
+    effect(() => {
+      this.ref.disableClose = this.methodStore.pending() !== null;
     });
   }
 
@@ -93,7 +106,14 @@ export class MethodsDialog {
     });
   }
 
+  // R56: × and "Done" do nothing while a change is in flight
+  protected close(): void {
+    if (this.methodStore.pending() !== null) return;
+    this.ref.close();
+  }
+
   protected retry(): void {
+    if (this.methodStore.status() === 'loading') return;
     this.methodStore.load();
   }
 

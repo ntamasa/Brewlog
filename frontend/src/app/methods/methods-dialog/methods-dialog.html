@@ -6,19 +6,35 @@
       a method you choose.
     </p>
   </div>
-  <button matIconButton type="button" aria-label="Close" cdkFocusInitial mat-dialog-close>
+  <button
+    matIconButton
+    type="button"
+    aria-label="Close"
+    cdkFocusInitial
+    [disabled]="methodStore.pending() !== null"
+    disabledInteractive
+    [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+    (click)="close()"
+  >
     <mat-icon svgIcon="close" class="icon" aria-hidden="true" />
   </button>
 </div>
 
-@if (methodStore.status() === 'error') {
+@if (loadFailed()) {
   <div class="banner-error" role="alert">
     <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
     <div>
       <strong>We couldn’t load your methods</strong>
       The Brewlog server didn’t respond. Check that the backend is running, then try again.
       <div>
-        <button matButton="filled" type="button" (click)="retry()">
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="methodStore.status() === 'loading'"
+          disabledInteractive
+          [attr.aria-busy]="methodStore.status() === 'loading' ? 'true' : null"
+          (click)="retry()"
+        >
           <mat-icon svgIcon="refresh" class="icon icon-sm" aria-hidden="true" />Try again
         </button>
       </div>
@@ -76,5 +92,15 @@
 }
 
 <div class="dialog-foot">
-  <button matButton="outlined" type="button" class="btn-secondary" mat-dialog-close>Done</button>
+  <button
+    matButton="outlined"
+    type="button"
+    class="btn-secondary"
+    [disabled]="methodStore.pending() !== null"
+    disabledInteractive
+    [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+    (click)="close()"
+  >
+    Done
+  </button>
 </div>
