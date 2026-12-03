@@ -247,7 +247,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   closeGone(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.quickAddPending()) return;
     this.closed.emit();
   }
 
@@ -267,6 +267,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   saveAsNew(): void {
+    if (this.saving() || this.quickAddPending()) return;
     this.send('create');
   }
 

@@ -225,9 +225,9 @@
       matButton="outlined"
       type="button"
       class="btn-secondary"
-      [disabled]="saving()"
+      [disabled]="saving() || quickAddPending()"
       disabledInteractive
-      [tabIndex]="saving() ? -1 : 0"
+      [tabIndex]="saving() || quickAddPending() ? -1 : 0"
       (click)="closeGone()"
     >
       Close
@@ -235,8 +235,9 @@
     <button
       matButton="filled"
       type="button"
-      [disabled]="saving()"
+      [disabled]="saving() || quickAddPending()"
       disabledInteractive
+      [tabIndex]="quickAddPending() ? -1 : 0"
       [attr.aria-busy]="saving() ? 'true' : null"
       (click)="saveAsNew()"
     >
