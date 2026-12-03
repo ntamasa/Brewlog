@@ -260,7 +260,11 @@ export class JournalPage implements OnInit {
   }
 
   protected openMethods(): void {
-    this.dialog.open(MethodsDialog, { width: '560px', autoFocus: '[cdkFocusInitial]' });
+    this.dialog.open(MethodsDialog, {
+      width: '560px',
+      maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
+      autoFocus: '[cdkFocusInitial]',
+    });
   }
 
   protected openFilters(): void {
