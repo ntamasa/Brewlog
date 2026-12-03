@@ -21,10 +21,16 @@
   align-items: flex-start;
   gap: var(--spacing-sm);
   margin: var(--spacing-lg) 0 var(--spacing-xs);
+  container-type: inline-size;
 }
 
 .add-row mat-form-field {
   flex: 1;
+}
+
+/* R30: the error slot spans the whole add row (input + "+ Add"), not just the input. */
+.add-row mat-error {
+  width: 100cqi;
 }
 
 .m-list {
