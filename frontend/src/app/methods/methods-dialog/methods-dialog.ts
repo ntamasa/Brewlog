@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -19,7 +18,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { checkMethodName, findMethodByName, methodNameMessage } from '../../core/error-messages';
+import {
+  checkMethodName,
+  methodNameMessage,
+  methodSaveErrorMessage,
+} from '../../core/error-messages';
 import { brewCount, methodsDialogOrder } from '../../core/format';
 import { BrewMethod } from '../../core/models';
 import { Toaster } from '../../core/toast';
@@ -100,7 +103,9 @@ export class MethodsDialog {
         this.refocusAddInput();
       },
       error: (error: unknown) => {
-        this.addError.set(this.saveErrorMessage(error, value));
+        this.addError.set(
+          methodSaveErrorMessage(error, value, this.methodStore.methods(), null, 'dialog'),
+        );
         this.refocusAddInput();
       },
     });
@@ -128,17 +133,5 @@ export class MethodsDialog {
   // so #new-m is still disabled there: focus it after the render that enables it again.
   private refocusAddInput(): void {
     afterNextRender(() => this.newInput().nativeElement.focus(), { injector: this.injector });
-  }
-
-  private saveErrorMessage(error: unknown, typed: string): string {
-    const errors =
-      error instanceof HttpErrorResponse && error.status === 400
-        ? ((error.error as { errors?: { field: string; code: string }[] } | null)?.errors ?? [])
-        : [];
-    const nameError = errors.find((e) => e.field === 'name');
-    if (!nameError) return methodNameMessage('NETWORK', null, 'dialog');
-    const existing =
-      findMethodByName(typed, this.methodStore.methods(), null)?.name ?? typed.trim();
-    return methodNameMessage(nameError.code, existing, 'dialog');
   }
 }

@@ -1,4 +1,5 @@
 import { ValidationErrors } from '@angular/forms';
+import { parseApiError } from './api-error';
 import { BREW_TEXT_LIMITS } from './brew-limits';
 import { BrewMethod } from './models';
 
@@ -102,6 +103,22 @@ export function methodNameMessage(
     default:
       return 'Couldn’t save the method. Try again.';
   }
+}
+
+// R30, R31, R32: the one text for a failed method save, in the dialog or the brew form
+export function methodSaveErrorMessage(
+  error: unknown,
+  typed: string,
+  methods: BrewMethod[],
+  selfId: number | null,
+  place: 'dialog' | 'form',
+): string {
+  const parsed = parseApiError(error);
+  const nameError =
+    parsed.kind === 'fields' ? parsed.fields.find((e) => e.field === 'name') : undefined;
+  if (!nameError) return methodNameMessage('NETWORK', null, place);
+  const existing = findMethodByName(typed, methods, selfId)?.name ?? typed.trim();
+  return methodNameMessage(nameError.code, existing, place);
 }
 
 export function fieldErrorMessage(
