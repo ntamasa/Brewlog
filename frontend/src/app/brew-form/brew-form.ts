@@ -121,6 +121,8 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   readonly submitted = signal(false);
   readonly banner = signal<FormBanner | null>(null);
   readonly confirmingDiscard = signal(false);
+  // quick-add "Add" in the method select is saving: the form's primary and closing are blocked
+  protected readonly quickAddPending = computed(() => this.methodStore.pending() === 'quick-add');
 
   readonly form = new FormGroup<BrewFormControls>({
     name: new FormControl('', { nonNullable: true, validators: BREW_VALIDATORS.name }),
@@ -208,7 +210,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   requestClose(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.quickAddPending()) return;
     if (this.confirmingDiscard()) return;
     if (!this.form.dirty) {
       this.closed.emit();
@@ -260,6 +262,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   submit(): void {
+    if (this.saving() || this.quickAddPending()) return;
     this.send(this.mode() === 'edit' && !this.brewGone() ? 'patch' : 'create');
   }
 

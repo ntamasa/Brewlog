@@ -79,6 +79,16 @@ export class MethodSelect implements ControlValueAccessor {
   // the quick-add box replaces the select while it is open
   protected readonly adding = signal(false);
   protected readonly addError = signal<string | null>(null);
+  // quick-add "Add" is busy while its own save is in flight
+  protected readonly addBusy = computed(() => this.methodStore.pending() === 'quick-add');
+  // quick-add "Add" is blocked while the brew form saves or another method change is in flight
+  protected readonly addBlocked = computed(
+    () =>
+      this.isDisabled() ||
+      (this.methodStore.pending() !== null && this.methodStore.pending() !== 'quick-add'),
+  );
+  // the box's input and "Cancel" are locked while the brew form saves or quick-add "Add" is pending
+  protected readonly boxLocked = computed(() => this.isDisabled() || this.addBusy());
 
   private onChange: (value: number | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;
@@ -131,11 +141,13 @@ export class MethodSelect implements ControlValueAccessor {
   }
 
   protected cancelAdd(): void {
+    if (this.boxLocked()) return;
     this.addError.set(null);
     this.adding.set(false);
   }
 
   protected addMethod(): void {
+    if (this.methodStore.pending() !== null || this.isDisabled()) return;
     this.addError.set(null);
     const value = this.quickAddInput()?.value ?? '';
     const check = checkMethodName(value, this.methodStore.methods(), null);
@@ -153,6 +165,8 @@ export class MethodSelect implements ControlValueAccessor {
         this.addError.set(
           methodSaveErrorMessage(error, value, this.methodStore.methods(), null, 'form'),
         );
+        // the input is enabled again after this render: focus it then, not now
+        afterNextRender(() => this.quickAddInput()?.focus(), { injector: this.injector });
       },
     });
   }

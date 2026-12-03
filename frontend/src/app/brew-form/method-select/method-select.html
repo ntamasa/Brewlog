@@ -9,6 +9,7 @@
             matInput
             id="new-method"
             #quickAddInput
+            [disabled]="boxLocked()"
             [errorStateMatcher]="addErrorMatcher"
             (keydown.enter)="addMethod()"
           />
@@ -18,11 +19,30 @@
             >
           }
         </mat-form-field>
-        <button matButton="filled" type="button" (click)="addMethod()">Add</button>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="addBusy() || addBlocked()"
+          disabledInteractive
+          [attr.aria-busy]="addBusy() ? 'true' : null"
+          [tabIndex]="addBlocked() ? -1 : 0"
+          (click)="addMethod()"
+        >
+          Add
+        </button>
       </div>
       <div class="add-actions">
         <p class="field-help">It will be saved and selected for this brew.</p>
-        <button matButton="text" type="button" (click)="cancelAdd()">Cancel</button>
+        <button
+          matButton="text"
+          type="button"
+          [disabled]="boxLocked()"
+          disabledInteractive
+          [tabIndex]="boxLocked() ? -1 : 0"
+          (click)="cancelAdd()"
+        >
+          Cancel
+        </button>
       </div>
     </div>
   } @else {
