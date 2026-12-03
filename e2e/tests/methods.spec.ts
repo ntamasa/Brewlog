@@ -391,4 +391,97 @@ test.describe("brew methods", () => {
       )
       .toBe("0");
   });
+
+  test("desktop: on a 700 px viewport the dialog is capped at 64 px less and its content scrolls to Done", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const created = await page.request.post("/api/methods", {
+      data: { name: uniqueName("Siphon") },
+    });
+    expect(created.status()).toBe(201);
+    await page.setViewportSize({ width: 1280, height: 700 });
+    const { dialog } = await openMethodsDialog(page);
+    const host = dialog.locator("app-methods-dialog");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const done = dialog.getByRole("button", { name: "Done" });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height <= 637 &&
+          Math.abs(box.y - 32) <= 1 &&
+          Math.abs(box.y - (700 - box.height) / 2) <= 1
+        );
+      })
+      .toBe(true);
+    await expect
+      .poll(
+        async () =>
+          Math.abs(((await dialog.boundingBox())?.width ?? 0) - 560) <= 1,
+      )
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "32px");
+    await expect(host).toHaveCSS("padding-left", "32px");
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    expect(await surface.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await done.scrollIntoViewIfNeeded();
+    expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(done).toBeInViewport();
+    await done.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.setViewportSize({ width: 390, height: 640 });
+    const { dialog } = await openMethodsDialog(page);
+    const host = dialog.locator("app-methods-dialog");
+    const done = dialog.getByRole("button", { name: "Done" });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height <= 577 && Math.abs(box.y - (640 - box.height) / 2) <= 1
+        );
+      })
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "24px");
+    await done.scrollIntoViewIfNeeded();
+    await done.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("desktop: a dialog that fits the viewport is not capped, scrolled or moved", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    const { dialog } = await openMethodsDialog(page);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(false);
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return false;
+        return (
+          box.height < 1536 &&
+          Math.abs(box.y - (1600 - box.height) / 2) <= 1 &&
+          Math.abs(box.width - 560) <= 1
+        );
+      })
+      .toBe(true);
+  });
 });
