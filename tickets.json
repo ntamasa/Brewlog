@@ -3457,7 +3457,8 @@
           "file": "tickets/S16.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S16.3",
@@ -3472,7 +3473,8 @@
       ],
       "blockedBy": [
         "S16.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S16.2",
@@ -3487,6 +3489,21 @@
       ],
       "blockedBy": [
         "S16.3"
+      ]
+    },
+    {
+      "id": "S16.4",
+      "type": "subtask",
+      "key": "BREW-182",
+      "parent": "S16",
+      "summary": "Methods dialog opened with MatDialog: Esc, Cancel and closing while a rename saves",
+      "description": [
+        {
+          "file": "tickets/S16.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.2"
       ]
     },
     {
@@ -4245,6 +4262,76 @@
       ],
       "blockedBy": [],
       "done": true
+    },
+    {
+      "id": "S26",
+      "type": "story",
+      "key": "BREW-183",
+      "summary": "Change: Esc closes the quick-add box and focus returns to the method select",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S26.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R31"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B12"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
+        },
+        {
+          "text": "## Current R56 (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
+        }
+      ],
+      "blockedBy": [
+        "S15"
+      ],
+      "attachments": [
+        "design/screenshots/brew-form.add-method.desktop.png",
+        "design/screenshots/brew-form.add-method.mobile.png",
+        "design/screenshots/brew-form.method-open.desktop.png",
+        "design/screenshots/brew-form.method-open.mobile.png"
+      ]
+    },
+    {
+      "id": "S26.1",
+      "type": "subtask",
+      "key": "BREW-184",
+      "parent": "S26",
+      "summary": "Quick-add box: Esc closes it without reaching the brew form, Cancel and Esc focus the method select",
+      "description": [
+        {
+          "file": "tickets/S26.1.md"
+        }
+      ],
+      "blockedBy": []
     }
   ]
 }
