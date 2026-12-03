@@ -149,9 +149,7 @@ describe('MethodStore.rename', () => {
   function setUp(answer: (id: number, name: string) => Observable<BrewMethod>): void {
     rename = vi.fn(answer);
     TestBed.configureTestingModule({
-      providers: [
-        { provide: MethodApi, useValue: { list: () => of([ESPRESSO, CHEMEX]), rename } },
-      ],
+      providers: [{ provide: MethodApi, useValue: { list: () => of([ESPRESSO, CHEMEX]), rename } }],
     });
     store = TestBed.inject(MethodStore);
     store.load();

@@ -38,6 +38,19 @@ export const MethodStore = signalStore(
           finalize(() => patchState(store, { pending: null })),
         );
       },
+      rename(id: number, name: string, from: 'row-rename' | 'step-rename'): Observable<BrewMethod> {
+        return defer(() => {
+          patchState(store, { pending: from });
+          return api.rename(id, name);
+        }).pipe(
+          tap((renamed) =>
+            patchState(store, {
+              methods: store.methods().map((m) => (m.id === id ? renamed : m)),
+            }),
+          ),
+          finalize(() => patchState(store, { pending: null })),
+        );
+      },
     };
   }),
 );

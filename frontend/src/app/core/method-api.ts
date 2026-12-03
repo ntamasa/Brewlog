@@ -14,4 +14,8 @@ export class MethodApi {
   create(name: string): Observable<BrewMethod> {
     return this.http.post<BrewMethod>('/api/methods', { name });
   }
+
+  rename(id: number, name: string): Observable<BrewMethod> {
+    return this.http.put<BrewMethod>(`/api/methods/${id}`, { name });
+  }
 }
