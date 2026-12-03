@@ -2,8 +2,11 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -77,6 +80,7 @@ describe('MethodsDialog', () => {
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -407,19 +411,6 @@ describe('MethodsDialog', () => {
       expect(el().querySelector('li.m-row.highlight')).toBeNull();
     });
 
-    it('closing the dialog clears the pending highlight timer', async () => {
-      const set = vi.spyOn(globalThis, 'setTimeout');
-      await addAndAccept(' Chemex ', ADDED);
-      const timerCall = set.mock.calls.findIndex((call) => call[1] === 1200);
-      expect(timerCall).not.toBe(-1);
-      const timer = set.mock.results[timerCall]?.value;
-      const clear = vi.spyOn(globalThis, 'clearTimeout');
-
-      fixture.destroy();
-
-      expect(clear).toHaveBeenCalledWith(timer);
-    });
-
     it('a rejected duplicate add saves nothing and keeps the highlight where it is', async () => {
       await addAndAccept(' Chemex ', ADDED);
 
@@ -428,6 +419,281 @@ describe('MethodsDialog', () => {
       expect(await addErrors()).toEqual(['“Chemex” already exists. Method names must be unique.']);
       http.expectNone(POST);
       expect(highlightedNames()).toEqual(['Chemex']);
+    });
+  });
+});
+
+describe('MethodsDialog opened with MatDialog', () => {
+  let http: HttpTestingController;
+  const GET = { method: 'GET', url: '/api/methods' };
+  const POST = { method: 'POST', url: '/api/methods' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  // Opens the dialog the way JournalPage does and records how it closes.
+  function openDialog(): { closed: ReturnType<typeof vi.fn> } {
+    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
+      width: '560px',
+      autoFocus: '[cdkFocusInitial]',
+    });
+    const closed = vi.fn();
+    ref.afterClosed().subscribe(closed);
+    return { closed };
+  }
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  function dialogContainer(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-dialog-container');
+  }
+
+  function buttonNamed(label: string): HTMLButtonElement | undefined {
+    return Array.from(
+      document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button'),
+    ).find((button) => button.textContent?.trim() === label);
+  }
+
+  function closeX(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(
+      'mat-dialog-container button[aria-label="Close"]',
+    )!;
+  }
+
+  function addInput(): HTMLInputElement {
+    return document.querySelector<HTMLInputElement>('mat-dialog-container #new-m')!;
+  }
+
+  function addButton(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(
+      'mat-dialog-container [data-field="add"] button',
+    )!;
+  }
+
+  function pressEscape(): void {
+    const container = dialogContainer();
+    if (container === null) {
+      throw new Error('no dialog is open');
+    }
+    // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    Object.defineProperty(event, 'keyCode', { value: 27 });
+    container.dispatchEvent(event);
+  }
+
+  function clickBackdrop(): void {
+    const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-backdrop');
+    if (backdrop === null) {
+      throw new Error('no backdrop is shown');
+    }
+    backdrop.click();
+  }
+
+  function errorPanel(): HTMLElement | null {
+    return dialogContainer()?.querySelector<HTMLElement>('.banner-error') ?? null;
+  }
+
+  function rows(): HTMLElement[] {
+    return Array.from(document.querySelectorAll<HTMLElement>('mat-dialog-container li.m-row'));
+  }
+
+  // opens the dialog and answers its GET /api/methods with the list
+  async function openLoaded(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+    const opened = openDialog();
+    await settle();
+    http.expectOne(GET).flush(SEEDED);
+    await settle();
+    return opened;
+  }
+
+  // opens the dialog and answers its GET /api/methods with a network error
+  async function openFailed(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+    const opened = openDialog();
+    await settle();
+    http.expectOne(GET).flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+    return opened;
+  }
+
+  async function typeAndAdd(name: string): Promise<void> {
+    addInput().value = name;
+    addButton().click();
+    await settle();
+  }
+
+  describe('closing during a change (R56)', () => {
+    it('while an add is in flight, × and Done are blocked: aria-disabled, tabindex -1, no aria-busy', async () => {
+      await openLoaded();
+      await typeAndAdd('Chemex');
+
+      for (const button of [closeX(), buttonNamed('Done')!]) {
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('tabindex')).toBe('-1');
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+      }
+    });
+
+    it('while an add is in flight, × and Done, Esc and the backdrop do nothing: one POST is still open', async () => {
+      const { closed } = await openLoaded();
+      await typeAndAdd('Chemex');
+
+      closeX().click();
+      buttonNamed('Done')!.click();
+      pressEscape();
+      clickBackdrop();
+      await settle();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      http.expectOne(POST);
+    });
+
+    it('after the add is answered, × and Done are unblocked, and Done closes the dialog and clears the highlight timer', async () => {
+      const { closed } = await openLoaded();
+      const set = vi.spyOn(globalThis, 'setTimeout');
+      await typeAndAdd('Chemex');
+      http.expectOne(POST).flush(ADDED, { status: 201, statusText: 'Created' });
+      await settle();
+
+      for (const button of [closeX(), buttonNamed('Done')!]) {
+        expect(button.getAttribute('aria-disabled')).not.toBe('true');
+        expect(button.hasAttribute('disabled')).toBe(false);
+        expect(button.tabIndex).toBe(0);
+      }
+      expect(
+        Array.from(document.querySelectorAll('mat-dialog-container li.m-row.highlight')).map((li) =>
+          li.querySelector('strong')?.textContent?.trim(),
+        ),
+      ).toEqual(['Chemex']);
+
+      const timerCall = set.mock.calls.findIndex((call) => call[1] === 1200);
+      expect(timerCall).not.toBe(-1);
+      const timer = set.mock.results[timerCall]?.value;
+      const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+      buttonNamed('Done')!.click();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(clear).toHaveBeenCalledWith(timer);
+    });
+
+    it('after a failed add, × and Done are unblocked and Esc closes the dialog', async () => {
+      const { closed } = await openLoaded();
+      await typeAndAdd('Chemex');
+      http.expectOne(POST).flush(null, { status: 0, statusText: 'Unknown Error' });
+      await settle();
+
+      expect(closeX().getAttribute('aria-disabled')).not.toBe('true');
+      expect(buttonNamed('Done')!.getAttribute('aria-disabled')).not.toBe('true');
+
+      pressEscape();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+    });
+
+    it('with nothing in flight, × and Done are neither aria-disabled nor disabled, and × closes the dialog', async () => {
+      const { closed } = await openLoaded();
+
+      for (const button of [closeX(), buttonNamed('Done')!]) {
+        expect(button.hasAttribute('aria-disabled')).toBe(false);
+        expect(button.hasAttribute('disabled')).toBe(false);
+      }
+
+      closeX().click();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+    });
+  });
+
+  describe('Try again (R39)', () => {
+    function tryAgain(): HTMLButtonElement | undefined {
+      return buttonNamed('Try again');
+    }
+
+    it('while Try again reloads, the error panel stays, Try again is busy without a spinner, and × and Done are not blocked', async () => {
+      await openFailed();
+      tryAgain()!.click();
+      await settle();
+
+      const request = http.expectOne(GET);
+      expect(errorPanel()?.textContent).toContain('We couldn’t load your methods');
+      const retry = tryAgain()!;
+      expect(retry.getAttribute('aria-busy')).toBe('true');
+      expect(retry.getAttribute('aria-disabled')).toBe('true');
+      expect(retry.hasAttribute('disabled')).toBe(false);
+      expect(retry.textContent?.trim()).toBe('Try again');
+      expect(retry.querySelector('span.spinner')).toBeNull();
+      for (const button of [closeX(), buttonNamed('Done')!]) {
+        expect(button.hasAttribute('aria-disabled')).toBe(false);
+        expect(button.hasAttribute('disabled')).toBe(false);
+      }
+
+      request.flush(SEEDED);
+      await settle();
+
+      expect(rows()).toHaveLength(7);
+      expect(errorPanel()).toBeNull();
+    });
+
+    it('a second click on Try again sends no second GET', async () => {
+      await openFailed();
+      tryAgain()!.click();
+      await settle();
+      tryAgain()!.click();
+      await settle();
+
+      http.expectOne(GET);
+    });
+
+    it('when the retry GET fails again, the error panel shows and Try again is no longer busy', async () => {
+      await openFailed();
+      tryAgain()!.click();
+      await settle();
+
+      http.expectOne(GET).flush(null, { status: 500, statusText: 'Internal Server Error' });
+      await settle();
+
+      expect(errorPanel()?.textContent).toContain('We couldn’t load your methods');
+      expect(tryAgain()!.hasAttribute('aria-busy')).toBe(false);
+      expect(tryAgain()!.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it('while the retry GET is unanswered, Esc closes the dialog', async () => {
+      const { closed } = await openFailed();
+      tryAgain()!.click();
+      await settle();
+
+      pressEscape();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+    });
+
+    it('while the retry GET is unanswered, a click on Done closes the dialog', async () => {
+      const { closed } = await openFailed();
+      tryAgain()!.click();
+      await settle();
+
+      buttonNamed('Done')!.click();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
     });
   });
 });
