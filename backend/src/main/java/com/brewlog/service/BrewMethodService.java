@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class BrewMethodService {
 
+    private static final int NAME_MAX = 50;
     private static final Comparator<MethodResponse> ORDER = Comparator.comparing((MethodResponse m) -> m.isProtected())
             .thenComparing(MethodResponse::name, String.CASE_INSENSITIVE_ORDER);
 
@@ -47,7 +48,7 @@ public class BrewMethodService {
         if (stripped.isEmpty()) {
             throw nameError(ErrorCode.REQUIRED);
         }
-        if (stripped.length() > 50) {
+        if (stripped.length() > NAME_MAX) {
             throw nameError(ErrorCode.TOO_LONG);
         }
         if (brewMethodRepository.existsByNameIgnoreCaseAndIdNot(stripped, selfId == null ? -1L : selfId)) {

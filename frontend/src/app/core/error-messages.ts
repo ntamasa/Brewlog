@@ -80,7 +80,7 @@ export function checkMethodName(
 ): { code: 'REQUIRED' | 'TOO_LONG' | 'DUPLICATE'; existing?: string } | null {
   const trimmed = name.trim();
   if (trimmed === '') return { code: 'REQUIRED' };
-  if (trimmed.length > 50) return { code: 'TOO_LONG' };
+  if (trimmed.length > BREW_TEXT_LIMITS.methodName) return { code: 'TOO_LONG' };
   const clash = findMethodByName(trimmed, methods, selfId);
   return clash ? { code: 'DUPLICATE', existing: clash.name } : null;
 }
@@ -94,7 +94,7 @@ export function methodNameMessage(
     case 'REQUIRED':
       return 'Enter a method name';
     case 'TOO_LONG':
-      return 'Method name can be at most 50 characters';
+      return `Method name can be at most ${BREW_TEXT_LIMITS.methodName} characters`;
     case 'DUPLICATE':
       return place === 'dialog'
         ? `“${existing}” already exists. Method names must be unique.`
