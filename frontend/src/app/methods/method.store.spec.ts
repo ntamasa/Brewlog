@@ -122,3 +122,83 @@ describe('MethodStore.add', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+describe('MethodStore.rename', () => {
+  const ESPRESSO: BrewMethod = {
+    id: 1,
+    name: 'Espresso',
+    iconKey: 'espresso',
+    predefined: true,
+    protected: false,
+    position: 1,
+    brewCount: 0,
+  };
+  const CHEMEX: BrewMethod = {
+    id: 8,
+    name: 'Chemex',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const RENAMED: BrewMethod = { ...CHEMEX, name: 'Chemex Classic' };
+  let rename: (id: number, name: string) => Observable<BrewMethod>;
+  let store: InstanceType<typeof MethodStore>;
+
+  function setUp(answer: (id: number, name: string) => Observable<BrewMethod>): void {
+    rename = vi.fn(answer);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MethodApi, useValue: { list: () => of([ESPRESSO, CHEMEX]), rename } },
+      ],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+  }
+
+  it('replaces the method in the list with the renamed one once the answer arrives', () => {
+    setUp(() => of(RENAMED));
+
+    store.rename(8, 'Chemex Classic', 'row-rename').subscribe();
+
+    expect(store.methods()).toEqual([ESPRESSO, RENAMED]);
+    expect(store.methods()).not.toContainEqual(CHEMEX);
+  });
+
+  it('is pending with the caller until the request answers, for row-rename and for step-rename alike', () => {
+    let answer = new Subject<BrewMethod>();
+    setUp(() => answer);
+
+    store.rename(8, 'Chemex Classic', 'row-rename').subscribe();
+    expect(store.pending()).toBe('row-rename');
+    answer.next(RENAMED);
+    answer.complete();
+    expect(store.pending()).toBeNull();
+
+    answer = new Subject<BrewMethod>();
+    store.rename(8, 'Chemex Classic', 'step-rename').subscribe();
+    expect(store.pending()).toBe('step-rename');
+  });
+
+  it('on failure leaves the list unchanged, passes the error on and is no longer pending', () => {
+    setUp(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    let failure: unknown;
+
+    store.rename(8, 'Chemex Classic', 'row-rename').subscribe({ error: (err) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect(store.methods()).toEqual([ESPRESSO, CHEMEX]);
+    expect(store.pending()).toBeNull();
+  });
+
+  it('starts with nothing pending, and a rename nobody subscribes to sends nothing', () => {
+    setUp(() => of(RENAMED));
+    expect(store.pending()).toBeNull();
+
+    store.rename(8, 'Chemex Classic', 'row-rename');
+
+    expect(store.pending()).toBeNull();
+    expect(rename).not.toHaveBeenCalled();
+  });
+});
