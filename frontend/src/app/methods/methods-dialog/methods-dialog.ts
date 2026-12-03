@@ -19,7 +19,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { checkMethodName, methodNameMessage } from '../../core/error-messages';
+import { checkMethodName, findMethodByName, methodNameMessage } from '../../core/error-messages';
 import { brewCount, methodsDialogOrder } from '../../core/format';
 import { BrewMethod } from '../../core/models';
 import { Toaster } from '../../core/toast';
@@ -138,10 +138,7 @@ export class MethodsDialog {
     const nameError = errors.find((e) => e.field === 'name');
     if (!nameError) return methodNameMessage('NETWORK', null, 'dialog');
     const existing =
-      this.methodStore
-        .methods()
-        .find((m) => m.name.localeCompare(typed.trim(), 'en', { sensitivity: 'base' }) === 0)
-        ?.name ?? typed.trim();
+      findMethodByName(typed, this.methodStore.methods(), null)?.name ?? typed.trim();
     return methodNameMessage(nameError.code, existing, 'dialog');
   }
 }

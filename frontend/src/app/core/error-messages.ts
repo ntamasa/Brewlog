@@ -62,6 +62,17 @@ export function firstErrorCode(errors: ValidationErrors | null): string | null {
   return BREW_ERROR_ORDER.find((code) => Object.hasOwn(errors, code)) ?? null;
 }
 
+export function findMethodByName(
+  name: string,
+  methods: BrewMethod[],
+  selfId: number | null,
+): BrewMethod | undefined {
+  const trimmed = name.trim();
+  return methods.find(
+    (m) => m.id !== selfId && m.name.localeCompare(trimmed, 'en', { sensitivity: 'base' }) === 0,
+  );
+}
+
 export function checkMethodName(
   name: string,
   methods: BrewMethod[],
@@ -70,9 +81,7 @@ export function checkMethodName(
   const trimmed = name.trim();
   if (trimmed === '') return { code: 'REQUIRED' };
   if (trimmed.length > 50) return { code: 'TOO_LONG' };
-  const clash = methods.find(
-    (m) => m.id !== selfId && m.name.localeCompare(trimmed, 'en', { sensitivity: 'base' }) === 0,
-  );
+  const clash = findMethodByName(trimmed, methods, selfId);
   return clash ? { code: 'DUPLICATE', existing: clash.name } : null;
 }
 
