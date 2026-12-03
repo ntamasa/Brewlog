@@ -23,6 +23,7 @@ import { BREWLOG_DATE_FORMATS } from '../core/date-formats';
 import { Toaster } from '../core/toast';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../core/form-field-options';
 import { Brew, BrewMethod } from '../core/models';
+import { MethodStore } from '../methods/method.store';
 import { BrewForm } from './brew-form';
 
 function method(id: number, name: string, iconKey: string, isProtected = false): BrewMethod {
@@ -1475,6 +1476,234 @@ describe('BrewForm', () => {
       await method.clickOptions({ text: 'AeroPress' });
 
       expect(manage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('quick-add', () => {
+    const CHEMEX: BrewMethod = {
+      id: 8,
+      name: 'Chemex',
+      iconKey: 'cup',
+      predefined: false,
+      protected: false,
+      position: null,
+      brewCount: 0,
+    };
+    const POST_METHOD = { method: 'POST', url: '/api/methods' };
+    let methodStore: InstanceType<typeof MethodStore>;
+
+    function syncMethods(): void {
+      fixture.componentRef.setInput('methods', methodStore.methods());
+      fixture.detectChanges();
+    }
+
+    function seedMethods(list: BrewMethod[] = METHODS): void {
+      methodStore = TestBed.inject(MethodStore);
+      methodStore.load();
+      http.expectOne('/api/methods').flush(list);
+      syncMethods();
+    }
+
+    // every test answers POST /api/methods through this
+    async function answerMethodPost(body: object | null, status: number): Promise<void> {
+      const request = http.expectOne(POST_METHOD);
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush(body, { status, statusText: String(status) });
+      syncMethods();
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => seedMethods());
+
+    async function chooseAddNew(): Promise<void> {
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+      ).clickOptions({ text: '+ Add new method…' });
+    }
+
+    async function typeNew(name: string): Promise<void> {
+      await (await field('#new-method')).setValue(name);
+    }
+
+    async function addButton(): Promise<MatButtonHarness> {
+      return loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Add' }));
+    }
+
+    async function cancelButton(): Promise<MatButtonHarness> {
+      return loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Cancel' }));
+    }
+
+    async function addBoxErrors(): Promise<string[]> {
+      return (
+        await loader.getHarness(MatFormFieldHarness.with({ ancestor: '.add-method' }))
+      ).getTextErrors();
+    }
+
+    function addBoxInvalid(): boolean {
+      return (
+        fixture.nativeElement
+          .querySelector('.add-method .mat-mdc-form-field')
+          ?.classList.contains('mat-form-field-invalid') ?? false
+      );
+    }
+
+    it('saves the typed method, selects it and keeps the other values', async () => {
+      await fillValidExcept('method');
+      await chooseAddNew();
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      const request = http.expectOne(POST_METHOD);
+      expect(request.request.body).toEqual({ name: 'Chemex' });
+      request.flush(CHEMEX, { status: 201, statusText: 'Created' });
+      syncMethods();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Chemex');
+      expect(await (await field('#name')).getValue()).toBe('Kenyan Morning');
+      expect(await (await field('#bean')).getValue()).toBe('AA Kiambu');
+      expect(
+        await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+      ).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain('5 of 5');
+    });
+
+    it('Cancel returns to the select with its previous value', async () => {
+      await fillValid();
+      await chooseAddNew();
+
+      await (await cancelButton()).click();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Pour Over');
+      expect(await loader.getHarnessOrNull(MatInputHarness.with({ selector: '#new-method' }))).toBe(
+        null,
+      );
+    });
+
+    it('an empty name shows "Enter a method name" with the alert icon and sends nothing, and a typed name clears it', async () => {
+      await chooseAddNew();
+      expect(addBoxInvalid()).toBe(false);
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['Enter a method name']);
+      expect(
+        fixture.nativeElement
+          .querySelector('.add-method mat-error mat-icon')
+          ?.getAttribute('svgicon'),
+      ).toBe('alert');
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      expect(addBoxInvalid()).toBe(false);
+      expect(await addBoxErrors()).toEqual([]);
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('"pour over" shows "“Pour Over” already exists." and sends nothing', async () => {
+      await chooseAddNew();
+      await typeNew('pour over');
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['“Pour Over” already exists.']);
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+    });
+
+    it('a name of 51 characters shows "Method name can be at most 50 characters" and sends nothing', async () => {
+      await chooseAddNew();
+      await typeNew('a'.repeat(51));
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['Method name can be at most 50 characters']);
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+    });
+
+    it('a 503 shows "Couldn’t save the method. Try again." and keeps the typed name', async () => {
+      await chooseAddNew();
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      await answerMethodPost(null, 503);
+
+      expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+      expect(addBoxInvalid()).toBe(true);
+      expect(await (await field('#new-method')).getValue()).toBe('Chemex');
+    });
+
+    it.each([
+      ['a 400 with no errors', 400, {}],
+      ['a 422 INVALID_BODY', 422, { status: 422, code: 'INVALID_BODY', field: 'name' }],
+    ])(
+      'after %s the box shows "Couldn’t save the method. Try again.", stays open and the form shows no banner',
+      async (_label, status, body) => {
+        await fillValidExcept('method');
+        await chooseAddNew();
+        await typeNew('Chemex');
+        await (await addButton()).click();
+
+        await answerMethodPost(body, status);
+
+        expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+        expect(addBoxInvalid()).toBe(true);
+        expect(await (await field('#new-method')).getValue()).toBe('Chemex');
+        expect(fixture.nativeElement.querySelector('.add-method')).not.toBeNull();
+        expect(bannerEl()).toBeNull();
+      },
+    );
+
+    it('a DUPLICATE for a name the local list lacks shows "“pour over” already exists."', async () => {
+      seedMethods(METHODS.filter((m) => m.id !== 2));
+      await chooseAddNew();
+      await typeNew('pour over');
+      await (await addButton()).click();
+
+      await answerMethodPost({ errors: [{ field: 'name', code: 'DUPLICATE' }] }, 400);
+
+      expect(await addBoxErrors()).toEqual(['“pour over” already exists.']);
+    });
+
+    it('after the error, Cancel and choosing "+ Add new method…" again show a clean box', async () => {
+      await chooseAddNew();
+      await (await addButton()).click();
+      expect(addBoxInvalid()).toBe(true);
+
+      await (await cancelButton()).click();
+      await chooseAddNew();
+
+      expect(addBoxInvalid()).toBe(false);
+      expect(await addBoxErrors()).toEqual([]);
+    });
+
+    it('with the method invalid, Cancel after choosing "+ Add new method…" shows the method error again', async () => {
+      await addToJournal();
+
+      await chooseAddNew();
+      expect(fixture.nativeElement.querySelector('.add-method')).not.toBeNull();
+      await (await cancelButton()).click();
+
+      const method = await fieldOf('method');
+      expect(await method.getTextErrors()).toEqual(['Choose a brew method']);
+      expect(
+        fixture.nativeElement
+          .querySelector('[data-field="method"] .mat-mdc-form-field')
+          ?.classList.contains('mat-form-field-invalid'),
+      ).toBe(true);
     });
   });
 });

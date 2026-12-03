@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import {
   brewFieldMessage,
@@ -6,6 +7,7 @@ import {
   findMethodByName,
   firstErrorCode,
   methodNameMessage,
+  methodSaveErrorMessage,
 } from './error-messages';
 import { BrewMethod } from './models';
 
@@ -142,5 +144,85 @@ describe('error messages', () => {
     expect(firstErrorCode({})).toBeNull();
     expect(firstErrorCode(null)).toBeNull();
     expect(fieldErrorMessage('brewDate', FUTURE)).toBeNull();
+  });
+});
+
+describe('methodSaveErrorMessage', () => {
+  const GENERIC = 'Couldn’t save the method. Try again.';
+  const PLACES = ['dialog', 'form'] as const;
+
+  function failed(status: number, body: unknown = null): HttpErrorResponse {
+    return new HttpErrorResponse({ status, error: body });
+  }
+
+  function nameError(code: string): HttpErrorResponse {
+    return failed(400, { errors: [{ field: 'name', code }] });
+  }
+
+  it('U1: gives the REQUIRED and TOO_LONG name texts in both places', () => {
+    for (const place of PLACES) {
+      expect(methodSaveErrorMessage(nameError('REQUIRED'), '', SEEDED, null, place)).toBe(
+        'Enter a method name',
+      );
+      expect(
+        methodSaveErrorMessage(nameError('TOO_LONG'), 'a'.repeat(51), SEEDED, null, place),
+      ).toBe('Method name can be at most 50 characters');
+    }
+  });
+
+  it('U2: gives the DUPLICATE text of the place, with the existing method name', () => {
+    expect(
+      methodSaveErrorMessage(nameError('DUPLICATE'), 'pour over', SEEDED, null, 'dialog'),
+    ).toBe('“Pour Over” already exists. Method names must be unique.');
+    expect(methodSaveErrorMessage(nameError('DUPLICATE'), 'pour over', SEEDED, null, 'form')).toBe(
+      '“Pour Over” already exists.',
+    );
+    expect(methodSaveErrorMessage(nameError('DUPLICATE'), ' Chemex ', SEEDED, null, 'form')).toBe(
+      '“Chemex” already exists.',
+    );
+  });
+
+  it('U3: skips the method itself when it finds the duplicate, so the typed name is shown', () => {
+    expect(methodSaveErrorMessage(nameError('DUPLICATE'), 'pour over', SEEDED, 2, 'dialog')).toBe(
+      '“pour over” already exists. Method names must be unique.',
+    );
+  });
+
+  it('U4: gives the generic text for a network error, a 503 and a plain Error, in both places', () => {
+    for (const place of PLACES) {
+      expect(methodSaveErrorMessage(failed(0), 'Chemex', SEEDED, null, place)).toBe(GENERIC);
+      expect(methodSaveErrorMessage(failed(503), 'Chemex', SEEDED, null, place)).toBe(GENERIC);
+      expect(methodSaveErrorMessage(new Error('x'), 'Chemex', SEEDED, null, place)).toBe(GENERIC);
+    }
+  });
+
+  it('U5: gives the generic text for a 400 with no name error, in both places', () => {
+    const bodies: unknown[] = [
+      {},
+      { errors: [] },
+      { errors: [{ field: 'origin', code: 'TOO_LONG' }] },
+      { errors: [{ field: 'name', code: 'INVALID' }] },
+    ];
+    for (const place of PLACES) {
+      for (const body of bodies) {
+        expect(methodSaveErrorMessage(failed(400, body), 'Chemex', SEEDED, null, place)).toBe(
+          GENERIC,
+        );
+      }
+    }
+  });
+
+  it('U6: gives the generic text for a 422 INVALID_BODY on name, in both places', () => {
+    for (const place of PLACES) {
+      expect(
+        methodSaveErrorMessage(
+          failed(422, { status: 422, code: 'INVALID_BODY', field: 'name' }),
+          'Chemex',
+          SEEDED,
+          null,
+          place,
+        ),
+      ).toBe(GENERIC);
+    }
   });
 });
