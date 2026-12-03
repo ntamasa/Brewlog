@@ -140,10 +140,19 @@ export class MethodSelect implements ControlValueAccessor {
     matSelect.close(); // the overlay never sees this Esc, so close it here
   }
 
+  // Esc in the box closes it like "Cancel", and never reaches the brew form, the sidenav or the sheet
+  protected cancelAddOnEscape(event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    this.cancelAdd();
+  }
+
   protected cancelAdd(): void {
     if (this.boxLocked()) return;
     this.addError.set(null);
     this.adding.set(false);
+    // the select is rendered again only on the next render: focus it then
+    afterNextRender(() => this.matSelect()?.focus(), { injector: this.injector });
   }
 
   protected addMethod(): void {
