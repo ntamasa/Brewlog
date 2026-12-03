@@ -23,6 +23,7 @@ import { BREWLOG_DATE_FORMATS } from '../core/date-formats';
 import { Toaster } from '../core/toast';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../core/form-field-options';
 import { Brew, BrewMethod } from '../core/models';
+import { MethodStore } from '../methods/method.store';
 import { BrewForm } from './brew-form';
 
 function method(id: number, name: string, iconKey: string, isProtected = false): BrewMethod {
@@ -46,6 +47,17 @@ const METHODS: BrewMethod[] = [
   method(6, 'Cold Brew', 'cold-brew'),
   method(99, 'Other', 'cup', true),
 ];
+
+const CHEMEX: BrewMethod = {
+  id: 8,
+  name: 'Chemex',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+const POST_METHOD = { method: 'POST', url: '/api/methods' };
 
 const SAVED: Brew = {
   id: 7,
@@ -1477,6 +1489,437 @@ describe('BrewForm', () => {
       expect(manage).not.toHaveBeenCalled();
     });
   });
+
+  describe('quick-add', () => {
+    let methodStore: InstanceType<typeof MethodStore>;
+
+    function syncMethods(): void {
+      fixture.componentRef.setInput('methods', methodStore.methods());
+      fixture.detectChanges();
+    }
+
+    function seedMethods(list: BrewMethod[] = METHODS): void {
+      methodStore = TestBed.inject(MethodStore);
+      methodStore.load();
+      http.expectOne('/api/methods').flush(list);
+      syncMethods();
+    }
+
+    // every test answers POST /api/methods through this
+    async function answerMethodPost(body: object | null, status: number): Promise<void> {
+      const request = http.expectOne(POST_METHOD);
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush(body, { status, statusText: String(status) });
+      syncMethods();
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => seedMethods());
+
+    async function chooseAddNew(): Promise<void> {
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+      ).clickOptions({ text: 'Add new method…' });
+    }
+
+    async function typeNew(name: string): Promise<void> {
+      await (await field('#new-method')).setValue(name);
+    }
+
+    async function addButton(): Promise<MatButtonHarness> {
+      return loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Add' }));
+    }
+
+    async function cancelButton(): Promise<MatButtonHarness> {
+      return loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Cancel' }));
+    }
+
+    async function addBoxErrors(): Promise<string[]> {
+      return (
+        await loader.getHarness(MatFormFieldHarness.with({ ancestor: '.add-method' }))
+      ).getTextErrors();
+    }
+
+    function addBoxInvalid(): boolean {
+      return (
+        fixture.nativeElement
+          .querySelector('.add-method .mat-mdc-form-field')
+          ?.classList.contains('mat-form-field-invalid') ?? false
+      );
+    }
+
+    it('saves the typed method, selects it and keeps the other values', async () => {
+      await fillValidExcept('method');
+      await chooseAddNew();
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      const request = http.expectOne(POST_METHOD);
+      expect(request.request.body).toEqual({ name: 'Chemex' });
+      request.flush(CHEMEX, { status: 201, statusText: 'Created' });
+      syncMethods();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Chemex');
+      expect(await (await field('#name')).getValue()).toBe('Kenyan Morning');
+      expect(await (await field('#bean')).getValue()).toBe('AA Kiambu');
+      expect(
+        await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+      ).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain('5 of 5');
+    });
+
+    it('Cancel returns to the select with its previous value', async () => {
+      await fillValid();
+      await chooseAddNew();
+
+      await (await cancelButton()).click();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Pour Over');
+      expect(await loader.getHarnessOrNull(MatInputHarness.with({ selector: '#new-method' }))).toBe(
+        null,
+      );
+    });
+
+    it('an empty name shows "Enter a method name" with the alert icon and sends nothing, and a typed name clears it', async () => {
+      await chooseAddNew();
+      expect(addBoxInvalid()).toBe(false);
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['Enter a method name']);
+      expect(
+        fixture.nativeElement
+          .querySelector('.add-method mat-error mat-icon')
+          ?.getAttribute('svgicon'),
+      ).toBe('alert');
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      expect(addBoxInvalid()).toBe(false);
+      expect(await addBoxErrors()).toEqual([]);
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('"pour over" shows "“Pour Over” already exists." and sends nothing', async () => {
+      await chooseAddNew();
+      await typeNew('pour over');
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['“Pour Over” already exists.']);
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+    });
+
+    it('a name of 51 characters shows "Method name can be at most 50 characters" and sends nothing', async () => {
+      await chooseAddNew();
+      await typeNew('a'.repeat(51));
+
+      await (await addButton()).click();
+
+      expect(await addBoxErrors()).toEqual(['Method name can be at most 50 characters']);
+      expect(addBoxInvalid()).toBe(true);
+      http.expectNone(POST_METHOD);
+    });
+
+    it('a 503 shows "Couldn’t save the method. Try again." and keeps the typed name', async () => {
+      await chooseAddNew();
+      await typeNew('Chemex');
+      await (await addButton()).click();
+
+      await answerMethodPost(null, 503);
+
+      expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+      expect(addBoxInvalid()).toBe(true);
+      expect(await (await field('#new-method')).getValue()).toBe('Chemex');
+    });
+
+    it.each([
+      ['a 400 with no errors', 400, {}],
+      ['a 422 INVALID_BODY', 422, { status: 422, code: 'INVALID_BODY', field: 'name' }],
+    ])(
+      'after %s the box shows "Couldn’t save the method. Try again.", stays open and the form shows no banner',
+      async (_label, status, body) => {
+        await fillValidExcept('method');
+        await chooseAddNew();
+        await typeNew('Chemex');
+        await (await addButton()).click();
+
+        await answerMethodPost(body, status);
+
+        expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+        expect(addBoxInvalid()).toBe(true);
+        expect(await (await field('#new-method')).getValue()).toBe('Chemex');
+        expect(fixture.nativeElement.querySelector('.add-method')).not.toBeNull();
+        expect(bannerEl()).toBeNull();
+      },
+    );
+
+    it('a DUPLICATE for a name the local list lacks shows "“pour over” already exists."', async () => {
+      seedMethods(METHODS.filter((m) => m.id !== 2));
+      await chooseAddNew();
+      await typeNew('pour over');
+      await (await addButton()).click();
+
+      await answerMethodPost({ errors: [{ field: 'name', code: 'DUPLICATE' }] }, 400);
+
+      expect(await addBoxErrors()).toEqual(['“pour over” already exists.']);
+    });
+
+    it('after the error, Cancel and choosing "Add new method…" again show a clean box', async () => {
+      await chooseAddNew();
+      await (await addButton()).click();
+      expect(addBoxInvalid()).toBe(true);
+
+      await (await cancelButton()).click();
+      await chooseAddNew();
+
+      expect(addBoxInvalid()).toBe(false);
+      expect(await addBoxErrors()).toEqual([]);
+    });
+
+    it('with the method invalid, Cancel after choosing "Add new method…" shows the method error again', async () => {
+      await addToJournal();
+
+      await chooseAddNew();
+      expect(fixture.nativeElement.querySelector('.add-method')).not.toBeNull();
+      await (await cancelButton()).click();
+
+      const method = await fieldOf('method');
+      expect(await method.getTextErrors()).toEqual(['Choose a brew method']);
+      expect(
+        fixture.nativeElement
+          .querySelector('[data-field="method"] .mat-mdc-form-field')
+          ?.classList.contains('mat-form-field-invalid'),
+      ).toBe(true);
+    });
+
+    function el<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+      return fixture.nativeElement.querySelector(selector);
+    }
+
+    function addEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('.add-method button[matbutton="filled"]')!;
+    }
+
+    function boxCancelEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('.add-method button[matbutton="text"]')!;
+    }
+
+    function footCancelEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('footer.foot button.btn-secondary')!;
+    }
+
+    function closeEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('button[aria-label="Close without saving"]')!;
+    }
+
+    function primaryEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('footer.foot button[matbutton="filled"]')!;
+    }
+
+    function newMethodEl(): HTMLInputElement {
+      return el<HTMLInputElement>('#new-method')!;
+    }
+
+    function ariaDisabled(button: HTMLElement): boolean {
+      return button.getAttribute('aria-disabled') === 'true';
+    }
+
+    // Add saving: the box's Add, the form's primary, the box's and the foot's Cancel and × are checked
+    async function startAddSaving(): Promise<void> {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      addEl().click();
+      fixture.detectChanges();
+    }
+
+    it('while quick-add Add saves, Add is busy, its input is disabled and every other button is blocked', async () => {
+      await startAddSaving();
+
+      expect(addEl().getAttribute('aria-busy')).toBe('true');
+      expect(ariaDisabled(addEl())).toBe(true);
+      expect(addEl().hasAttribute('disabled')).toBe(false);
+      expect(addEl().textContent?.trim()).toBe('Add');
+      expect(addEl().querySelector('span.spinner')).toBeNull();
+
+      expect(newMethodEl().disabled).toBe(true);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      expect(primaryEl().textContent?.trim()).toBe('Add to journal');
+      expect(ariaDisabled(primaryEl())).toBe(true);
+      expect(primaryEl().getAttribute('tabindex')).toBe('-1');
+      expect(primaryEl().hasAttribute('aria-busy')).toBe(false);
+
+      for (const button of [boxCancelEl(), footCancelEl(), closeEl()]) {
+        expect(ariaDisabled(button)).toBe(true);
+        expect(button.getAttribute('tabindex')).toBe('-1');
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+      }
+
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('when quick-add Add answers 201, the select shows Chemex and the blocked buttons are enabled again', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(CHEMEX, 201);
+      fixture.detectChanges();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Chemex');
+      expect(ariaDisabled(primaryEl())).toBe(false);
+      expect(primaryEl().getAttribute('tabindex')).toBe('0');
+      expect(ariaDisabled(footCancelEl())).toBe(false);
+      expect(footCancelEl().getAttribute('tabindex')).toBe('0');
+      expect(ariaDisabled(closeEl())).toBe(false);
+      expect(closeEl().getAttribute('tabindex')).toBe('0');
+    });
+
+    it('a second click on quick-add Add or on the primary sends nothing while the method saves', async () => {
+      await startAddSaving();
+
+      addEl().click();
+      primaryEl().click();
+      fixture.detectChanges();
+
+      http.expectNone('/api/brews');
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('when quick-add Add fails with 503, the error shows, Add is enabled again and the input keeps Chemex and has focus', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(null, 503);
+
+      expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+      expect(addEl().hasAttribute('aria-busy')).toBe(false);
+      expect(ariaDisabled(addEl())).toBe(false);
+      expect(newMethodEl().disabled).toBe(false);
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(document.activeElement).toBe(newMethodEl());
+      expect(ariaDisabled(primaryEl())).toBe(false);
+    });
+
+    it('while quick-add Add saves, Add to journal is blocked and sends no method request', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      expect(ariaDisabled(addEl())).toBe(true);
+      expect(addEl().getAttribute('tabindex')).toBe('-1');
+      expect(addEl().hasAttribute('aria-busy')).toBe(false);
+      addEl().click();
+
+      http.expectNone(POST_METHOD);
+      http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+    });
+
+    it('while quick-add Add saves, Cancel, × and Esc do nothing, and Discard changes? does not open', async () => {
+      await startAddSaving();
+
+      boxCancelEl().click();
+      footCancelEl().click();
+      closeEl().click();
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      fixture.detectChanges();
+
+      expect(el('.add-method')).not.toBeNull();
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(closed).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).not.toContain(
+        'Discard changes?',
+      );
+
+      await answerMethodPost(CHEMEX, 201);
+      footCancelEl().click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).toContain(
+        'Discard changes?',
+      );
+    });
+
+    it('when quick-add Add fails with 503, the box Cancel is enabled again and closes the box', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(null, 503);
+
+      expect(ariaDisabled(boxCancelEl())).toBe(false);
+      await (await cancelButton()).click();
+
+      expect(el('.add-method')).toBeNull();
+    });
+
+    it('while the form saves, quick-add Add is blocked and the box Cancel does nothing', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      expect(ariaDisabled(boxCancelEl())).toBe(true);
+      expect(boxCancelEl().getAttribute('tabindex')).toBe('-1');
+      expect(boxCancelEl().hasAttribute('aria-busy')).toBe(false);
+      expect(newMethodEl().disabled).toBe(true);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      boxCancelEl().click();
+      fixture.detectChanges();
+
+      expect(el('.add-method')).not.toBeNull();
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(el('#method-btn')).toBeNull();
+
+      http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+    });
+
+    it('when the form save fails with 503, the box Cancel is enabled again and closes the box', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      http.expectOne('/api/brews').flush({}, { status: 503, statusText: 'Service Unavailable' });
+      fixture.detectChanges();
+
+      expect(ariaDisabled(boxCancelEl())).toBe(false);
+      expect(boxCancelEl().getAttribute('tabindex')).toBe('0');
+      expect(newMethodEl().disabled).toBe(false);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      await (await cancelButton()).click();
+
+      expect(el('.add-method')).toBeNull();
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Pour Over');
+    });
+  });
 });
 
 // BREW-35: edit mode, the brew-gone state, and the busy and error states of an edit
@@ -1870,5 +2313,108 @@ describe('BrewForm in edit mode', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(bannerEl()));
     expect(bannerTitle()).toBe('Couldn’t save your changes');
     expect(goneBannerEl()).not.toBeNull();
+  });
+
+  // BREW-179: the brew-gone foot while quick-add Add is pending
+  async function answerMethodPost(body: object | null, status: number): Promise<void> {
+    const request = http.expectOne(POST_METHOD);
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush(body, { status, statusText: String(status) });
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function goneWithQuickAddPending(): Promise<void> {
+    await brewGone();
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+    ).clickOptions({ text: 'Add new method…' });
+    await (await field('#new-method')).setValue('Chemex');
+    await (
+      await loader.getHarness(MatButtonHarness.with({ ancestor: '.add-method', text: 'Add' }))
+    ).click();
+  }
+
+  function footButton(label: string): HTMLButtonElement {
+    return Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('footer.foot button'),
+    ).find((button) => button.textContent?.trim() === label)!;
+  }
+
+  it('while quick-add Add saves, Save as new brew and Close are blocked with no busy look', async () => {
+    await goneWithQuickAddPending();
+
+    const save = footButton('Save as new brew');
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(save.getAttribute('tabindex')).toBe('-1');
+    expect(save.hasAttribute('aria-busy')).toBe(false);
+    expect(save.querySelector('span.spinner')).toBeNull();
+    expect(save.textContent?.trim()).toBe('Save as new brew');
+
+    const close = footButton('Close');
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+    expect(close.getAttribute('tabindex')).toBe('-1');
+
+    await answerMethodPost(CHEMEX, 201);
+  });
+
+  it('when quick-add Add answers 201, Save as new brew and Close are enabled, and Save as new brew POSTs with methodId 8 and rating 4', async () => {
+    await goneWithQuickAddPending();
+
+    await answerMethodPost(CHEMEX, 201);
+    fixture.detectChanges();
+
+    expect(footButton('Save as new brew').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Save as new brew').getAttribute('tabindex')).toBe('0');
+    expect(footButton('Close').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Close').getAttribute('tabindex')).toBe('0');
+
+    footButton('Save as new brew').click();
+    fixture.detectChanges();
+    const request = http.expectOne('/api/brews');
+    expect(request.request.body).toMatchObject({ methodId: 8, rating: 4 });
+    request.flush(
+      { ...KENYAN_RATED_FOUR, id: 9, method: { id: 8, name: 'Chemex', iconKey: 'cup' } },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+
+    expect(host.saved).toHaveBeenCalledTimes(1);
+    expect(host.saved).toHaveBeenCalledWith({
+      ...KENYAN_RATED_FOUR,
+      id: 9,
+      method: { id: 8, name: 'Chemex', iconKey: 'cup' },
+    });
+  });
+
+  it('when quick-add Add fails with 503, Close is enabled again and emits closed once, with no Discard changes?', async () => {
+    await goneWithQuickAddPending();
+
+    await answerMethodPost(null, 503);
+    fixture.detectChanges();
+
+    expect(footButton('Close').getAttribute('aria-disabled')).not.toBe('true');
+    expect(footButton('Close').getAttribute('tabindex')).toBe('0');
+
+    footButton('Close').click();
+    fixture.detectChanges();
+
+    expect(host.closed).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('Discard changes?');
+  });
+
+  it('while quick-add Add saves, a click on Save as new brew sends no brew request, and a click on Close emits nothing', async () => {
+    await goneWithQuickAddPending();
+
+    footButton('Save as new brew').click();
+    footButton('Close').click();
+    fixture.detectChanges();
+
+    http.expectNone('/api/brews');
+    expect(host.closed).not.toHaveBeenCalled();
+    expect(footButton('Close')).toBeDefined();
+    expect(footButton('Save as new brew')).toBeDefined();
+
+    await answerMethodPost(CHEMEX, 201);
   });
 });

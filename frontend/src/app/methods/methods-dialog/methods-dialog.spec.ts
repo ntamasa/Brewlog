@@ -288,6 +288,26 @@ describe('MethodsDialog', () => {
 
       http.expectOne({ method: 'GET', url: '/api/methods' });
     });
+
+    it.each([
+      ['a 400 with no errors', 400, {}],
+      ['a 422 INVALID_BODY on name', 422, { status: 422, code: 'INVALID_BODY', field: 'name' }],
+    ])(
+      'after %s, the add field shows "Couldn’t save the method. Try again.", keeps "Chemex" focused and shows no banner',
+      async (_label, status, body) => {
+        await loadedWith(SEEDED);
+        await typeAndAdd('Chemex');
+
+        http.expectOne(POST).flush(body, { status, statusText: String(status) });
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(await addErrors()).toEqual(['Couldn’t save the method. Try again.']);
+        expect(addInput().value).toBe('Chemex');
+        expect(document.activeElement).toBe(addInput());
+        expect(el().querySelector('.banner-error')).toBeNull();
+      },
+    );
   });
 
   describe('while an add is in flight', () => {
