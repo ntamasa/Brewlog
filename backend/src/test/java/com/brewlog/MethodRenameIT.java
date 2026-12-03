@@ -67,8 +67,7 @@ class MethodRenameIT extends IntegrationTest {
 
         mvc.perform(get("/api/brews"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].method.name")
-                        .value(contains("Pour Over (V60)", "Pour Over (V60)")));
+                .andExpect(jsonPath("$.items[*].method.name").value(contains("Pour Over (V60)", "Pour Over (V60)")));
     }
 
     @Test

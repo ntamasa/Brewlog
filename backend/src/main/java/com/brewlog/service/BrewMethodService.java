@@ -5,13 +5,17 @@ import com.brewlog.dto.MethodRequest;
 import com.brewlog.dto.MethodResponse;
 import com.brewlog.entity.BrewMethod;
 import com.brewlog.exception.ErrorCode;
+import com.brewlog.exception.NotFoundException;
+import com.brewlog.exception.ProtectedMethodException;
 import com.brewlog.exception.ValidationException;
 import com.brewlog.repository.BrewMethodRepository;
+import com.brewlog.repository.BrewRepository;
 import com.brewlog.repository.MethodWithCount;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +26,7 @@ public class BrewMethodService {
             .thenComparing(MethodResponse::name, String.CASE_INSENSITIVE_ORDER);
 
     private final BrewMethodRepository brewMethodRepository;
+    private final BrewRepository brewRepository;
 
     public List<MethodResponse> list() {
         return brewMethodRepository.findAllWithBrewCount().stream()
@@ -41,6 +46,25 @@ public class BrewMethodService {
                 saved.isProtected(),
                 saved.getPosition(),
                 0);
+    }
+
+    @Transactional
+    public MethodResponse rename(long id, String name) {
+        BrewMethod method =
+                brewMethodRepository.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.METHOD_NOT_FOUND));
+        if (method.isProtected()) {
+            throw new ProtectedMethodException();
+        }
+        method.setName(validateName(name, id));
+        brewMethodRepository.saveAndFlush(method);
+        return new MethodResponse(
+                method.getId(),
+                method.getName(),
+                method.getIconKey(),
+                method.isPredefined(),
+                method.isProtected(),
+                method.getPosition(),
+                brewRepository.countByMethodId(id));
     }
 
     private String validateName(String name, Long selfId) {
