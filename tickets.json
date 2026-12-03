@@ -2997,7 +2997,8 @@
         "design/screenshots/methods.error-retrying.mobile.png",
         "design/screenshots/methods.adding.desktop_deprecated.png",
         "design/screenshots/methods.adding.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.1",
@@ -3177,7 +3178,8 @@
       ],
       "blockedBy": [
         "S14.11"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.13",
@@ -3192,7 +3194,8 @@
       ],
       "blockedBy": [
         "S14.12"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S14.5",
@@ -3281,10 +3284,17 @@
       "type": "subtask",
       "key": "BREW-62",
       "parent": "S15",
-      "summary": "\"+ Add new method…\" inline box in the method select",
+      "summary": "\"+ Add new method…\" inline box in the method select, one shared method save error mapping",
       "description": [
         {
           "file": "tickets/S15.1.md"
+        },
+        {
+          "text": "## Current text of R30 (from the spec)\n\nR30 changed after its story BREW-57 was done, so BREW-57 shows an older text."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R30"
         }
       ],
       "blockedBy": []
@@ -3294,10 +3304,21 @@
       "type": "subtask",
       "key": "BREW-107",
       "parent": "S15",
-      "summary": "Quick-add \"Add\" busy and blocked, its input disabled and refocused, the primary blocked meanwhile",
+      "summary": "Quick-add \"Add\" busy and blocked, its input and \"Cancel\" locked while it or the form saves, the primary blocked meanwhile",
       "description": [
         {
           "file": "tickets/S15.2.md"
+        },
+        {
+          "text": "## Current text of R49 and R56 (from the spec)\n\nBoth changed after their stories were done (R49: BREW-17; R56: BREW-36 and BREW-138), so those stories show older text."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R49"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
         }
       ],
       "blockedBy": [
