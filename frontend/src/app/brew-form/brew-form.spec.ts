@@ -1574,11 +1574,12 @@ describe('BrewForm', () => {
       expect(fixture.nativeElement.textContent).toContain('5 of 5');
     });
 
-    it('Cancel returns to the select with its previous value', async () => {
+    it('Cancel returns to the select with its previous value and focuses it', async () => {
       await fillValid();
       await chooseAddNew();
 
       await (await cancelButton()).click();
+      await fixture.whenStable();
 
       expect(
         await (
@@ -1588,6 +1589,7 @@ describe('BrewForm', () => {
       expect(await loader.getHarnessOrNull(MatInputHarness.with({ selector: '#new-method' }))).toBe(
         null,
       );
+      expect(document.activeElement).toBe(el('#method-btn'));
     });
 
     it('an empty name shows "Enter a method name" with the alert icon and sends nothing, and a typed name clears it', async () => {
@@ -1747,6 +1749,118 @@ describe('BrewForm', () => {
       addEl().click();
       fixture.detectChanges();
     }
+
+    // Esc on a box control: dispatched there, and whether it bubbles up to the BrewForm host
+    function escapeOn(target: HTMLElement): { event: KeyboardEvent; reachedForm: Mock } {
+      const reachedForm = vi.fn();
+      fixture.nativeElement.addEventListener('keydown', reachedForm);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      fixture.nativeElement.removeEventListener('keydown', reachedForm);
+      fixture.detectChanges();
+      return { event, reachedForm };
+    }
+
+    // the form untouched: not closed, no "Discard changes?", the name kept
+    async function expectFormUntouched(): Promise<void> {
+      expect(closed).not.toHaveBeenCalled();
+      expect(footText()).not.toContain('Discard changes?');
+      expect(await (await field('#name')).getValue()).toBe('Kenyan Morning');
+    }
+
+    async function expectBoxClosedOnPourOver(): Promise<void> {
+      expect(el('.add-method')).toBeNull();
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Pour Over');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(el('#method-btn'));
+    }
+
+    it('Esc in the quick-add name closes the box, keeps the form and focuses the method select', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chem');
+
+      const { event, reachedForm } = escapeOn(newMethodEl());
+
+      await expectBoxClosedOnPourOver();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reachedForm).not.toHaveBeenCalled();
+      await expectFormUntouched();
+      http.expectNone(POST_METHOD);
+    });
+
+    it('Esc on the quick-add Add closes the box, keeps the form and focuses the method select', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chem');
+
+      const { event, reachedForm } = escapeOn(addEl());
+
+      await expectBoxClosedOnPourOver();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reachedForm).not.toHaveBeenCalled();
+      await expectFormUntouched();
+      http.expectNone(POST_METHOD);
+    });
+
+    it('Esc on the quick-add Cancel closes the box, keeps the form and focuses the method select', async () => {
+      await fillValid();
+      await chooseAddNew();
+
+      const { event, reachedForm } = escapeOn(boxCancelEl());
+
+      await expectBoxClosedOnPourOver();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reachedForm).not.toHaveBeenCalled();
+      await expectFormUntouched();
+      http.expectNone(POST_METHOD);
+    });
+
+    it('Esc on the quick-add Add does nothing while quick-add Add saves', async () => {
+      await startAddSaving();
+
+      try {
+        const { event, reachedForm } = escapeOn(addEl());
+
+        expect(el('.add-method')).not.toBeNull();
+        expect(newMethodEl().value).toBe('Chemex');
+        expect(el('#method-btn')).toBeNull();
+        expect(event.defaultPrevented).toBe(true);
+        expect(reachedForm).not.toHaveBeenCalled();
+        await expectFormUntouched();
+      } finally {
+        // answer the open POST even when an assertion fails, so no later test sees it
+        await answerMethodPost(CHEMEX, 201);
+      }
+    });
+
+    it('Esc on the quick-add Cancel does nothing while the brew form saves', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      try {
+        const { reachedForm } = escapeOn(boxCancelEl());
+
+        expect(el('.add-method')).not.toBeNull();
+        expect(newMethodEl().value).toBe('Chemex');
+        expect(reachedForm).not.toHaveBeenCalled();
+        expect(closed).not.toHaveBeenCalled();
+      } finally {
+        // answer the open PATCH/POST of the brew form even when an assertion fails
+        http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+      }
+    });
 
     it('while quick-add Add saves, Add is busy, its input is disabled and every other button is blocked', async () => {
       await startAddSaving();
