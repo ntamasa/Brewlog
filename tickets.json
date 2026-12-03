@@ -3010,7 +3010,8 @@
           "file": "tickets/S14.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S14.2",
@@ -3064,6 +3065,52 @@
       ],
       "blockedBy": [
         "S14.5"
+      ],
+      "done": true
+    },
+    {
+      "id": "S14.6",
+      "type": "subtask",
+      "key": "BREW-171",
+      "parent": "S14",
+      "summary": "Fix: one findMethodByName helper for the method name clash search",
+      "description": [
+        {
+          "file": "tickets/S14.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.4"
+      ]
+    },
+    {
+      "id": "S14.7",
+      "type": "subtask",
+      "key": "BREW-172",
+      "parent": "S14",
+      "summary": "Fix: method name limit 50 as BREW_TEXT_LIMITS.methodName and BrewMethodService.NAME_MAX",
+      "description": [
+        {
+          "file": "tickets/S14.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.6"
+      ]
+    },
+    {
+      "id": "S14.8",
+      "type": "subtask",
+      "key": "BREW-173",
+      "parent": "S14",
+      "summary": "Fix: methods dialog padding, 32 px on desktop and 24 px on phone",
+      "description": [
+        {
+          "file": "tickets/S14.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S14.7"
       ]
     },
     {
