@@ -1705,6 +1705,219 @@ describe('BrewForm', () => {
           ?.classList.contains('mat-form-field-invalid'),
       ).toBe(true);
     });
+
+    function el<T extends HTMLElement = HTMLElement>(selector: string): T | null {
+      return fixture.nativeElement.querySelector(selector);
+    }
+
+    function addEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('.add-method button[matbutton="filled"]')!;
+    }
+
+    function boxCancelEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('.add-method button[matbutton="text"]')!;
+    }
+
+    function footCancelEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('footer.foot button.btn-secondary')!;
+    }
+
+    function closeEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('button[aria-label="Close without saving"]')!;
+    }
+
+    function primaryEl(): HTMLButtonElement {
+      return el<HTMLButtonElement>('footer.foot button[matbutton="filled"]')!;
+    }
+
+    function newMethodEl(): HTMLInputElement {
+      return el<HTMLInputElement>('#new-method')!;
+    }
+
+    function ariaDisabled(button: HTMLElement): boolean {
+      return button.getAttribute('aria-disabled') === 'true';
+    }
+
+    // Add saving: the box's Add, the form's primary, the box's and the foot's Cancel and × are checked
+    async function startAddSaving(): Promise<void> {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      addEl().click();
+      fixture.detectChanges();
+    }
+
+    it('while quick-add Add saves, Add is busy, its input is disabled and every other button is blocked', async () => {
+      await startAddSaving();
+
+      expect(addEl().getAttribute('aria-busy')).toBe('true');
+      expect(ariaDisabled(addEl())).toBe(true);
+      expect(addEl().hasAttribute('disabled')).toBe(false);
+      expect(addEl().textContent?.trim()).toBe('Add');
+      expect(addEl().querySelector('span.spinner')).toBeNull();
+
+      expect(newMethodEl().disabled).toBe(true);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      expect(primaryEl().textContent?.trim()).toBe('Add to journal');
+      expect(ariaDisabled(primaryEl())).toBe(true);
+      expect(primaryEl().getAttribute('tabindex')).toBe('-1');
+      expect(primaryEl().hasAttribute('aria-busy')).toBe(false);
+
+      for (const button of [boxCancelEl(), footCancelEl(), closeEl()]) {
+        expect(ariaDisabled(button)).toBe(true);
+        expect(button.getAttribute('tabindex')).toBe('-1');
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+      }
+
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('when quick-add Add answers 201, the select shows Chemex and the blocked buttons are enabled again', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(CHEMEX, 201);
+      fixture.detectChanges();
+
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Chemex');
+      expect(ariaDisabled(primaryEl())).toBe(false);
+      expect(primaryEl().getAttribute('tabindex')).toBe('0');
+      expect(ariaDisabled(footCancelEl())).toBe(false);
+      expect(footCancelEl().getAttribute('tabindex')).toBe('0');
+      expect(ariaDisabled(closeEl())).toBe(false);
+      expect(closeEl().getAttribute('tabindex')).toBe('0');
+    });
+
+    it('a second click on quick-add Add or on the primary sends nothing while the method saves', async () => {
+      await startAddSaving();
+
+      addEl().click();
+      primaryEl().click();
+      fixture.detectChanges();
+
+      http.expectNone('/api/brews');
+      await answerMethodPost(CHEMEX, 201);
+    });
+
+    it('when quick-add Add fails with 503, the error shows, Add is enabled again and the input keeps Chemex and has focus', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(null, 503);
+
+      expect(await addBoxErrors()).toEqual(['Couldn’t save the method. Try again.']);
+      expect(addEl().hasAttribute('aria-busy')).toBe(false);
+      expect(ariaDisabled(addEl())).toBe(false);
+      expect(newMethodEl().disabled).toBe(false);
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(document.activeElement).toBe(newMethodEl());
+      expect(ariaDisabled(primaryEl())).toBe(false);
+    });
+
+    it('while quick-add Add saves, Add to journal is blocked and sends no method request', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      expect(ariaDisabled(addEl())).toBe(true);
+      expect(addEl().getAttribute('tabindex')).toBe('-1');
+      expect(addEl().hasAttribute('aria-busy')).toBe(false);
+      addEl().click();
+
+      http.expectNone(POST_METHOD);
+      http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+    });
+
+    it('while quick-add Add saves, Cancel, × and Esc do nothing, and Discard changes? does not open', async () => {
+      await startAddSaving();
+
+      boxCancelEl().click();
+      footCancelEl().click();
+      closeEl().click();
+      fixture.nativeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      fixture.detectChanges();
+
+      expect(el('.add-method')).not.toBeNull();
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(closed).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).not.toContain(
+        'Discard changes?',
+      );
+
+      await answerMethodPost(CHEMEX, 201);
+      footCancelEl().click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).toContain(
+        'Discard changes?',
+      );
+    });
+
+    it('when quick-add Add fails with 503, the box Cancel is enabled again and closes the box', async () => {
+      await startAddSaving();
+
+      await answerMethodPost(null, 503);
+
+      expect(ariaDisabled(boxCancelEl())).toBe(false);
+      await (await cancelButton()).click();
+
+      expect(el('.add-method')).toBeNull();
+    });
+
+    it('while the form saves, quick-add Add is blocked and the box Cancel does nothing', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      expect(ariaDisabled(boxCancelEl())).toBe(true);
+      expect(boxCancelEl().getAttribute('tabindex')).toBe('-1');
+      expect(boxCancelEl().hasAttribute('aria-busy')).toBe(false);
+      expect(newMethodEl().disabled).toBe(true);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      boxCancelEl().click();
+      fixture.detectChanges();
+
+      expect(el('.add-method')).not.toBeNull();
+      expect(newMethodEl().value).toBe('Chemex');
+      expect(el('#method-btn')).toBeNull();
+
+      http.expectOne('/api/brews').flush(SAVED, { status: 201, statusText: 'Created' });
+    });
+
+    it('when the form save fails with 503, the box Cancel is enabled again and closes the box', async () => {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      primaryEl().click();
+      fixture.detectChanges();
+
+      http.expectOne('/api/brews').flush({}, { status: 503, statusText: 'Service Unavailable' });
+      fixture.detectChanges();
+
+      expect(ariaDisabled(boxCancelEl())).toBe(false);
+      expect(boxCancelEl().getAttribute('tabindex')).toBe('0');
+      expect(newMethodEl().disabled).toBe(false);
+      expect(newMethodEl().value).toBe('Chemex');
+
+      await (await cancelButton()).click();
+
+      expect(el('.add-method')).toBeNull();
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Pour Over');
+    });
   });
 });
 
