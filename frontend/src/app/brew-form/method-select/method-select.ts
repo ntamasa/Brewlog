@@ -29,7 +29,7 @@ import { MethodStore } from '../../methods/method.store';
 
 // the value of the "Manage methods…" option: it never becomes the selected method
 const MANAGE_VALUE = 'manage-methods';
-// the value of the "+ Add new method…" option: it never becomes the selected method either
+// the value of the "Add new method…" option: it never becomes the selected method either
 const ADD_VALUE = 'add-new-method';
 
 @Component({
