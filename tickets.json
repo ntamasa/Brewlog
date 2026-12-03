@@ -3288,7 +3288,8 @@
         "design/screenshots/brew-form.add-method-saving.mobile.png",
         "design/screenshots/brew-form.add-method-saving.desktop_deprecated.png",
         "design/screenshots/brew-form.add-method-saving.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S15.1",
@@ -3324,7 +3325,8 @@
       ],
       "blockedBy": [
         "S15.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S15.2",
@@ -3339,7 +3341,8 @@
       ],
       "blockedBy": [
         "S15.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S15.3",
@@ -3361,7 +3364,8 @@
       ],
       "blockedBy": [
         "S15.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S16",
@@ -3456,6 +3460,21 @@
       "blockedBy": []
     },
     {
+      "id": "S16.3",
+      "type": "subtask",
+      "key": "BREW-181",
+      "parent": "S16",
+      "summary": "Frontend: MethodApi.rename and MethodStore.rename",
+      "description": [
+        {
+          "file": "tickets/S16.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.1"
+      ]
+    },
+    {
       "id": "S16.2",
       "type": "subtask",
       "key": "BREW-65",
@@ -3467,7 +3486,7 @@
         }
       ],
       "blockedBy": [
-        "S16.1"
+        "S16.3"
       ]
     },
     {
