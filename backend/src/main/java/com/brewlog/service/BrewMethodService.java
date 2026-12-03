@@ -51,7 +51,10 @@ public class BrewMethodService {
         if (stripped.length() > NAME_MAX) {
             throw nameError(ErrorCode.TOO_LONG);
         }
-        if (brewMethodRepository.existsByNameIgnoreCaseAndIdNot(stripped, selfId == null ? -1L : selfId)) {
+        boolean nameTaken = selfId == null
+                ? brewMethodRepository.existsByNameIgnoreCase(stripped)
+                : brewMethodRepository.existsByNameIgnoreCaseAndIdNot(stripped, selfId);
+        if (nameTaken) {
             throw nameError(ErrorCode.DUPLICATE);
         }
         return stripped;
