@@ -64,6 +64,26 @@ const ADDED: BrewMethod = {
   brewCount: 0,
 };
 
+const CUSTOM_CHEMEX: BrewMethod = {
+  id: 8,
+  name: 'Chemex',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+
+const MOKA: BrewMethod = {
+  id: 10,
+  name: 'moka',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+
 const POST = { method: 'POST', url: '/api/methods' };
 
 describe('MethodsDialog', () => {
@@ -439,6 +459,351 @@ describe('MethodsDialog', () => {
       expect(await addErrors()).toEqual(['“Chemex” already exists. Method names must be unique.']);
       http.expectNone(POST);
       expect(highlightedNames()).toEqual(['Chemex']);
+    });
+  });
+
+  describe('rename (R32, R48, R49, R56)', () => {
+    const PUT_CHEMEX = { method: 'PUT', url: '/api/methods/8' };
+
+    function pencil(name: string): HTMLButtonElement | null {
+      return el().querySelector<HTMLButtonElement>(`button[aria-label="Rename ${name}"]`);
+    }
+
+    function pencils(): HTMLButtonElement[] {
+      return Array.from(el().querySelectorAll<HTMLButtonElement>('button[data-rename-id]'));
+    }
+
+    function renameRow(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('li.m-row.editing');
+    }
+
+    function renameInput(): HTMLInputElement | null {
+      return el().querySelector<HTMLInputElement>('#rename');
+    }
+
+    function renameButton(label: string): HTMLButtonElement {
+      const button = Array.from(
+        renameRow()?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+      ).find((b) => b.textContent.trim() === label);
+      if (!button) {
+        throw new Error(`no "${label}" button in the rename row`);
+      }
+      return button;
+    }
+
+    function namedButton(label: string): HTMLButtonElement {
+      const button = Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent.trim() === label,
+      );
+      if (!button) {
+        throw new Error(`no "${label}" button`);
+      }
+      return button;
+    }
+
+    function closeX(): HTMLButtonElement {
+      return el().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    }
+
+    function renameFieldInvalid(): boolean {
+      return (
+        renameRow()
+          ?.querySelector('.mat-mdc-form-field')
+          ?.classList.contains('mat-form-field-invalid') ?? false
+      );
+    }
+
+    async function renameErrors(): Promise<string[]> {
+      return (
+        await loader.getHarness(MatFormFieldHarness.with({ ancestor: '.m-row.editing' }))
+      ).getTextErrors();
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function typeRename(name: string): void {
+      const input = renameInput()!;
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    function pressEnter(target: HTMLElement): void {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }
+
+    // opens "Chemex"'s rename row, the way a user clicks its pencil
+    async function openChemexRename(): Promise<void> {
+      await loadedWith([...SEEDED, CUSTOM_CHEMEX]);
+      pencil('Chemex')!.click();
+      await settle();
+    }
+
+    it('renames "Chemex" with one PUT, shows the new name, toasts it and reloads the journal', async () => {
+      await openChemexRename();
+      expect(document.activeElement).toBe(renameInput());
+
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      const request = http.expectOne(PUT_CHEMEX);
+      expect(request.request.body).toEqual({ name: 'Chemex Classic' });
+      request.flush({ ...CUSTOM_CHEMEX, name: 'Chemex Classic' });
+      await settle();
+
+      expect(renameRow()).toBeNull();
+      expect(rowFor('Chemex Classic')).toBeTruthy();
+      expect(toaster.show).toHaveBeenCalledWith('Renamed to “Chemex Classic”');
+      http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
+    });
+
+    it('renames "moka" to "Moka" with one PUT and no error', async () => {
+      await loadedWith([...SEEDED, MOKA]);
+      pencil('moka')!.click();
+      await settle();
+
+      typeRename('Moka');
+      pressEnter(renameInput()!);
+      await settle();
+
+      const request = http.expectOne({ method: 'PUT', url: '/api/methods/10' });
+      expect(request.request.body).toEqual({ name: 'Moka' });
+      expect(renameFieldInvalid()).toBe(false);
+    });
+
+    it('Cancel keeps "Chemex" unchanged, sends nothing, keeps the dialog open and focuses its pencil', async () => {
+      await openChemexRename();
+      typeRename('Chemex Classic');
+
+      renameButton('Cancel').click();
+      await settle();
+
+      http.expectNone(PUT_CHEMEX);
+      expect(renameRow()).toBeNull();
+      expect(rowFor('Chemex').textContent).toContain('0 brews · added by you');
+      expect(document.activeElement).toBe(pencil('Chemex'));
+    });
+
+    it('an empty name shows "Enter a method name" under the row input and sends nothing', async () => {
+      await openChemexRename();
+      expect(renameFieldInvalid()).toBe(false);
+
+      typeRename('');
+      pressEnter(renameInput()!);
+      await settle();
+
+      expect(await renameErrors()).toEqual(['Enter a method name']);
+      expect(renameFieldInvalid()).toBe(true);
+      http.expectNone(PUT_CHEMEX);
+    });
+
+    it('a 51-character name shows "Method name can be at most 50 characters" and sends nothing', async () => {
+      await openChemexRename();
+
+      typeRename('a'.repeat(51));
+      pressEnter(renameInput()!);
+      await settle();
+
+      expect(await renameErrors()).toEqual(['Method name can be at most 50 characters']);
+      expect(renameFieldInvalid()).toBe(true);
+      http.expectNone(PUT_CHEMEX);
+    });
+
+    it('"espresso" shows the duplicate message and sends nothing', async () => {
+      await openChemexRename();
+
+      typeRename('espresso');
+      pressEnter(renameInput()!);
+      await settle();
+
+      expect(await renameErrors()).toEqual([
+        '“Espresso” already exists. Method names must be unique.',
+      ]);
+      expect(renameFieldInvalid()).toBe(true);
+      http.expectNone(PUT_CHEMEX);
+    });
+
+    it('after a refused name, a valid name clears the error and sends one PUT', async () => {
+      await openChemexRename();
+      typeRename('espresso');
+      pressEnter(renameInput()!);
+      await settle();
+
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      expect(renameFieldInvalid()).toBe(false);
+      expect(await renameErrors()).toEqual([]);
+      http.expectOne(PUT_CHEMEX);
+    });
+
+    it('a failed PUT (503) shows "Couldn’t save the method. Try again." under the row input and keeps its value', async () => {
+      await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http.expectOne(PUT_CHEMEX).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(await renameErrors()).toEqual(['Couldn’t save the method. Try again.']);
+      expect(renameFieldInvalid()).toBe(true);
+      expect(renameInput()!.value).toBe('Chemex Classic');
+    });
+
+    it.each([
+      ['a 400 with no errors', 400, {}],
+      ['a 422 INVALID_BODY on name', 422, { status: 422, code: 'INVALID_BODY', field: 'name' }],
+    ])(
+      'after %s, the rename field shows "Couldn’t save the method. Try again." and the dialog shows no banner',
+      async (_label, status, body) => {
+        await openChemexRename();
+        typeRename('Chemex Classic');
+        pressEnter(renameInput()!);
+        await settle();
+
+        http.expectOne(PUT_CHEMEX).flush(body, { status, statusText: String(status) });
+        await settle();
+
+        expect(await renameErrors()).toEqual(['Couldn’t save the method. Try again.']);
+        expect(el().querySelector('.banner-error')).toBeNull();
+      },
+    );
+
+    it('a 400 DUPLICATE from the server shows the duplicate message under the row input', async () => {
+      await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http
+        .expectOne(PUT_CHEMEX)
+        .flush(
+          { errors: [{ field: 'name', code: 'DUPLICATE' }] },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+
+      expect(await renameErrors()).toEqual([
+        '“Chemex Classic” already exists. Method names must be unique.',
+      ]);
+    });
+
+    it('"Other" has no pencil', async () => {
+      await loadedWith(SEEDED);
+
+      expect(pencil('Other')).toBeNull();
+    });
+
+    describe('while the rename saves', () => {
+      beforeEach(async () => {
+        await openChemexRename();
+        typeRename('Chemex Classic');
+        pressEnter(renameInput()!);
+        await settle();
+      });
+
+      it('Save is busy with no spinner, the input is disabled, and every other sender and close button is blocked', () => {
+        const save = renameButton('Save');
+        expect(save.getAttribute('aria-busy')).toBe('true');
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(save.hasAttribute('disabled')).toBe(false);
+        expect(save.textContent.trim()).toBe('Save');
+        expect(save.querySelector('span.spinner')).toBeNull();
+        expect(renameInput()!.disabled).toBe(true);
+        expect(renameInput()!.value).toBe('Chemex Classic');
+
+        expect(addButtonEl().getAttribute('aria-disabled')).toBe('true');
+        expect(addButtonEl().getAttribute('tabindex')).toBe('-1');
+        for (const pencilButton of pencils()) {
+          expect(pencilButton.getAttribute('aria-disabled')).toBe('true');
+          expect(pencilButton.getAttribute('tabindex')).toBe('-1');
+          expect(pencilButton.hasAttribute('aria-busy')).toBe(false);
+        }
+        for (const button of [renameButton('Cancel'), namedButton('Done'), closeX()]) {
+          expect(button.getAttribute('aria-disabled')).toBe('true');
+          expect(button.getAttribute('tabindex')).toBe('-1');
+          expect(button.hasAttribute('aria-busy')).toBe(false);
+        }
+      });
+
+      it('a second click on Save sends no second PUT, and a click on another pencil opens no second rename', async () => {
+        renameButton('Save').click();
+        pencil('Espresso')!.click();
+        await settle();
+
+        http.expectOne(PUT_CHEMEX);
+        expect(el().querySelectorAll('#rename')).toHaveLength(1);
+        expect(renameInput()!.value).toBe('Chemex Classic');
+      });
+
+      it('when the PUT answers 503, Save is idle, the input is enabled, keeps its value and is focused', async () => {
+        http.expectOne(PUT_CHEMEX).flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle();
+
+        const save = renameButton('Save');
+        expect(save.hasAttribute('aria-busy')).toBe(false);
+        expect(renameInput()!.disabled).toBe(false);
+        expect(renameInput()!.value).toBe('Chemex Classic');
+        expect(document.activeElement).toBe(renameInput());
+        for (const pencilButton of pencils()) {
+          expect(pencilButton.getAttribute('aria-disabled')).not.toBe('true');
+        }
+        for (const button of [renameButton('Cancel'), namedButton('Done'), closeX()]) {
+          expect(button.getAttribute('aria-disabled')).not.toBe('true');
+        }
+      });
+    });
+
+    it('while "+ Add" is busy, every pencil is blocked and clicking one opens no rename', async () => {
+      await loadedWith(SEEDED);
+      await typeAndAdd('Chemex');
+
+      for (const pencilButton of pencils()) {
+        expect(pencilButton.getAttribute('aria-disabled')).toBe('true');
+        expect(pencilButton.getAttribute('tabindex')).toBe('-1');
+      }
+      pencil('Espresso')!.click();
+      await settle();
+
+      expect(renameInput()).toBeNull();
+      http.expectOne(POST);
+    });
+
+    it('while a rename is open and "+ Add" is busy, the row Save is blocked and sends no PUT', async () => {
+      await openChemexRename();
+      await typeAndAdd('Kalita Wave');
+
+      const save = renameButton('Save');
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(save.getAttribute('tabindex')).toBe('-1');
+      expect(save.hasAttribute('aria-busy')).toBe(false);
+      save.click();
+      await settle();
+
+      http.expectNone(PUT_CHEMEX);
+      http.expectOne(POST);
+    });
+
+    it('after a refused name, Cancel and a new pencil click clear the error', async () => {
+      await openChemexRename();
+      typeRename('');
+      pressEnter(renameInput()!);
+      await settle();
+      expect(await renameErrors()).toEqual(['Enter a method name']);
+
+      renameButton('Cancel').click();
+      await settle();
+      pencil('Chemex')!.click();
+      await settle();
+
+      expect(renameFieldInvalid()).toBe(false);
+      expect(await renameErrors()).toEqual([]);
     });
   });
 });
