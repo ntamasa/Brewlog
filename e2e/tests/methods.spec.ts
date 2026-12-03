@@ -255,4 +255,140 @@ test.describe("brew methods", () => {
       })
       .toBe(true);
   });
+
+  test("desktop: opened by mouse, the dialog's close button is focused with no fill and no ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await expect(close).toBeFocused();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("desktop: opened by keyboard, the close button shows only the 2 px terracotta ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.locator("mat-dialog-container");
+    await expect(
+      dialog.locator("li.m-row", { hasText: "Other" }),
+    ).toBeVisible();
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "solid");
+    await expect(close).toHaveCSS("outline-width", "2px");
+    await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
+    await expect(close).toHaveCSS("outline-offset", "2px");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("desktop: hovering the focused close button keeps the hover fill only", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await close.hover();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0.08");
+
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toBeFocused();
+  });
+
+  test("desktop: once focus leaves the close button it shows nothing", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+    const close = dialog.getByRole("button", { name: "Close" });
+
+    await page.keyboard.press("Tab");
+    await expect(close).not.toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+  });
 });
