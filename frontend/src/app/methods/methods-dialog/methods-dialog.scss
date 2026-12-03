@@ -98,6 +98,24 @@
   display: grid;
 }
 
+.m-row .actions {
+  display: flex;
+  gap: var(--spacing-xxs);
+  color: var(--color-on-surface-muted);
+}
+
+/* the row in rename: ivory band, input takes the row's width (prototype .m-row.editing) */
+.m-row.editing {
+  background: var(--color-neutral);
+  margin: 0 calc(-1 * var(--spacing-md));
+  padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.m-row.editing mat-form-field {
+  flex: 1;
+  min-width: 0;
+}
+
 .m-row .name strong {
   font-weight: var(--font-weight-title-md);
   font-size: var(--text-body-md);
