@@ -96,6 +96,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .m-row .actions {
@@ -151,6 +152,9 @@
 .m-row .name strong {
   font-weight: var(--font-weight-title-md);
   font-size: var(--text-body-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .m-row .name span {

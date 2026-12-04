@@ -122,7 +122,7 @@
         <li class="m-row" [class.highlight]="method.id === highlightId()">
           <app-method-icon [iconKey]="method.iconKey" />
           <div class="name">
-            <strong>{{ method.name }}</strong>
+            <strong [title]="method.name">{{ method.name }}</strong>
             <span>{{ countText(method) }}</span>
           </div>
           @if (method.protected) {
