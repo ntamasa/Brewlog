@@ -12,6 +12,7 @@
             [disabled]="boxLocked()"
             [errorStateMatcher]="addErrorMatcher"
             (keydown.enter)="addMethod()"
+            (keydown.escape)="cancelAddOnEscape($event)"
           />
           @if (addError(); as message) {
             <mat-error class="field-error"
@@ -27,6 +28,7 @@
           [attr.aria-busy]="addBusy() ? 'true' : null"
           [tabIndex]="addBlocked() ? -1 : 0"
           (click)="addMethod()"
+          (keydown.escape)="cancelAddOnEscape($event)"
         >
           Add
         </button>
@@ -40,6 +42,7 @@
           disabledInteractive
           [tabIndex]="boxLocked() ? -1 : 0"
           (click)="cancelAdd()"
+          (keydown.escape)="cancelAddOnEscape($event)"
         >
           Cancel
         </button>

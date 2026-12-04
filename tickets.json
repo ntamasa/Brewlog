@@ -3492,6 +3492,28 @@
       ]
     },
     {
+      "id": "S16.5",
+      "type": "subtask",
+      "key": "BREW-185",
+      "parent": "S16",
+      "summary": "Methods dialog: focus the renamed row's pencil after a rename",
+      "description": [
+        {
+          "file": "tickets/S16.5.md"
+        },
+        {
+          "text": "## R47 (current, from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R47"
+        }
+      ],
+      "blockedBy": [
+        "S16.2"
+      ]
+    },
+    {
       "id": "S16.4",
       "type": "subtask",
       "key": "BREW-182",
@@ -3503,7 +3525,7 @@
         }
       ],
       "blockedBy": [
-        "S16.2"
+        "S16.5"
       ]
     },
     {
@@ -3891,6 +3913,13 @@
       "description": [
         {
           "file": "tickets/S20.1.md"
+        },
+        {
+          "text": "## R47 (current, from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R47"
         }
       ],
       "blockedBy": []
