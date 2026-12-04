@@ -3683,6 +3683,22 @@
       ],
       "blockedBy": [
         "S16.13"
+      ],
+      "done": true
+    },
+    {
+      "id": "S16.15",
+      "type": "subtask",
+      "key": "BREW-195",
+      "parent": "S16",
+      "summary": "Fix: No sideways scroll in the methods dialog with classic scrollbars",
+      "description": [
+        {
+          "file": "tickets/S16.15.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.14"
       ]
     },
     {
