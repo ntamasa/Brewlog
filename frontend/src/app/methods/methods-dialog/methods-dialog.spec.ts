@@ -1241,6 +1241,91 @@ describe('MethodsDialog opened with MatDialog', () => {
       expect(closed).not.toHaveBeenCalled();
       http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
     });
+    // types "Chemex Classic", presses Enter and answers the PUT: 200 renames, 503 fails
+    async function renameAnswered(
+      status: 200 | 503,
+    ): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+      const opened = await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput());
+      await settle();
+
+      const put = http.expectOne(PUT_CHEMEX);
+      if (status === 200) {
+        put.flush({ ...CUSTOM_CHEMEX, name: 'Chemex Classic' });
+      } else {
+        put.flush(null, { status: 503, statusText: 'Service Unavailable' });
+      }
+      await settle();
+      if (status === 200) {
+        http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
+      }
+      return opened;
+    }
+
+    async function expectClosed(closed: ReturnType<typeof vi.fn>): Promise<void> {
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+    }
+
+    it('while a rename PUT is in flight, a backdrop click, ×, Done and Esc leave the dialog open', async () => {
+      const { closed } = await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput());
+      await settle();
+
+      clickBackdrop();
+      closeX().click();
+      buttonNamed('Done')!.click();
+      pressEscape();
+      await settle();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      expect(renameRow()).not.toBeNull();
+      expect(renameInput().value).toBe('Chemex Classic');
+      http.expectOne(PUT_CHEMEX);
+    });
+
+    it('after a 200 answer, Esc closes the dialog', async () => {
+      const { closed } = await renameAnswered(200);
+
+      pressEscape();
+
+      await expectClosed(closed);
+    });
+
+    it('after a 200 answer, a backdrop click closes the dialog', async () => {
+      const { closed } = await renameAnswered(200);
+
+      clickBackdrop();
+
+      await expectClosed(closed);
+    });
+
+    it('after a 200 answer, Done closes the dialog', async () => {
+      const { closed } = await renameAnswered(200);
+
+      buttonNamed('Done')!.click();
+
+      await expectClosed(closed);
+    });
+
+    it('after a 200 answer, × closes the dialog', async () => {
+      const { closed } = await renameAnswered(200);
+
+      closeX().click();
+
+      await expectClosed(closed);
+    });
+
+    it('after a 503 answer, a backdrop click closes the dialog', async () => {
+      const { closed } = await renameAnswered(503);
+
+      clickBackdrop();
+
+      await expectClosed(closed);
+    });
   });
 
   describe('Try again (R39)', () => {
