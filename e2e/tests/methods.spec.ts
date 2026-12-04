@@ -1,7 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
-import { uniqueName } from "./support";
-
-const LONG_NAME = "ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs";
+import { expect, test } from "@playwright/test";
+import {
+  ensureLongNameMethod,
+  LONG_NAME,
+  openMethodsDialog,
+  uniqueName,
+} from "./support";
 
 test.describe("brew methods", () => {
   test("adds a method from the journal and refuses the same name again", async ({
@@ -34,23 +37,6 @@ test.describe("brew methods", () => {
       `“${name}” already exists. Method names must be unique.`,
     );
   });
-
-  async function openMethodsDialog(page: Page) {
-    await page.goto("/journal");
-    await expect(
-      page.getByRole("heading", { name: "Your brews" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Manage methods" }).click();
-    const dialog = page.locator("mat-dialog-container");
-    await expect(
-      dialog.locator("li.m-row", { hasText: "Other" }),
-    ).toBeVisible();
-    return {
-      dialog,
-      host: dialog.locator("app-methods-dialog"),
-      title: dialog.getByRole("heading", { name: "Brew methods" }),
-    };
-  }
 
   test("desktop: the dialog content is inset 32 px from the dialog edge", async ({
     page,
@@ -672,15 +658,7 @@ test.describe("brew methods", () => {
   test("a long method name is cut with an ellipsis and keeps the row's buttons in place", async ({
     page,
   }) => {
-    const listed = await page.request.get("/api/methods");
-    expect(listed.status()).toBe(200);
-    const methods = (await listed.json()) as { name: string }[];
-    if (!methods.some((method) => method.name === LONG_NAME)) {
-      const created = await page.request.post("/api/methods", {
-        data: { name: LONG_NAME },
-      });
-      expect(created.status()).toBe(201);
-    }
+    await ensureLongNameMethod(page);
     const { dialog } = await openMethodsDialog(page);
     const surface = dialog.locator(".mat-mdc-dialog-surface");
     const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
