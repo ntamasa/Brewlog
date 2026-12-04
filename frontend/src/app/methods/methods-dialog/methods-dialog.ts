@@ -149,6 +149,7 @@ export class MethodsDialog {
         this.renamingId.set(null);
         this.toaster.show(`Renamed to “${method.name}”`);
         this.journalStore.reload();
+        this.focusPencil(id);
       },
       error: (error: unknown) => {
         this.renameError.set(
@@ -165,13 +166,7 @@ export class MethodsDialog {
     this.renameError.set(null);
     this.renamingId.set(null);
     if (id === null) return;
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLButtonElement>(`button[data-rename-id="${id}"]`)
-          ?.focus(),
-      { injector: this.injector },
-    );
+    this.focusPencil(id);
   }
 
   // R56: × and "Done" do nothing while a change is in flight
@@ -196,6 +191,17 @@ export class MethodsDialog {
   // so #new-m is still disabled there: focus it after the render that enables it again.
   private refocusAddInput(): void {
     afterNextRender(() => this.newInput().nativeElement.focus(), { injector: this.injector });
+  }
+
+  // R32: the row's pencil, found by id, so it is right wherever the A–Z order put the row
+  private focusPencil(id: number): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>(`button[data-rename-id="${id}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   // same as refocusAddInput: #rename is disabled until the render after the answer
