@@ -609,6 +609,10 @@ describe('MethodsDialog', () => {
       pressEnter(renameInput()!);
       await settle();
 
+      // jsdom keeps focus on a disabled input; a browser drops it to <body>
+      renameInput()!.blur();
+      expect(document.activeElement).toBe(document.body);
+
       http
         .expectOne(PUT_CHEMEX)
         .flush(
@@ -617,8 +621,10 @@ describe('MethodsDialog', () => {
         );
       await settle();
 
-      expect(document.activeElement).toBe(renameInput());
+      expect(renameInput()!.disabled).toBe(false);
       expect(renameInput()!.value).toBe('Chemex Classic');
+      expect(document.activeElement).toBe(renameInput());
+      expect(document.activeElement).not.toBe(document.body);
     });
 
     it('an empty rename sends nothing and keeps focus on #rename', async () => {
@@ -628,6 +634,10 @@ describe('MethodsDialog', () => {
       await settle();
 
       http.expectNone(PUT_CHEMEX);
+      expect(renameRow()).not.toBeNull();
+      expect(renameInput()).not.toBeNull();
+      expect(renameInput()!.disabled).toBe(false);
+      expect(renameInput()!.value).toBe('');
       expect(document.activeElement).toBe(renameInput());
     });
 
