@@ -484,4 +484,186 @@ test.describe("brew methods", () => {
       })
       .toBe(true);
   });
+
+  test("desktop: the rename row keeps Cancel and Save in place when a name error appears", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const puts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PUT" && request.url().includes("/api/methods/"))
+        puts.push(request.url());
+    });
+    const { dialog } = await openMethodsDialog(page);
+    await dialog.getByRole("button", { name: "Rename Pour Over" }).click();
+    const row = dialog.locator("li.m-row.editing");
+    const icon = row.locator("app-method-icon");
+    const input = row.locator("#rename");
+    const box = row.locator(".mat-mdc-text-field-wrapper");
+    const field = row.locator("mat-form-field");
+    const cancel = row.getByRole("button", { name: "Cancel" });
+    const save = row.getByRole("button", { name: "Save" });
+    const error = row.locator("mat-error");
+
+    let before: { cancel: number; save: number } | undefined;
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const boxBox = await box.boundingBox();
+        const cancelBox = await cancel.boundingBox();
+        const saveBox = await save.boundingBox();
+        const iconBox = await icon.boundingBox();
+        if (!rowBox || !boxBox || !cancelBox || !saveBox || !iconBox)
+          return false;
+        const aligned =
+          Math.abs(boxBox.y - cancelBox.y) <= 1 &&
+          Math.abs(boxBox.y - saveBox.y) <= 1 &&
+          Math.abs(iconBox.y - boxBox.y - 2) <= 1;
+        if (aligned)
+          before = {
+            cancel: cancelBox.y - rowBox.y,
+            save: saveBox.y - rowBox.y,
+          };
+        return aligned;
+      })
+      .toBe(true);
+
+    for (const [value, message] of [
+      ["espresso", "“Espresso” already exists. Method names must be unique."],
+      ["", "Enter a method name"],
+      ["a".repeat(51), "Method name can be at most 50 characters"],
+    ] as const) {
+      await input.fill(value);
+      await save.click();
+      await expect(error).toHaveText(message);
+      await expect(field).toHaveClass(/mat-form-field-invalid/);
+      await expect
+        .poll(async () => {
+          const rowBox = await row.boundingBox();
+          const boxBox = await box.boundingBox();
+          const cancelBox = await cancel.boundingBox();
+          const saveBox = await save.boundingBox();
+          const iconBox = await icon.boundingBox();
+          const errorBox = await error.boundingBox();
+          if (
+            !rowBox ||
+            !boxBox ||
+            !cancelBox ||
+            !saveBox ||
+            !iconBox ||
+            !errorBox
+          )
+            return false;
+          return (
+            Math.abs(cancelBox.y - rowBox.y - before!.cancel) <= 1 &&
+            Math.abs(saveBox.y - rowBox.y - before!.save) <= 1 &&
+            Math.abs(boxBox.y - cancelBox.y) <= 1 &&
+            Math.abs(boxBox.y - saveBox.y) <= 1 &&
+            Math.abs(iconBox.y - boxBox.y - 2) <= 1 &&
+            errorBox.y >= boxBox.y + boxBox.height - 1 &&
+            errorBox.x >= boxBox.x - 1 &&
+            errorBox.x + errorBox.width <= boxBox.x + boxBox.width + 1
+          );
+        })
+        .toBe(true);
+    }
+
+    expect(puts).toEqual([]);
+  });
+
+  test("phone: the rename row puts the input full width and the buttons below it", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const puts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PUT" && request.url().includes("/api/methods/"))
+        puts.push(request.url());
+    });
+    const { dialog } = await openMethodsDialog(page);
+    await dialog.getByRole("button", { name: "Rename Pour Over" }).click();
+    const row = dialog.locator("li.m-row.editing");
+    const icon = row.locator("app-method-icon");
+    const input = row.locator("#rename");
+    const box = row.locator(".mat-mdc-text-field-wrapper");
+    const field = row.locator("mat-form-field");
+    const cancel = row.getByRole("button", { name: "Cancel" });
+    const save = row.getByRole("button", { name: "Save" });
+    const error = row.locator("mat-error");
+
+    await expect(icon).toBeHidden();
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const boxBox = await box.boundingBox();
+        const cancelBox = await cancel.boundingBox();
+        const saveBox = await save.boundingBox();
+        if (!rowBox || !boxBox || !cancelBox || !saveBox) return false;
+        const content = rowBox.width - 48;
+        const half = (content - 16) / 2;
+        return (
+          Math.abs(boxBox.x - rowBox.x - 24) <= 1 &&
+          Math.abs(boxBox.width - content) <= 1 &&
+          cancelBox.y >= boxBox.y + boxBox.height - 1 &&
+          saveBox.y >= boxBox.y + boxBox.height - 1 &&
+          Math.abs(cancelBox.y - saveBox.y) <= 1 &&
+          cancelBox.x < saveBox.x &&
+          Math.abs(cancelBox.width - half) <= 1 &&
+          Math.abs(saveBox.width - half) <= 1 &&
+          Math.abs(cancelBox.x - boxBox.x) <= 1 &&
+          Math.abs(saveBox.x + saveBox.width - (boxBox.x + boxBox.width)) <= 1
+        );
+      })
+      .toBe(true);
+
+    await input.fill("espresso");
+    await save.click();
+    await expect(error).toHaveText(
+      "“Espresso” already exists. Method names must be unique.",
+    );
+    await expect(field).toHaveClass(/mat-form-field-invalid/);
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const boxBox = await box.boundingBox();
+        const cancelBox = await cancel.boundingBox();
+        const saveBox = await save.boundingBox();
+        const errorBox = await error.boundingBox();
+        if (!rowBox || !boxBox || !cancelBox || !saveBox || !errorBox)
+          return false;
+        const content = rowBox.width - 48;
+        const half = (content - 16) / 2;
+        return (
+          Math.abs(boxBox.width - content) <= 1 &&
+          errorBox.y >= boxBox.y + boxBox.height - 1 &&
+          cancelBox.y >= errorBox.y + errorBox.height - 1 &&
+          saveBox.y >= errorBox.y + errorBox.height - 1 &&
+          Math.abs(cancelBox.y - saveBox.y) <= 1 &&
+          cancelBox.x < saveBox.x &&
+          Math.abs(cancelBox.width - half) <= 1 &&
+          Math.abs(saveBox.width - half) <= 1
+        );
+      })
+      .toBe(true);
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect
+      .poll(async () => {
+        const rowBox = await row.boundingBox();
+        const boxBox = await box.boundingBox();
+        const cancelBox = await cancel.boundingBox();
+        const saveBox = await save.boundingBox();
+        if (!rowBox || !boxBox || !cancelBox || !saveBox) return false;
+        const content = rowBox.width - 48;
+        const half = (content - 16) / 2;
+        return (
+          Math.abs(boxBox.width - content) <= 1 &&
+          Math.abs(cancelBox.width - half) <= 1 &&
+          Math.abs(saveBox.width - half) <= 1
+        );
+      })
+      .toBe(true);
+
+    expect(puts).toEqual([]);
+  });
 });
