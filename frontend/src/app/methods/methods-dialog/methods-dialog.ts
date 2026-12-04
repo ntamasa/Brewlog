@@ -130,9 +130,7 @@ export class MethodsDialog {
     if (this.methodStore.pending()) return;
     this.renameError.set(null);
     this.renamingId.set(id);
-    afterNextRender(() => this.renameInput()?.nativeElement.focus(), {
-      injector: this.injector,
-    });
+    this.focusRenameInput();
   }
 
   protected saveRename(id: number): void {
@@ -155,7 +153,7 @@ export class MethodsDialog {
         this.renameError.set(
           methodSaveErrorMessage(error, value, this.methodStore.methods(), id, 'dialog'),
         );
-        this.refocusRenameInput();
+        this.focusRenameInput();
       },
     });
   }
@@ -204,8 +202,8 @@ export class MethodsDialog {
     );
   }
 
-  // same as refocusAddInput: #rename is disabled until the render after the answer
-  private refocusRenameInput(): void {
+  // #rename appears (startRename) or is enabled again (after a failed save) only on the next render
+  private focusRenameInput(): void {
     afterNextRender(() => this.renameInput()?.nativeElement.focus(), {
       injector: this.injector,
     });
