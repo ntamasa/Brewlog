@@ -74,6 +74,16 @@ const CUSTOM_CHEMEX: BrewMethod = {
   brewCount: 0,
 };
 
+const HARIO_SWITCH: BrewMethod = {
+  id: 11,
+  name: 'Hario Switch',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+
 const MOKA: BrewMethod = {
   id: 10,
   name: 'moka',
@@ -559,6 +569,66 @@ describe('MethodsDialog', () => {
       expect(rowFor('Chemex Classic')).toBeTruthy();
       expect(toaster.show).toHaveBeenCalledWith('Renamed to “Chemex Classic”');
       http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
+    });
+
+    it('after a rename, focus goes to the renamed row\'s pencil "Rename Chemex Classic"', async () => {
+      await loadedWith([...SEEDED, CUSTOM_CHEMEX]);
+      pencil('Chemex')!.click();
+      await settle();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http.expectOne(PUT_CHEMEX).flush({ ...CUSTOM_CHEMEX, name: 'Chemex Classic' });
+      await settle();
+
+      expect(document.activeElement).toBe(pencil('Chemex Classic'));
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it("after a rename that moves the row in A–Z order, focus goes to the moved row's pencil", async () => {
+      await loadedWith([...SEEDED, CUSTOM_CHEMEX, HARIO_SWITCH]);
+      pencil('Chemex')!.click();
+      await settle();
+      typeRename('Kono');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http.expectOne(PUT_CHEMEX).flush({ ...CUSTOM_CHEMEX, name: 'Kono' });
+      await settle();
+
+      // "Other" stays last, so the two custom rows sit just before it
+      expect(rowNames().slice(-3, -1)).toEqual(['Hario Switch', 'Kono']);
+      expect(document.activeElement).toBe(pencil('Kono'));
+      expect(document.activeElement).not.toBe(pencil('Hario Switch'));
+    });
+
+    it('a 400 DUPLICATE answer to a rename puts focus back on #rename with the typed name', async () => {
+      await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http
+        .expectOne(PUT_CHEMEX)
+        .flush(
+          { errors: [{ field: 'name', code: 'DUPLICATE' }] },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+
+      expect(document.activeElement).toBe(renameInput());
+      expect(renameInput()!.value).toBe('Chemex Classic');
+    });
+
+    it('an empty rename sends nothing and keeps focus on #rename', async () => {
+      await openChemexRename();
+      typeRename('');
+      pressEnter(renameInput()!);
+      await settle();
+
+      http.expectNone(PUT_CHEMEX);
+      expect(document.activeElement).toBe(renameInput());
     });
 
     it('renames "moka" to "Moka" with one PUT and no error', async () => {
