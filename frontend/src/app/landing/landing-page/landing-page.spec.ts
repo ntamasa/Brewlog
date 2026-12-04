@@ -1,4 +1,4 @@
-import { ApplicationInitStatus, provideAppInitializer } from '@angular/core';
+import { ApplicationInitStatus, Component, provideAppInitializer } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,10 +9,17 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { routes } from '../../app.routes';
 import { registerIcons } from '../../core/icons';
 
+@Component({ template: '' })
+class JournalStub {}
+
+const landingRoutes = routes.map((route) =>
+  route.path === 'journal' ? { path: 'journal', component: JournalStub } : route,
+);
+
 async function render(url = '/'): Promise<RouterTestingHarness> {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(routes),
+      provideRouter(landingRoutes),
       provideHttpClient(),
       provideHttpClientTesting(),
       provideAppInitializer(registerIcons),
