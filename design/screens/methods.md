@@ -7,7 +7,7 @@
 `dialog` 560px over the journal (or over the brew form when opened from it) with `modal-backdrop`. Phone: bottom sheet (90% max height).
 1. Head: `headline-md` "Brew methods" + muted `body-sm` "Renaming updates every brew that uses the method. Deleting moves those brews to “Other”, or to a method you choose." Close `icon-button`.
 2. Add row: input (placeholder "Add a method, e.g. Chemex", sr-only label "New method name") + `button-primary` "+ Add". Error slot below. (Hidden in the error state.)
-3. Method list (hairline rows, min 60px): 28px method icon (terracotta) · name (`title-md`-weight) with "n brews" below (custom methods add "· added by you") · rename (pencil) and delete (trash) `icon-button`s, aria-labels "Rename X" / "Delete X"; trash turns error color on hover. Order: predefined methods in fixed order, then custom methods alphabetically, then "Other" last.
+3. Method list (hairline rows, min 60px): 28px method icon (terracotta) · name (`title-md`-weight) with "n brews" below (custom methods add "· added by you") · rename (pencil) and delete (trash) `icon-button`s, aria-labels "Rename X" / "Delete X". The name stays on one line and is cut with "…" when it doesn’t fit, with the full name as its native `title` tooltip; trash turns error color on hover. Order: predefined methods in fixed order, then custom methods alphabetically, then "Other" last.
 4. "Other" row: generic cup icon, count, and a lock + "PROTECTED" `label-caps` instead of buttons (tooltip "“Other” can’t be renamed or deleted").
 5. Hint `body-sm` muted: "“Other” is always available and catches brews from deleted methods."
 6. Actions: `button-secondary` "Done".
@@ -51,6 +51,7 @@
 | save-error | Add or rename failed on the server/network | Field error under the add input (or the rename input) "Couldn’t save the method. Try again."; input keeps its value ("Chemex"), error border |
 | delete-error | Delete failed on the server/network | Step view stays with the choices kept; `banner-error` "Couldn’t delete the method — Nothing was changed. Try again."; "Delete method" retries. (In the 0-brew inline panel, the text "Couldn’t delete the method. Try again." appears as a field error inside the panel.) |
 | gone | Rename or delete answered "not found" (deleted elsewhere) | Any step view or confirm closes, the list reloads without that method, toast "That method no longer exists. The list has been refreshed." The journal behind refreshes too. Once the list has reloaded, focus moves to the dialog title "Brew methods" (`tabindex="-1"`, no focus ring) |
+| long-name | A method name is wider than its row | Name on one line, cut with "…", full name in its `title`; icon, count line and buttons keep their place; no sideways scroll (example: a 50-character name without spaces) |
 
 **Method name errors** (same slot under the add or rename input): empty "Enter a method name"; longer than 50 characters (after trimming) "Method name can be at most 50 characters"; duplicate "“<existing name>” already exists. Method names must be unique."; server failure "Couldn’t save the method. Try again."
 
@@ -79,3 +80,4 @@
 - Server failures appear inline in the existing slots (add/rename input, delete panel) and a load failure replaces the list with a retry banner.
 - Focus after rename (spec decision): success and the row's "Cancel" put focus on the row's pencil, leaving the rename step view without saving puts it back in the row input, a gone answer puts it on the dialog title (`tabindex="-1"`, no ring), so keyboard users never land on the page body.
 - The rename row top-aligns its controls (like the add row), so a field error grows below the input without moving "Cancel" and "Save" (review of PR #22).
+- A long method name is truncated with "…" in its list row, full name on hover (user choice over wrapping; review of PR #22).
