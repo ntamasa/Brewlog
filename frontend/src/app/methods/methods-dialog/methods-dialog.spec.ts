@@ -837,6 +837,7 @@ describe('MethodsDialog', () => {
 
         expect(addButtonEl().getAttribute('aria-disabled')).toBe('true');
         expect(addButtonEl().getAttribute('tabindex')).toBe('-1');
+        expect(addButtonEl().hasAttribute('aria-busy')).toBe(false);
         for (const pencilButton of pencils()) {
           expect(pencilButton.getAttribute('aria-disabled')).toBe('true');
           expect(pencilButton.getAttribute('tabindex')).toBe('-1');
