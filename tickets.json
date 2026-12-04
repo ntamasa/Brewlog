@@ -3489,7 +3489,8 @@
       ],
       "blockedBy": [
         "S16.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S16.5",
@@ -3526,7 +3527,8 @@
       ],
       "blockedBy": [
         "S16.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17",
@@ -4347,7 +4349,8 @@
         "design/screenshots/brew-form.add-method.mobile.png",
         "design/screenshots/brew-form.method-open.desktop.png",
         "design/screenshots/brew-form.method-open.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S26.1",
@@ -4360,7 +4363,8 @@
           "file": "tickets/S26.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     }
   ]
 }
