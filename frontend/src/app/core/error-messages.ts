@@ -69,9 +69,7 @@ export function findMethodByName(
   selfId: number | null,
 ): BrewMethod | undefined {
   const trimmed = name.trim();
-  return methods.find(
-    (m) => m.id !== selfId && m.name.localeCompare(trimmed, 'en', { sensitivity: 'base' }) === 0,
-  );
+  return methods.find((m) => m.id !== selfId && m.name.toLowerCase() === trimmed.toLowerCase());
 }
 
 export function checkMethodName(
