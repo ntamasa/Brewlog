@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { uniqueName } from "./support";
 
+const LONG_NAME = "ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs";
+
 test.describe("brew methods", () => {
   test("adds a method from the journal and refuses the same name again", async ({
     page,
@@ -665,5 +667,84 @@ test.describe("brew methods", () => {
       .toBe(true);
 
     expect(puts).toEqual([]);
+  });
+
+  test("a long method name is cut with an ellipsis and keeps the row's buttons in place", async ({
+    page,
+  }) => {
+    const listed = await page.request.get("/api/methods");
+    expect(listed.status()).toBe(200);
+    const methods = (await listed.json()) as { name: string }[];
+    if (!methods.some((method) => method.name === LONG_NAME)) {
+      const created = await page.request.post("/api/methods", {
+        data: { name: LONG_NAME },
+      });
+      expect(created.status()).toBe(201);
+    }
+    const { dialog } = await openMethodsDialog(page);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
+    const espressoRow = dialog.locator("li.m-row").filter({
+      has: page.getByRole("button", { name: "Rename Espresso", exact: true }),
+    });
+    const longName = longRow.locator(".name strong");
+    const longCount = longRow.locator(".name span");
+    const longIcon = longRow.locator("app-method-icon");
+    const longPencil = dialog.getByRole("button", {
+      name: "Rename " + LONG_NAME,
+      exact: true,
+    });
+    const espressoName = espressoRow.locator(".name strong");
+    const espressoIcon = espressoRow.locator("app-method-icon");
+    const espressoPencil = dialog.getByRole("button", {
+      name: "Rename Espresso",
+      exact: true,
+    });
+
+    await longRow.scrollIntoViewIfNeeded();
+    await expect(longName).toHaveText(LONG_NAME);
+    await expect(longName).toHaveAttribute("title", LONG_NAME);
+    await expect(longName).toHaveCSS("white-space", "nowrap");
+    await expect(longName).toHaveCSS("text-overflow", "ellipsis");
+    expect(
+      await longName.evaluate((el) => el.scrollWidth > el.clientWidth),
+    ).toBe(true);
+    await expect(espressoName).toHaveAttribute("title", "Espresso");
+
+    await expect(longCount).toHaveText("0 brews · added by you");
+    expect(
+      await longCount.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+
+    await expect
+      .poll(async () => {
+        const nameBox = await longName.boundingBox();
+        const pencilBox = await longPencil.boundingBox();
+        const iconBox = await longIcon.boundingBox();
+        const espressoIconBox = await espressoIcon.boundingBox();
+        const espressoPencilBox = await espressoPencil.boundingBox();
+        if (
+          !nameBox ||
+          !pencilBox ||
+          !iconBox ||
+          !espressoIconBox ||
+          !espressoPencilBox
+        )
+          return false;
+        return (
+          nameBox.x + nameBox.width <= pencilBox.x &&
+          Math.abs(iconBox.x - espressoIconBox.x) <= 1 &&
+          Math.abs(pencilBox.x - espressoPencilBox.x) <= 1
+        );
+      })
+      .toBe(true);
+
+    expect(
+      await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
+    ).toBe(true);
   });
 });
