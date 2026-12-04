@@ -943,15 +943,14 @@ describe('MethodsDialog opened with MatDialog', () => {
     )!;
   }
 
-  function pressEscape(): void {
-    const container = dialogContainer();
-    if (container === null) {
+  function pressEscape(target: HTMLElement | null = dialogContainer()): void {
+    if (target === null) {
       throw new Error('no dialog is open');
     }
     // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
     Object.defineProperty(event, 'keyCode', { value: 27 });
-    container.dispatchEvent(event);
+    target.dispatchEvent(event);
   }
 
   function clickBackdrop(): void {
@@ -971,10 +970,12 @@ describe('MethodsDialog opened with MatDialog', () => {
   }
 
   // opens the dialog and answers its GET /api/methods with the list
-  async function openLoaded(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+  async function openLoaded(
+    methods: BrewMethod[] = SEEDED,
+  ): Promise<{ closed: ReturnType<typeof vi.fn> }> {
     const opened = openDialog();
     await settle();
-    http.expectOne(GET).flush(SEEDED);
+    http.expectOne(GET).flush(methods);
     await settle();
     return opened;
   }
@@ -1075,6 +1076,123 @@ describe('MethodsDialog opened with MatDialog', () => {
       closeX().click();
 
       await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+    });
+  });
+
+  describe('rename in the dialog (R32, R56)', () => {
+    const PUT_CHEMEX = { method: 'PUT', url: '/api/methods/8' };
+
+    function pencilNamed(label: string): HTMLButtonElement {
+      return document.querySelector<HTMLButtonElement>(
+        `mat-dialog-container button[aria-label="${label}"]`,
+      )!;
+    }
+
+    function renameRow(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('mat-dialog-container li.m-row.editing');
+    }
+
+    function renameInput(): HTMLInputElement {
+      return document.querySelector<HTMLInputElement>('mat-dialog-container #rename')!;
+    }
+
+    function rowButton(label: string): HTMLButtonElement {
+      const button = Array.from(
+        renameRow()?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+      ).find((b) => b.textContent.trim() === label);
+      if (!button) {
+        throw new Error(`no "${label}" button in the rename row`);
+      }
+      return button;
+    }
+
+    function rowNames(): (string | undefined)[] {
+      return rows().map((row) => row.querySelector('strong')?.textContent.trim());
+    }
+
+    function typeRename(name: string): void {
+      const input = renameInput();
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    function pressEnter(target: HTMLElement): void {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }
+
+    // opens the dialog with "Chemex" and its rename row open, the way a user clicks its pencil
+    async function openChemexRename(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+      const opened = await openLoaded([...SEEDED, CUSTOM_CHEMEX]);
+      pencilNamed('Rename Chemex').click();
+      await settle();
+      return opened;
+    }
+
+    async function expectEscapeCloses(target: () => HTMLElement): Promise<void> {
+      const { closed } = await openChemexRename();
+      typeRename('Chemex Classic');
+
+      pressEscape(target());
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+      http.expectNone(PUT_CHEMEX);
+    }
+
+    it('Esc in the rename input closes the dialog and sends no PUT', async () => {
+      await expectEscapeCloses(() => renameInput());
+    });
+
+    it('Esc on the row "Save" closes the dialog and sends no PUT', async () => {
+      await expectEscapeCloses(() => rowButton('Save'));
+    });
+
+    it('Esc on the row "Cancel" closes the dialog and sends no PUT', async () => {
+      await expectEscapeCloses(() => rowButton('Cancel'));
+    });
+
+    it('the row "Cancel" keeps "Chemex", keeps the dialog open and focuses its pencil', async () => {
+      const { closed } = await openChemexRename();
+      typeRename('Chemex Classic');
+
+      rowButton('Cancel').click();
+      await settle();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      http.expectNone(PUT_CHEMEX);
+      expect(renameRow()).toBeNull();
+      expect(rowNames()).toContain('Chemex');
+      expect(document.activeElement).toBe(pencilNamed('Rename Chemex'));
+    });
+
+    it('while the rename saves, row "Cancel" and Esc on "Save" change nothing and close nothing', async () => {
+      const { closed } = await openChemexRename();
+      typeRename('Chemex Classic');
+      pressEnter(renameInput());
+      await settle();
+
+      const puts = http.match(PUT_CHEMEX);
+      expect(puts).toHaveLength(1);
+
+      rowButton('Cancel').click();
+      await settle();
+      pressEscape(rowButton('Save'));
+      await settle();
+
+      expect(renameRow()).not.toBeNull();
+      expect(renameInput().value).toBe('Chemex Classic');
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      expect(http.match(PUT_CHEMEX)).toHaveLength(0);
+
+      puts[0].flush({ ...CUSTOM_CHEMEX, name: 'Chemex Classic' });
+      await settle();
+
+      expect(renameRow()).toBeNull();
+      expect(rowNames()).toContain('Chemex Classic');
+      expect(closed).not.toHaveBeenCalled();
+      http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
     });
   });
 
