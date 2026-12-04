@@ -177,6 +177,9 @@ describe('MethodStore.rename', () => {
     answer = new Subject<BrewMethod>();
     store.rename(8, 'Chemex Classic', 'step-rename').subscribe();
     expect(store.pending()).toBe('step-rename');
+    answer.next(RENAMED);
+    answer.complete();
+    expect(store.pending()).toBeNull();
   });
 
   it('on failure leaves the list unchanged, passes the error on and is no longer pending', () => {
