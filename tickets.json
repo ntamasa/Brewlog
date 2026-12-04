@@ -3699,6 +3699,22 @@
       ],
       "blockedBy": [
         "S16.14"
+      ],
+      "done": true
+    },
+    {
+      "id": "S16.16",
+      "type": "subtask",
+      "key": "BREW-196",
+      "parent": "S16",
+      "summary": "Fix: Landing page test of the /journal links without rendering JournalPage",
+      "description": [
+        {
+          "file": "tickets/S16.16.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.15"
       ]
     },
     {
