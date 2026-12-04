@@ -111,9 +111,41 @@
   padding: var(--spacing-sm) var(--spacing-md);
 }
 
+/* R57: icon, input and buttons top-aligned, so a field error doesn't move the buttons */
+.m-row.editing {
+  align-items: flex-start;
+}
+
+.m-row.editing app-method-icon {
+  margin-top: calc((var(--spacing-control-height) - 40px) / 2);
+}
+
 .m-row.editing mat-form-field {
   flex: 1;
   min-width: 0;
+}
+
+/* R57 phone: input full width, "Cancel" and "Save" below it, each half the row's content width */
+@media (max-width: 767px) {
+  .m-row.editing {
+    flex-wrap: wrap;
+    margin: 0 calc(-1 * var(--spacing-lg));
+    padding-left: var(--spacing-lg);
+    padding-right: var(--spacing-lg);
+  }
+
+  .m-row.editing app-method-icon {
+    display: none;
+  }
+
+  .m-row.editing mat-form-field {
+    flex-basis: 100%;
+  }
+
+  .m-row.editing .mdc-button {
+    flex: 0 0 calc((100% - var(--spacing-md)) / 2);
+    box-sizing: border-box;
+  }
 }
 
 .m-row .name strong {
