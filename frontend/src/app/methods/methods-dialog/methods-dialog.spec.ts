@@ -777,7 +777,7 @@ describe('MethodsDialog', () => {
       ['a 400 with no errors', 400, {}],
       ['a 422 INVALID_BODY on name', 422, { status: 422, code: 'INVALID_BODY', field: 'name' }],
     ])(
-      'after %s, the rename field shows "Couldn’t save the method. Try again." and the dialog shows no banner',
+      'after %s, the rename field shows "Couldn’t save the method. Try again.", keeps "Chemex Classic" and the dialog shows no banner',
       async (_label, status, body) => {
         await openChemexRename();
         typeRename('Chemex Classic');
@@ -788,6 +788,8 @@ describe('MethodsDialog', () => {
         await settle();
 
         expect(await renameErrors()).toEqual(['Couldn’t save the method. Try again.']);
+        expect(renameFieldInvalid()).toBe(true);
+        expect(renameInput()!.value).toBe('Chemex Classic');
         expect(el().querySelector('.banner-error')).toBeNull();
       },
     );
