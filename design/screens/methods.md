@@ -32,7 +32,7 @@
 | State | When | What differs |
 |---|---|---|
 | default | Dialog opened | List as above |
-| renaming | Pencil on a row | Row turns ivory, shows a focused input with the current name, ghost "Cancel" + primary "Save". Phone: input full width, buttons below |
+| renaming | Pencil on a row | Row turns ivory; icon, input and buttons top-aligned. Shows a focused input with the current name, ghost "Cancel" + primary "Save". Phone: input full width, buttons below |
 | rename-confirm | Save on a rename of a method with ≥1 brew | Step view as above (example: Pour Over → Pour Over (V60), 14 brews, list scrolls) |
 | rename-saving | Rename request in flight | Primary busy: spinner + "Renaming…" at 75% (`aria-busy`), disabled; "Cancel", back and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable) |
 | rename-error | Rename failed on the server/network | `banner-error` "Couldn’t save the method — Nothing was changed. Try again." above the actions; primary retries |
@@ -43,6 +43,7 @@
 | adding | "+ Add" request in flight | Add input disabled with "Chemex"; "+ Add" busy (own label, no spinner, 75%, `aria-busy`, disabled); every pencil and trash in the list blocked (75%, disabled). "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable). On failure the input is enabled again with its value kept and refocused |
 | rename-row-saving | Row "Save" in flight on a method with 0 brews | Kalita Wave row in rename with "Kalita Wave 185": input disabled, "Save" busy (own label, no spinner, 75%, `aria-busy`, disabled), row "Cancel", "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); "+ Add" and every other pencil and trash blocked. On failure the input is enabled again with its value kept and refocused |
 | delete-inline-deleting | Inline "Delete method" in flight on a method with 0 brews | delete-confirm panel under Kalita Wave: "Delete method" busy (own label, no spinner, 75%, `aria-busy`, disabled), "Keep", "Done" and × blocked (own label and colours, 75%, `aria-disabled`, `tabindex="-1"`, not clickable); "+ Add" and every pencil and trash blocked |
+| rename-row-error | Row "Save" or Enter fails (empty, too long, duplicate, server) | Rename row with the error border and the field error under the input (example: Kalita Wave row, input "espresso", "“Espresso” already exists. Method names must be unique."). Icon, input, "Cancel" and "Save" stay top-aligned, so the buttons don’t move when the error appears. Phone: input full width, error under it, then the buttons |
 | duplicate | Add or rename to an existing name | Field error under the input: "“Pour Over” already exists. Method names must be unique." (input "pour over") |
 | added | Add succeeded | New row ("Chemex · 0 brews · added by you") briefly highlighted terracotta-soft; toast "“Chemex” added" |
 | error | Method list failed to load | Add row, list and hint are replaced by `banner-error` "We couldn’t load your methods" + "The Brewlog server didn’t respond. Check that the backend is running, then try again." with `button-primary` "Try again" (refresh icon); "Done" stays |
@@ -77,3 +78,4 @@
 - One request at a time per dialog (spec decision): while a request is in flight its button is busy, and "+ Add", every pencil and trash, the row "Save" and the inline "Delete method" are blocked (disabled, own label, 75%); while a change (POST, PATCH, PUT, DELETE) is in flight Cancel, Keep, back, ×, Done, Esc and the backdrop are blocked too, so a change can't lose its answer (spec decision, BREW-36 triage). Loads (GET) never block closing. The input a request came from is disabled until it answers.
 - Server failures appear inline in the existing slots (add/rename input, delete panel) and a load failure replaces the list with a retry banner.
 - Focus after rename (spec decision): success and the row's "Cancel" put focus on the row's pencil, leaving the rename step view without saving puts it back in the row input, a gone answer puts it on the dialog title (`tabindex="-1"`, no ring), so keyboard users never land on the page body.
+- The rename row top-aligns its controls (like the add row), so a field error grows below the input without moving "Cancel" and "Save" (review of PR #22).
