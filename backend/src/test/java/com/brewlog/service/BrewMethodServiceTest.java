@@ -17,13 +17,15 @@ import com.brewlog.entity.BrewMethod;
 import com.brewlog.exception.ErrorCode;
 import com.brewlog.exception.ValidationException;
 import com.brewlog.repository.BrewMethodRepository;
+import com.brewlog.repository.BrewRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class BrewMethodServiceTest {
 
     private final BrewMethodRepository brewMethodRepository = mock(BrewMethodRepository.class);
-    private final BrewMethodService service = new BrewMethodService(brewMethodRepository);
+    private final BrewRepository brewRepository = mock(BrewRepository.class);
+    private final BrewMethodService service = new BrewMethodService(brewMethodRepository, brewRepository);
 
     @Test
     @DisplayName("a name no method uses is saved trimmed and returned with its id")

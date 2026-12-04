@@ -38,6 +38,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(ProtectedMethodException.class)
+    ProblemDetail handleProtected(ProtectedMethodException ex) {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        problem.setProperty("code", ErrorCode.PROTECTED);
+        return problem;
+    }
+
     @ExceptionHandler(InvalidBodyException.class)
     ProblemDetail handleInvalidBody(InvalidBodyException ex) {
         return invalidBody(ex.getField());

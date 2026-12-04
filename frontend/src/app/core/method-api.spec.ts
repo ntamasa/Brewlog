@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MethodApi } from './method-api';
 import { BrewMethod } from './models';
@@ -73,5 +73,61 @@ describe('MethodApi.create', () => {
     req.flush(CHEMEX);
 
     expect(result).toEqual(CHEMEX);
+  });
+});
+
+describe('MethodApi.rename', () => {
+  let api: MethodApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(MethodApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends a PUT to /api/methods/{id} with the name and emits the renamed method', () => {
+    const RENAMED: BrewMethod = {
+      id: 8,
+      name: 'Chemex Classic',
+      iconKey: 'cup',
+      predefined: false,
+      protected: false,
+      position: null,
+      brewCount: 0,
+    };
+    let result: BrewMethod | undefined;
+    api.rename(8, 'Chemex Classic').subscribe((method) => (result = method));
+
+    const req = http.expectOne('/api/methods/8');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ name: 'Chemex Classic' });
+    req.flush(RENAMED);
+
+    expect(result).toEqual(RENAMED);
+  });
+
+  it('on a 400 with a DUPLICATE name error, errors and emits no method', () => {
+    let result: BrewMethod | undefined;
+    let failure: unknown;
+    api.rename(8, 'espresso').subscribe({
+      next: (method) => (result = method),
+      error: (err) => (failure = err),
+    });
+
+    http
+      .expectOne('/api/methods/8')
+      .flush(
+        { errors: [{ field: 'name', code: 'DUPLICATE' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect((failure as HttpErrorResponse).status).toBe(400);
+    expect(result).toBeUndefined();
   });
 });

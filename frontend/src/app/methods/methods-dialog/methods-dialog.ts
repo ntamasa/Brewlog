@@ -26,6 +26,7 @@ import {
 import { brewCount, methodsDialogOrder } from '../../core/format';
 import { BrewMethod } from '../../core/models';
 import { Toaster } from '../../core/toast';
+import { JournalStore } from '../../journal/journal.store';
 import { MethodIcon } from '../../shared/method-icon/method-icon';
 import { MethodStatus, MethodStore } from '../method.store';
 
@@ -47,15 +48,24 @@ export class MethodsDialog {
   protected readonly methodStore = inject(MethodStore);
   private readonly ref = inject(MatDialogRef);
   private readonly toaster = inject(Toaster);
+  private readonly journalStore = inject(JournalStore);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly newInput = viewChild.required<ElementRef<HTMLInputElement>>('newInput');
   private readonly newMatInput = viewChild('newInput', { read: MatInput });
+  private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
+  private readonly renameMatInput = viewChild('renameInput', { read: MatInput });
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly addErrorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.addError() !== null,
+  };
+  protected readonly renamingId = signal<number | null>(null);
+  protected readonly renameError = signal<string | null>(null);
+  protected readonly renameErrorMatcher: ErrorStateMatcher = {
+    isErrorState: () => this.renameError() !== null,
   };
   protected readonly ordered = computed(() => methodsDialogOrder(this.methodStore.methods()));
   // R39: the error panel stays while "Try again" reloads (status 'loading' after 'error'),
@@ -75,6 +85,11 @@ export class MethodsDialog {
     effect(() => {
       this.addError();
       this.newMatInput()?.updateErrorState();
+    });
+    // same for the rename input, which appears with its row
+    effect(() => {
+      this.renameError();
+      this.renameMatInput()?.updateErrorState();
     });
     // R56: Esc and the backdrop do nothing while a change is in flight
     effect(() => {
@@ -111,6 +126,47 @@ export class MethodsDialog {
     });
   }
 
+  protected startRename(id: number): void {
+    if (this.methodStore.pending()) return;
+    this.renameError.set(null);
+    this.renamingId.set(id);
+    this.focusRenameInput();
+  }
+
+  protected saveRename(id: number): void {
+    if (this.methodStore.pending()) return;
+    this.renameError.set(null);
+    const value = this.renameInput()!.nativeElement.value;
+    const check = checkMethodName(value, this.methodStore.methods(), id);
+    if (check) {
+      this.renameError.set(methodNameMessage(check.code, check.existing ?? null, 'dialog'));
+      return;
+    }
+    this.methodStore.rename(id, value, 'row-rename').subscribe({
+      next: (method) => {
+        this.renamingId.set(null);
+        this.toaster.show(`Renamed to “${method.name}”`);
+        this.journalStore.reload();
+        this.focusPencil(id);
+      },
+      error: (error: unknown) => {
+        this.renameError.set(
+          methodSaveErrorMessage(error, value, this.methodStore.methods(), id, 'dialog'),
+        );
+        this.focusRenameInput();
+      },
+    });
+  }
+
+  protected cancelRename(): void {
+    if (this.methodStore.pending()) return;
+    const id = this.renamingId();
+    this.renameError.set(null);
+    this.renamingId.set(null);
+    if (id === null) return;
+    this.focusPencil(id);
+  }
+
   // R56: × and "Done" do nothing while a change is in flight
   protected close(): void {
     if (this.methodStore.pending() !== null) return;
@@ -133,5 +189,23 @@ export class MethodsDialog {
   // so #new-m is still disabled there: focus it after the render that enables it again.
   private refocusAddInput(): void {
     afterNextRender(() => this.newInput().nativeElement.focus(), { injector: this.injector });
+  }
+
+  // R32: the row's pencil, found by id, so it is right wherever the A–Z order put the row
+  private focusPencil(id: number): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>(`button[data-rename-id="${id}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  // #rename appears (startRename) or is enabled again (after a failed save) only on the next render
+  private focusRenameInput(): void {
+    afterNextRender(() => this.renameInput()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 }

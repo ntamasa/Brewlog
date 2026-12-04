@@ -34,10 +34,29 @@ const SEEDED: BrewMethod[] = [
   },
 ];
 
+const CAFE: BrewMethod = {
+  id: 12,
+  name: 'Cafe',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+
 describe('findMethodByName', () => {
   it('finds a method by trimmed name, ignoring capitals, and leaves out the method with selfId', () => {
     expect(findMethodByName(' pour over ', SEEDED, null)).toBe(SEEDED[0]);
     expect(findMethodByName('OTHER', SEEDED, 2)).toBe(SEEDED[1]);
+  });
+
+  it('tells accents apart: "Café" is no clash with "Cafe"', () => {
+    expect(findMethodByName('Café', [...SEEDED, CAFE], null)).toBeUndefined();
+    expect(checkMethodName('Café', [...SEEDED, CAFE], null)).toBeNull();
+  });
+
+  it('tells accents apart the other way round too: "Cafe" is no clash with "Café"', () => {
+    expect(findMethodByName('Cafe', [...SEEDED, { ...CAFE, name: 'Café' }], null)).toBeUndefined();
   });
 
   it('leaves out the method itself, so renaming it to its own name is no clash', () => {
@@ -57,6 +76,17 @@ describe('checkMethodName', () => {
     expect(checkMethodName(' Chemex ', SEEDED, null)).toBeNull();
     expect(checkMethodName('a'.repeat(50), SEEDED, null)).toBeNull();
     expect(checkMethodName('Pour Over', SEEDED, 2)).toBeNull();
+  });
+
+  it('still ignores capitals, also on an accented letter', () => {
+    expect(checkMethodName('CAFE', [...SEEDED, CAFE], null)).toEqual({
+      code: 'DUPLICATE',
+      existing: 'Cafe',
+    });
+    expect(checkMethodName('CAFÉ', [...SEEDED, { ...CAFE, name: 'Café' }], null)).toEqual({
+      code: 'DUPLICATE',
+      existing: 'Café',
+    });
   });
 
   it('gives REQUIRED for blank input, TOO_LONG above 50 characters and DUPLICATE with the existing name', () => {
