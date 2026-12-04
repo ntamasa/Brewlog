@@ -94,6 +94,16 @@ const MOKA: BrewMethod = {
   brewCount: 0,
 };
 
+const CAFE: BrewMethod = {
+  id: 12,
+  name: 'Cafe',
+  iconKey: 'cup',
+  predefined: false,
+  protected: false,
+  position: null,
+  brewCount: 0,
+};
+
 const POST = { method: 'POST', url: '/api/methods' };
 
 describe('MethodsDialog', () => {
@@ -704,6 +714,33 @@ describe('MethodsDialog', () => {
         '“Espresso” already exists. Method names must be unique.',
       ]);
       expect(renameFieldInvalid()).toBe(true);
+      http.expectNone(PUT_CHEMEX);
+    });
+
+    it('"Café" with "Cafe" in the list is accepted: one PUT, no error', async () => {
+      await loadedWith([...SEEDED, CUSTOM_CHEMEX, CAFE]);
+      pencil('Chemex')!.click();
+      await settle();
+
+      typeRename('Café');
+      pressEnter(renameInput()!);
+      await settle();
+
+      const request = http.expectOne(PUT_CHEMEX);
+      expect(request.request.body).toEqual({ name: 'Café' });
+      expect(await renameErrors()).toEqual([]);
+    });
+
+    it('"CAFE" with "Cafe" in the list shows the duplicate message and sends nothing', async () => {
+      await loadedWith([...SEEDED, CUSTOM_CHEMEX, CAFE]);
+      pencil('Chemex')!.click();
+      await settle();
+
+      typeRename('CAFE');
+      pressEnter(renameInput()!);
+      await settle();
+
+      expect(await renameErrors()).toEqual(['“Cafe” already exists. Method names must be unique.']);
       http.expectNone(PUT_CHEMEX);
     });
 
