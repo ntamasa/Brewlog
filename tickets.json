@@ -3393,6 +3393,10 @@
           "heading": "R57"
         },
         {
+          "from": "spec.md",
+          "heading": "R58"
+        },
+        {
           "text": "## Business rules"
         },
         {
@@ -3448,7 +3452,9 @@
         "design/screenshots/methods.rename-row-saving.desktop_deprecated.png",
         "design/screenshots/methods.rename-row-saving.mobile_deprecated.png",
         "design/screenshots/methods.rename-row-error.desktop.png",
-        "design/screenshots/methods.rename-row-error.mobile.png"
+        "design/screenshots/methods.rename-row-error.mobile.png",
+        "design/screenshots/methods.long-name.desktop.png",
+        "design/screenshots/methods.long-name.mobile.png"
       ]
     },
     {
@@ -3613,6 +3619,67 @@
       ],
       "blockedBy": [
         "S16.9"
+      ],
+      "done": true
+    },
+    {
+      "id": "S16.11",
+      "type": "subtask",
+      "key": "BREW-191",
+      "parent": "S16",
+      "summary": "Fix: One focusRenameInput() for opening a rename and a failed save",
+      "description": [
+        {
+          "file": "tickets/S16.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.10"
+      ]
+    },
+    {
+      "id": "S16.12",
+      "type": "subtask",
+      "key": "BREW-192",
+      "parent": "S16",
+      "summary": "Fix: Test that \"+ Add\" has no aria-busy while a rename saves",
+      "description": [
+        {
+          "file": "tickets/S16.12.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.11"
+      ]
+    },
+    {
+      "id": "S16.13",
+      "type": "subtask",
+      "key": "BREW-193",
+      "parent": "S16",
+      "summary": "Fix: Test the invalid field and kept name after a 400 {} or 422 rename",
+      "description": [
+        {
+          "file": "tickets/S16.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.12"
+      ]
+    },
+    {
+      "id": "S16.14",
+      "type": "subtask",
+      "key": "BREW-194",
+      "parent": "S16",
+      "summary": "Fix: Long method names cut with an ellipsis and a title, with E2E",
+      "description": [
+        {
+          "file": "tickets/S16.14.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.13"
       ]
     },
     {
@@ -3796,7 +3863,9 @@
         "design/screenshots/methods.delete-inline-deleting.desktop.png",
         "design/screenshots/methods.delete-inline-deleting.mobile.png",
         "design/screenshots/methods.delete-inline-deleting.desktop_deprecated.png",
-        "design/screenshots/methods.delete-inline-deleting.mobile_deprecated.png"
+        "design/screenshots/methods.delete-inline-deleting.mobile_deprecated.png",
+        "design/screenshots/methods.long-name.desktop.png",
+        "design/screenshots/methods.long-name.mobile.png"
       ]
     },
     {
