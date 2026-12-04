@@ -3389,6 +3389,10 @@
           "heading": "R32"
         },
         {
+          "from": "spec.md",
+          "heading": "R57"
+        },
+        {
           "text": "## Business rules"
         },
         {
@@ -3423,8 +3427,7 @@
           "heading": "Frontend"
         },
         {
-          "from": "spec.md",
-          "heading": "Closing blocked during a change"
+          "text": "Technical design → Closing blocked during a change: in story BREW-138 (`jira.mjs read BREW-138`). It doesn't fit this description."
         },
         {
           "from": "spec.md",
@@ -3443,7 +3446,9 @@
         "design/screenshots/methods.rename-row-saving.desktop.png",
         "design/screenshots/methods.rename-row-saving.mobile.png",
         "design/screenshots/methods.rename-row-saving.desktop_deprecated.png",
-        "design/screenshots/methods.rename-row-saving.mobile_deprecated.png"
+        "design/screenshots/methods.rename-row-saving.mobile_deprecated.png",
+        "design/screenshots/methods.rename-row-error.desktop.png",
+        "design/screenshots/methods.rename-row-error.mobile.png"
       ]
     },
     {
@@ -3512,7 +3517,8 @@
       ],
       "blockedBy": [
         "S16.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S16.4",
@@ -3529,6 +3535,81 @@
         "S16.5"
       ],
       "done": true
+    },
+    {
+      "id": "S16.6",
+      "type": "subtask",
+      "key": "BREW-186",
+      "parent": "S16",
+      "summary": "Fix: Map a method answer once in BrewMethodService",
+      "description": [
+        {
+          "file": "tickets/S16.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.4"
+      ]
+    },
+    {
+      "id": "S16.7",
+      "type": "subtask",
+      "key": "BREW-187",
+      "parent": "S16",
+      "summary": "Fix: Method name check ignores capitals but not accents",
+      "description": [
+        {
+          "file": "tickets/S16.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.6"
+      ]
+    },
+    {
+      "id": "S16.8",
+      "type": "subtask",
+      "key": "BREW-188",
+      "parent": "S16",
+      "summary": "Fix: Test that a step-rename is no longer pending after its answer",
+      "description": [
+        {
+          "file": "tickets/S16.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.7"
+      ]
+    },
+    {
+      "id": "S16.9",
+      "type": "subtask",
+      "key": "BREW-189",
+      "parent": "S16",
+      "summary": "Fix: Test closing the dialog during and after a rename save",
+      "description": [
+        {
+          "file": "tickets/S16.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.8"
+      ]
+    },
+    {
+      "id": "S16.10",
+      "type": "subtask",
+      "key": "BREW-190",
+      "parent": "S16",
+      "summary": "Fix: Rename row top-aligned, phone layout full width, with E2E",
+      "description": [
+        {
+          "file": "tickets/S16.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S16.9"
+      ]
     },
     {
       "id": "S17",
