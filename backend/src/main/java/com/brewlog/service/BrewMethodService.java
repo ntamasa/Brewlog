@@ -1,8 +1,10 @@
 package com.brewlog.service;
 
 import com.brewlog.dto.FieldErrorDto;
+import com.brewlog.dto.MethodBrewResponse;
 import com.brewlog.dto.MethodRequest;
 import com.brewlog.dto.MethodResponse;
+import com.brewlog.dto.SortKey;
 import com.brewlog.entity.BrewMethod;
 import com.brewlog.exception.ErrorCode;
 import com.brewlog.exception.NotFoundException;
@@ -51,6 +53,16 @@ public class BrewMethodService {
         method.setName(validateName(name, id));
         brewMethodRepository.saveAndFlush(method);
         return toResponse(method, brewRepository.countByMethodId(id));
+    }
+
+    public List<MethodBrewResponse> brewsOf(long id) {
+        if (!brewMethodRepository.existsById(id)) {
+            throw new NotFoundException(ErrorCode.METHOD_NOT_FOUND);
+        }
+        return brewRepository.findByMethodId(id, BrewSort.toSort(SortKey.NEWEST)).stream()
+                .map(b ->
+                        new MethodBrewResponse(b.getId(), b.getName(), b.getBeanName(), b.getOrigin(), b.getBrewDate()))
+                .toList();
     }
 
     private String validateName(String name, Long selfId) {
