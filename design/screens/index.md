@@ -7,7 +7,7 @@
 | [brew-form](brew-form.md) | Add or edit a brew (drawer on desktop, bottom sheet on phones), incl. inline "add method" | create, edit, method-open, add-method, add-method-saving, validation-error, one-error, duplicate-name, server-error, saving, field-limits, method-gone, brew-gone |
 | [brew-detail](brew-detail.md) | One brew with full tasting notes, Edit and Delete | default, no-notes |
 | [brew-delete](brew-delete.md) | Confirm the permanent deletion of a brew | default, deleting, error |
-| [methods](methods.md) | Add, rename and delete brew methods; "Other" is protected | default, renaming, rename-confirm, rename-saving, rename-error, delete-confirm, delete-reassign, delete-mixed, deleting, delete-error, duplicate, added, save-error, error, error-retrying, gone, adding, rename-row-saving, rename-row-error, delete-inline-deleting, long-name, rename-brews-loading, delete-brews-loading, delete-load-error |
+| [methods](methods.md) | Add, rename and delete brew methods; "Other" is protected | default, renaming, rename-confirm, rename-saving, rename-error, delete-confirm, delete-reassign, delete-mixed, deleting, delete-error, duplicate, added, save-error, error, error-retrying, gone, adding, rename-row-saving, rename-row-error, delete-inline-deleting, long-name, rename-brews-loading, delete-brews-loading, delete-load-error, step-long-name |
 
 Prototype support files: `prototype/components.css` (component styles built only from tokens.css) and `prototype/icons.js` (fine-line icon sprite: brand mark, beans, method icons, UI icons). Landing photos live in `prototype/assets/` (Unsplash License).
 

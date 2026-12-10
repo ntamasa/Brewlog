@@ -17,6 +17,8 @@
 - **Rename confirm** (method with ≥1 brew): title "Rename “Pour Over” to “Pour Over (V60)”?"; text "14 brews use this method and will show the new name:" + the brews; `button-secondary` "Cancel" + `button-primary` "Rename for all 14 brews".
 - **Delete with reassignment** (method with ≥1 brew): title "Delete “Moka Pot”?"; text "3 brews use this method. Choose where each one goes; any you leave on “Other” move there. Deleting the method can’t be undone."; "Move all brews to" label + select (all other methods A–Z, "Other" last; default "Other"); live summary `body-sm` muted ("10 to Other · 3 to Kalita Wave · 1 to AeroPress", largest group first, `aria-live="polite"`); each brew row has a select on the right (210px; on phone below the info, full width) with the same options, default "Other", aria-label "Move “<brew>” to"; a row moved away from "Other" shows a 6px terracotta dot before its select. `button-secondary` "Keep method" + `button-danger` "Delete method".
 
+**Long names** in the step views wrap, breaking inside a word when needed (title, brew name, "Bean · Origin · date", delete summary): nothing is cut and nothing scrolls sideways.
+
 **Singular for exactly 1** everywhere: "1 brew" in rows, "1 brew uses this method…", "Rename for 1 brew", "1 to Other".
 
 ## Data shown
@@ -55,6 +57,7 @@
 | delete-error | Delete failed on the server/network | Step view stays with the choices kept; `banner-error` "Couldn’t delete the method — Nothing was changed. Try again."; "Delete method" retries. (In the 0-brew inline panel, the text "Couldn’t delete the method. Try again." appears as a field error inside the panel.) |
 | gone | Rename or delete answered "not found" (deleted elsewhere) | Any step view or confirm closes, the list reloads without that method, toast "That method no longer exists. The list has been refreshed." The journal behind refreshes too. Once the list has reloaded, focus moves to the dialog title "Brew methods" (`tabindex="-1"`, no focus ring) |
 | long-name | A method name is wider than its row | Name on one line, cut with "…", full name in its `title`; icon, count line and buttons keep their place; no sideways scroll (example: a 50-character name without spaces) |
+| step-long-name | A name in a step view is wider than its line | Title and brew rows wrap onto more lines (example: a 50-character new method name and a 100-character brew name without spaces); no sideways scroll |
 
 **Method name errors** (same slot under the add or rename input): empty "Enter a method name"; longer than 50 characters (after trimming) "Method name can be at most 50 characters"; duplicate "“<existing name>” already exists. Method names must be unique."; server failure "Couldn’t save the method. Try again."
 
@@ -86,3 +89,4 @@
 - The rename row top-aligns its controls (like the add row), so a field error grows below the input without moving "Cancel" and "Save" (review of PR #22).
 - A long method name is truncated with "…" in its list row, full name on hover (user choice over wrapping; review of PR #22).
 - The brews load before a step view is shown on the button that started it, not as a loading step view; a failed rename load reuses the row error, a failed delete load shows a toast (spec decision, BREW-68 triage).
+- Step views wrap long names instead of cutting them, so the user sees the full names being confirmed (user choice; review of PR #23).

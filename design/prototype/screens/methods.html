@@ -37,7 +37,7 @@
   .load-error .btn { margin-top: var(--spacing-md); }
   .confirm-row .field-error { margin-top: calc(-1 * var(--spacing-xs)); }
   .step-head { display: flex; align-items: flex-start; gap: var(--spacing-xs); }
-  .step-head h2 { flex: 1; min-width: 0; }
+  .step-head h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .step-head .back { margin: -10px 0 0 -10px; }
   .step-head .close { margin: -10px -10px 0 0; }
   .step .lede { color: var(--color-on-surface-muted); margin-top: var(--spacing-sm); }
@@ -48,7 +48,8 @@
   .rb-list { list-style: none; margin: var(--spacing-md) 0 0; padding: 0; border-top: 1px solid var(--color-outline); border-bottom: 1px solid var(--color-outline); max-height: 336px; overflow: auto; }
   .rb-row { display: flex; align-items: center; gap: var(--spacing-md); min-height: 64px; padding: var(--spacing-sm) 0; }
   .rb-row + .rb-row { border-top: 1px solid var(--color-outline); }
-  .rb-info { flex: 1; min-width: 0; display: grid; }
+  .rb-info { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .summary { overflow-wrap: anywhere; }
   .rb-info strong { font-weight: var(--font-weight-title-md); font-size: var(--text-body-md); }
   .rb-info span { font-size: var(--text-body-sm); color: var(--color-on-surface-muted); }
   .rb-pick { display: flex; align-items: center; gap: var(--spacing-sm); width: 210px; flex: none; }
@@ -161,7 +162,7 @@
   </div>
 
   <!-- Step view: confirm a rename that changes brews -->
-  <section class="step" aria-labelledby="rn-title" data-states="rename-confirm rename-saving rename-error">
+  <section class="step" aria-labelledby="rn-title" data-states="rename-confirm rename-saving rename-error step-long-name">
     <div class="step-head">
       <a class="icon-btn back" href="?state=renaming" aria-label="Back to methods"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></a>
       <h2 id="rn-title" class="t-headline-md">Rename “Pour Over” to “Pour Over (V60)”?</h2>
@@ -175,7 +176,7 @@
     </div>
     <div class="dialog-actions">
       <a class="btn btn-secondary" href="?state=renaming">Cancel</a>
-      <button class="btn btn-primary" data-states="rename-confirm rename-error">Rename for all 14 brews</button>
+      <button class="btn btn-primary" data-states="rename-confirm rename-error step-long-name">Rename for all 14 brews</button>
       <button class="btn btn-primary" aria-busy="true" aria-disabled="true" data-states="rename-saving"><span class="spinner" aria-hidden="true"></span>Renaming…</button>
     </div>
   </section>
@@ -230,6 +231,11 @@
 
     if (['rename-confirm', 'rename-saving', 'rename-error'].indexOf(state) > -1) {
       document.getElementById('rn-list').innerHTML = pour.map(function (b) { return '<li class="rb-row">' + info(b) + '</li>'; }).join('');
+    }
+    if (state === 'step-long-name') {
+      document.getElementById('rn-title').textContent = 'Rename “Pour Over” to “ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs”?';
+      var long = ['SundayMorningSlowPourWithTheBlueKettleAndFreshlyGroundBeansFromTheLocalRoasteryOnTheCornerStreetAgain', 'Kiambu AA · Kenya', '28 Oct 2026'];
+      document.getElementById('rn-list').innerHTML = [long].concat(pour.slice(1)).map(function (b) { return '<li class="rb-row">' + info(b) + '</li>'; }).join('');
     }
     if (['delete-reassign', 'delete-mixed', 'deleting', 'delete-error'].indexOf(state) > -1) {
       var mixed = state === 'delete-mixed';
