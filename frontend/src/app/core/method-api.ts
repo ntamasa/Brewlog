@@ -20,6 +20,6 @@ export class MethodApi {
   }
 
   brewsOf(id: number): Observable<MethodBrew[]> {
-    throw new Error(`BREW-68: not implemented: brewsOf(${id})`);
+    return this.http.get<MethodBrew[]>(`/api/methods/${id}/brews`);
   }
 }

@@ -1,0 +1,94 @@
+:host {
+  display: block;
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-xs);
+}
+
+.step-head h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-head .back {
+  margin: -10px 0 0 -10px;
+}
+
+.step-head .close {
+  margin: -10px -10px 0 0;
+}
+
+.lede {
+  color: var(--color-on-surface-muted);
+  margin-top: var(--spacing-sm);
+}
+
+/* the list scrolls inside a hairline frame: 336 px on desktop, 44vh on phone (design/screens/methods.md) */
+.rb-list {
+  list-style: none;
+  margin: var(--spacing-md) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--color-outline);
+  border-bottom: 1px solid var(--color-outline);
+  max-height: 336px;
+  overflow: auto;
+}
+
+@media (max-width: 767px) {
+  .rb-list {
+    max-height: 44vh;
+  }
+}
+
+.rb-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-height: 64px;
+  padding: var(--spacing-sm) 0;
+}
+
+.rb-row + .rb-row {
+  border-top: 1px solid var(--color-outline);
+}
+
+.rb-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.rb-info strong {
+  font-weight: var(--font-weight-title-md);
+  font-size: var(--text-body-md);
+}
+
+.rb-info span {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-muted);
+}
+
+.banner-error {
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: flex-start;
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: var(--color-error-soft);
+}
+
+.banner-error .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-lg);
+}
