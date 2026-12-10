@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Overview: story BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later changes: BREW-136 Lombok; BREW-144, BREW-145 e2e config, CI, README). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40, BREW-57 to BREW-80. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; BREW-36 points to BREW-40 (Brew form focus return), BREW-80 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138 (two lines), BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"). Form fields: BREW-100 (also UI implementation → Shared helpers); later disabled-field bullets in BREW-105. Backend: BREW-37, BREW-67; other open backend subtasks point to BREW-37. Data model: BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck in BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and the R52, R54 parts of its integration row (BREW-134, BREW-135, BREW-79) are in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-69; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Overview: story BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later changes: BREW-136 Lombok; BREW-144, BREW-145 e2e config, CI, README). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40, BREW-57 to BREW-80, BREW-66 and BREW-72 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; BREW-36 points to BREW-40 (Brew form focus return), BREW-80 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138 (two lines), BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"). Form fields: BREW-100 (also UI implementation → Shared helpers); later disabled-field bullets in BREW-105. Backend: BREW-37, BREW-67; other open backend subtasks point to BREW-37. Data model: BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck in BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and the R52, R54 parts of its integration row (BREW-134, BREW-135, BREW-79) are in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-69; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -3455,7 +3455,8 @@
         "design/screenshots/methods.rename-row-error.mobile.png",
         "design/screenshots/methods.long-name.desktop.png",
         "design/screenshots/methods.long-name.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S16.1",
@@ -3715,7 +3716,8 @@
       ],
       "blockedBy": [
         "S16.15"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17",
@@ -3733,6 +3735,10 @@
         {
           "from": "spec.md",
           "heading": "R33"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R59"
         },
         {
           "text": "## Business rules"
@@ -3758,11 +3764,11 @@
           "heading": "B26"
         },
         {
-          "text": "## Technical design (from the spec)"
+          "from": "spec.md",
+          "heading": "B30"
         },
         {
-          "from": "spec.md",
-          "heading": "Frontend"
+          "text": "## Technical design (from the spec)"
         },
         {
           "from": "spec.md",
@@ -3770,7 +3776,14 @@
         },
         {
           "from": "spec.md",
+          "heading": "Method brews load"
+        },
+        {
+          "from": "spec.md",
           "heading": "Conventions"
+        },
+        {
+          "text": "Technical design → Frontend: in story BREW-69 (`jira.mjs read BREW-69`). It doesn't fit this description."
         }
       ],
       "blockedBy": [
@@ -3784,7 +3797,13 @@
         "design/screenshots/methods.rename-error.desktop.png",
         "design/screenshots/methods.rename-error.mobile.png",
         "design/screenshots/methods.rename-saving.desktop_deprecated.png",
-        "design/screenshots/methods.rename-saving.mobile_deprecated.png"
+        "design/screenshots/methods.rename-saving.mobile_deprecated.png",
+        "design/screenshots/methods.rename-brews-loading.desktop.png",
+        "design/screenshots/methods.rename-brews-loading.mobile.png",
+        "design/screenshots/methods.rename-row-saving.desktop.png",
+        "design/screenshots/methods.rename-row-saving.mobile.png",
+        "design/screenshots/methods.rename-row-error.desktop.png",
+        "design/screenshots/methods.rename-row-error.mobile.png"
       ]
     },
     {
@@ -3820,6 +3839,21 @@
       ],
       "blockedBy": [
         "S17.1"
+      ]
+    },
+    {
+      "id": "S17.3",
+      "type": "subtask",
+      "key": "BREW-197",
+      "parent": "S17",
+      "summary": "Rename brews load: busy, blocked, dropped, empty and failed",
+      "description": [
+        {
+          "file": "tickets/S17.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.2"
       ]
     },
     {
@@ -3882,7 +3916,7 @@
           "heading": "Hard logic"
         },
         {
-          "text": "Technical design → Conventions: in story BREW-40 (`jira.mjs read BREW-40`); Closing blocked during a change: in story BREW-138 (`jira.mjs read BREW-138`). They don't fit this description."
+          "text": "Technical design → Conventions: in story BREW-40 (`jira.mjs read BREW-40`); Closing blocked during a change and Method brews load, with R59: in story BREW-66 (`jira.mjs read BREW-66`). They don't fit this description."
         }
       ],
       "blockedBy": [
@@ -3949,6 +3983,10 @@
           "heading": "R35"
         },
         {
+          "from": "spec.md",
+          "heading": "R60"
+        },
+        {
           "text": "## Business rules"
         },
         {
@@ -3972,11 +4010,11 @@
           "heading": "B26"
         },
         {
-          "text": "## Technical design (from the spec)"
+          "from": "spec.md",
+          "heading": "B30"
         },
         {
-          "from": "spec.md",
-          "heading": "Frontend"
+          "text": "## Technical design (from the spec)"
         },
         {
           "from": "spec.md",
@@ -3984,7 +4022,14 @@
         },
         {
           "from": "spec.md",
+          "heading": "Method brews load"
+        },
+        {
+          "from": "spec.md",
           "heading": "Conventions"
+        },
+        {
+          "text": "Technical design → Frontend: in story BREW-69 (`jira.mjs read BREW-69`). It doesn't fit this description."
         }
       ],
       "blockedBy": [
@@ -4000,7 +4045,13 @@
         "design/screenshots/methods.delete-error.desktop.png",
         "design/screenshots/methods.delete-error.mobile.png",
         "design/screenshots/methods.deleting.desktop_deprecated.png",
-        "design/screenshots/methods.deleting.mobile_deprecated.png"
+        "design/screenshots/methods.deleting.mobile_deprecated.png",
+        "design/screenshots/methods.delete-brews-loading.desktop.png",
+        "design/screenshots/methods.delete-brews-loading.mobile.png",
+        "design/screenshots/methods.delete-load-error.desktop.png",
+        "design/screenshots/methods.delete-load-error.mobile.png",
+        "design/screenshots/methods.delete-confirm.desktop.png",
+        "design/screenshots/methods.delete-confirm.mobile.png"
       ]
     },
     {
