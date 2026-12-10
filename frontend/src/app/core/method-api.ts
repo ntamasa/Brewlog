@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { BrewMethod } from './models';
+import { BrewMethod, MethodBrew } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class MethodApi {
@@ -17,5 +17,9 @@ export class MethodApi {
 
   rename(id: number, name: string): Observable<BrewMethod> {
     return this.http.put<BrewMethod>(`/api/methods/${id}`, { name });
+  }
+
+  brewsOf(id: number): Observable<MethodBrew[]> {
+    throw new Error(`BREW-68: not implemented: brewsOf(${id})`);
   }
 }
