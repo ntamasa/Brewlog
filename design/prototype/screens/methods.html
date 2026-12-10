@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../components.css">
 <style>
+  .icon-btn[aria-busy="true"] { opacity: .75; cursor: progress; }
   .methods { width: min(560px, calc(100vw - 2 * var(--spacing-md))); }
   .methods .lede { color: var(--color-on-surface-muted); margin-top: var(--spacing-xs); }
   .add-row { display: flex; gap: var(--spacing-sm); margin: var(--spacing-lg) 0 var(--spacing-xs); }
@@ -83,7 +84,7 @@
 <div class="backdrop"></div>
 
 <div class="dialog methods float-shadow" role="dialog" aria-modal="true" aria-labelledby="m-title">
-  <div class="dialog-head" style="margin-bottom:0" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting">
+  <div class="dialog-head" style="margin-bottom:0" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
     <div>
       <h2 id="m-title" class="t-headline-md" tabindex="-1">Brew methods</h2>
       <p class="lede t-body-sm">Renaming updates every brew that uses the method. Deleting moves those brews to “Other”.</p>
@@ -91,7 +92,7 @@
     <a class="icon-btn" href="brews.html" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></a>
   </div>
 
-  <form class="field" onsubmit="return false" data-field="add" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting">
+  <form class="field" onsubmit="return false" data-field="add" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
     <div class="add-row">
       <label class="sr-only" for="new-m">New method name</label>
       <input class="input" id="new-m" placeholder="Add a method, e.g. Chemex" aria-describedby="new-m-err">
@@ -108,20 +109,24 @@
     </div>
   </div>
 
-  <ul class="m-list" aria-label="Methods" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting">
+  <ul class="m-list" aria-label="Methods" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
     <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-espresso"/></svg><div class="name"><strong>Espresso</strong><span>9 brews</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename Espresso"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Espresso"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
-    <li class="m-row" data-states="default long-name delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg><div class="name"><strong>Pour Over</strong><span>14 brews</span></div>
+    <li class="m-row" data-states="default long-name delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg><div class="name"><strong>Pour Over</strong><span>14 brews</span></div>
       <div class="actions"><a class="icon-btn" href="?state=renaming" aria-label="Rename Pour Over"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></a><button class="icon-btn del" aria-label="Delete Pour Over"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
     <li class="m-row editing" data-states="renaming"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg>
       <label class="sr-only" for="rename">Rename Pour Over</label>
       <input class="input is-focus" id="rename" value="Pour Over (V60)">
       <button class="btn btn-ghost">Cancel</button><button class="btn btn-primary">Save</button></li>
+    <li class="m-row editing" data-states="rename-brews-loading"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg>
+      <label class="sr-only" for="rename-po">Rename Pour Over</label>
+      <input class="input" id="rename-po" value="Pour Over (V60)" disabled>
+      <a class="btn btn-ghost" href="?state=default">Cancel</a><button class="btn btn-primary" aria-busy="true" aria-disabled="true">Save</button></li>
     <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-french-press"/></svg><div class="name"><strong>French Press</strong><span>4 brews</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename French Press"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete French Press"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
     <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-aeropress"/></svg><div class="name"><strong>AeroPress</strong><span>6 brews</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
-    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error adding rename-row-saving rename-row-error delete-inline-deleting"><svg class="icon" aria-hidden="true"><use href="#i-moka-pot"/></svg><div class="name"><strong>Moka Pot</strong><span>3 brews</span></div>
+    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-moka-pot"/></svg><div class="name"><strong>Moka Pot</strong><span>3 brews</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename Moka Pot"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><a class="icon-btn del" href="?state=delete-reassign" aria-label="Delete Moka Pot"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></a></div></li>
     <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-cold-brew"/></svg><div class="name"><strong>Cold Brew</strong><span>2 brews</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename Cold Brew"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Cold Brew"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
@@ -136,7 +141,7 @@
       <label class="sr-only" for="rename-kw">Rename Kalita Wave</label>
       <input class="input" id="rename-kw" value="Kalita Wave 185" disabled>
       <button class="btn btn-ghost">Cancel</button><button class="btn btn-primary" aria-busy="true" aria-disabled="true">Save</button></li>
-    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding delete-inline-deleting"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Kalita Wave</strong><span>0 brews · added by you</span></div>
+    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Kalita Wave</strong><span>0 brews · added by you</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename Kalita Wave"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><a class="icon-btn del" href="?state=delete-confirm" aria-label="Delete Kalita Wave"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></a></div></li>
     <li class="m-row" data-states="long-name"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong title="ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs">ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs</strong><span>0 brews · added by you</span></div>
       <div class="actions"><button class="icon-btn" aria-label="Rename ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
@@ -149,9 +154,9 @@
     <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Other</strong><span>2 brews</span></div>
       <span class="locked t-caps" title="“Other” can’t be renamed or deleted"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"/></svg>Protected</span></li>
   </ul>
-  <p class="hint" style="margin-top:var(--spacing-md)" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting">“Other” is always available and catches brews from deleted methods.</p>
+  <p class="hint" style="margin-top:var(--spacing-md)" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">“Other” is always available and catches brews from deleted methods.</p>
 
-  <div class="dialog-actions" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting">
+  <div class="dialog-actions" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
     <a class="btn btn-secondary" href="brews.html">Done</a>
   </div>
 
@@ -202,6 +207,7 @@
 </div>
 
 <div class="toast float-shadow" role="status" data-states="added"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>“Chemex” added</div>
+<div class="toast float-shadow" role="status" data-states="delete-load-error"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Couldn’t load the brews of “Moka Pot”. Try again.</div>
 <div class="toast float-shadow" role="status" data-states="gone"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>That method no longer exists. The list has been refreshed.</div>
 
 <script>
@@ -254,6 +260,17 @@
       }
       if (state === 'delete-inline-deleting') { var d = document.getElementById('inline-del'); d.setAttribute('aria-busy', 'true'); d.setAttribute('aria-disabled', 'true'); }
     }
+    if (state === 'rename-brews-loading' || state === 'delete-brews-loading') {
+      // The brews load is in flight: row actions and "+ Add" are blocked; "Cancel", "Done" and × stay enabled.
+      var off = function (el) { el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1'); };
+      document.querySelectorAll('.m-list .actions .icon-btn').forEach(off);
+      off(document.getElementById('new-m-add'));
+      if (state === 'delete-brews-loading') {
+        var t = document.querySelector('[aria-label="Delete Moka Pot"]');
+        t.setAttribute('aria-busy', 'true'); t.removeAttribute('tabindex');
+      }
+    }
+    if (state === 'delete-load-error') document.querySelector('[aria-label="Delete Moka Pot"]').classList.add('is-focus');
     if (state === 'save-error') { var j = document.getElementById('new-m'); j.value = 'Chemex'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
     if (state === 'duplicate') { var i = document.getElementById('new-m'); i.value = 'pour over'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
     if (["rename-saving","deleting","adding","rename-row-saving","delete-inline-deleting"].indexOf(state) > -1) {
