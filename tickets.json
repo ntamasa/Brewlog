@@ -3741,7 +3741,18 @@
           "heading": "R59"
         },
         {
+          "text": "R61: this story builds the rename step’s part (up to “**Given** the same method in the delete step”); the delete step’s part is built by the story “Reassign brews when deleting a method” (BREW-72)."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R61"
+        },
+        {
           "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B4"
         },
         {
           "from": "spec.md",
@@ -3803,7 +3814,9 @@
         "design/screenshots/methods.rename-row-saving.desktop.png",
         "design/screenshots/methods.rename-row-saving.mobile.png",
         "design/screenshots/methods.rename-row-error.desktop.png",
-        "design/screenshots/methods.rename-row-error.mobile.png"
+        "design/screenshots/methods.rename-row-error.mobile.png",
+        "design/screenshots/methods.step-long-name.desktop.png",
+        "design/screenshots/methods.step-long-name.mobile.png"
       ]
     },
     {
@@ -3824,7 +3837,8 @@
           "heading": "Backend"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S17.2",
@@ -3839,7 +3853,8 @@
       ],
       "blockedBy": [
         "S17.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.3",
@@ -3854,6 +3869,82 @@
       ],
       "blockedBy": [
         "S17.2"
+      ],
+      "done": true
+    },
+    {
+      "id": "S17.4",
+      "type": "subtask",
+      "key": "BREW-198",
+      "parent": "S17",
+      "summary": "Fix: Esc in the rename step goes back to the row, also from the dialog container",
+      "description": [
+        {
+          "file": "tickets/S17.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.3"
+      ]
+    },
+    {
+      "id": "S17.5",
+      "type": "subtask",
+      "key": "BREW-199",
+      "parent": "S17",
+      "summary": "Fix: Shared banner-error in helpers.scss, rename step banner per DESIGN.md",
+      "description": [
+        {
+          "file": "tickets/S17.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.4"
+      ]
+    },
+    {
+      "id": "S17.6",
+      "type": "subtask",
+      "key": "BREW-200",
+      "parent": "S17",
+      "summary": "Fix: Test the rename step rows, a 1-brew method and the title focus",
+      "description": [
+        {
+          "file": "tickets/S17.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.5"
+      ]
+    },
+    {
+      "id": "S17.7",
+      "type": "subtask",
+      "key": "BREW-201",
+      "parent": "S17",
+      "summary": "Fix: Rename step actions stacked on phone, no focus ring on its title",
+      "description": [
+        {
+          "file": "tickets/S17.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.6"
+      ]
+    },
+    {
+      "id": "S17.8",
+      "type": "subtask",
+      "key": "BREW-202",
+      "parent": "S17",
+      "summary": "Fix: Long names wrap in the rename step, with E2E",
+      "description": [
+        {
+          "file": "tickets/S17.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.7"
       ]
     },
     {
@@ -3987,7 +4078,18 @@
           "heading": "R60"
         },
         {
+          "text": "R61: this story builds the delete step’s part (from “**Given** the same method in the delete step”); the rename step’s part was built by the story “Confirm renames of methods with brews” (BREW-66)."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R61"
+        },
+        {
           "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B4"
         },
         {
           "from": "spec.md",
@@ -4051,7 +4153,9 @@
         "design/screenshots/methods.delete-load-error.desktop.png",
         "design/screenshots/methods.delete-load-error.mobile.png",
         "design/screenshots/methods.delete-confirm.desktop.png",
-        "design/screenshots/methods.delete-confirm.mobile.png"
+        "design/screenshots/methods.delete-confirm.mobile.png",
+        "design/screenshots/methods.step-long-name.desktop.png",
+        "design/screenshots/methods.step-long-name.mobile.png"
       ]
     },
     {
@@ -4080,6 +4184,21 @@
       ],
       "blockedBy": [
         "S19.1"
+      ]
+    },
+    {
+      "id": "S19.3",
+      "type": "subtask",
+      "key": "BREW-203",
+      "parent": "S19",
+      "summary": "Delete step: Esc on the dialog container, long names and phone layout, E2E",
+      "description": [
+        {
+          "file": "tickets/S19.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S19.2"
       ]
     },
     {
