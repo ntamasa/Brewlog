@@ -74,10 +74,15 @@
       <button
         matButton="filled"
         type="button"
-        [disabled]="methodStore.pending() !== null"
+        [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
         disabledInteractive
         [attr.aria-busy]="methodStore.pending() === 'add' ? 'true' : null"
-        [tabIndex]="methodStore.pending() !== null && methodStore.pending() !== 'add' ? -1 : 0"
+        [tabIndex]="
+          (methodStore.pending() !== null && methodStore.pending() !== 'add') ||
+          brewsLoad() !== null
+            ? -1
+            : 0
+        "
         (click)="add()"
       >
         <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true" />Add
@@ -96,7 +101,9 @@
                 id="rename"
                 #renameInput
                 [value]="method.name"
-                [disabled]="methodStore.pending() === 'row-rename'"
+                [disabled]="
+                  methodStore.pending() === 'row-rename' || brewsLoad()?.kind === 'rename'
+                "
                 [errorStateMatcher]="renameErrorMatcher"
                 (keydown.enter)="saveRename(method.id)"
               />
@@ -119,11 +126,18 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="methodStore.pending() !== null"
+              [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
               disabledInteractive
-              [attr.aria-busy]="methodStore.pending() === 'row-rename' ? 'true' : null"
+              [attr.aria-busy]="
+                methodStore.pending() === 'row-rename' || brewsLoad()?.kind === 'rename'
+                  ? 'true'
+                  : null
+              "
               [tabIndex]="
-                methodStore.pending() !== null && methodStore.pending() !== 'row-rename' ? -1 : 0
+                (methodStore.pending() !== null && methodStore.pending() !== 'row-rename') ||
+                brewsLoad()?.kind === 'delete'
+                  ? -1
+                  : 0
               "
               (click)="saveRename(method.id)"
             >
@@ -148,9 +162,9 @@
                   type="button"
                   [attr.aria-label]="'Rename ' + method.name"
                   [attr.data-rename-id]="method.id"
-                  [disabled]="methodStore.pending() !== null"
+                  [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
                   disabledInteractive
-                  [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+                  [tabIndex]="methodStore.pending() !== null || brewsLoad() !== null ? -1 : 0"
                   (click)="startRename(method.id)"
                 >
                   <mat-icon svgIcon="edit" class="icon" aria-hidden="true" />

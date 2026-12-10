@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -75,6 +76,9 @@ export class MethodsDialog {
     brews: MethodBrew[];
   } | null>(null);
   protected readonly renameStepError = signal(false);
+  // R59: the method whose brews are loading (its row's Save or its trash), null when none
+  protected readonly brewsLoad = signal<{ id: number; kind: 'rename' | 'delete' } | null>(null);
+  private brewsLoadSub: Subscription | undefined;
   protected readonly renamingId = signal<number | null>(null);
   protected readonly renameError = signal<string | null>(null);
   protected readonly renameErrorMatcher: ErrorStateMatcher = {
@@ -115,7 +119,7 @@ export class MethodsDialog {
   }
 
   protected add(): void {
-    if (this.methodStore.pending()) return;
+    if (this.methodStore.pending() || this.brewsLoad()) return;
     this.addError.set(null);
     const value = this.newInput().nativeElement.value;
     const check = checkMethodName(value, this.methodStore.methods(), null);
@@ -140,14 +144,14 @@ export class MethodsDialog {
   }
 
   protected startRename(id: number): void {
-    if (this.methodStore.pending()) return;
+    if (this.methodStore.pending() || this.brewsLoad()) return;
     this.renameError.set(null);
     this.renamingId.set(id);
     this.focusRenameInput();
   }
 
   protected saveRename(id: number): void {
-    if (this.methodStore.pending()) return;
+    if (this.methodStore.pending() || this.brewsLoad()) return;
     this.renameError.set(null);
     const value = this.renameInput()!.nativeElement.value;
     const check = checkMethodName(value, this.methodStore.methods(), id);
@@ -198,16 +202,27 @@ export class MethodsDialog {
     );
   }
 
-  // R33: the brews of a method with brews load before its confirm step opens
+  // R33, R59: the brews of a method with brews load before its confirm step opens
   private loadRenameBrews(method: BrewMethod, newName: string): void {
-    this.methodApi
+    this.brewsLoad.set({ id: method.id, kind: 'rename' });
+    this.brewsLoadSub = this.methodApi
       .brewsOf(method.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (brews) => {
+          this.brewsLoad.set(null);
+          if (brews.length === 0) {
+            this.sendRowRename(method.id, newName);
+            return;
+          }
           this.renameStepError.set(false);
           this.renameStep.set({ method, newName, brews });
           this.view.set('rename');
+        },
+        error: () => {
+          this.brewsLoad.set(null);
+          this.renameError.set(methodNameMessage('NETWORK', null, 'dialog'));
+          this.focusRenameInput();
         },
       });
   }
@@ -231,6 +246,9 @@ export class MethodsDialog {
 
   protected cancelRename(): void {
     if (this.methodStore.pending()) return;
+    // R59: the row's Cancel drops a brews load in flight, so its answer opens no step view
+    this.brewsLoadSub?.unsubscribe();
+    this.brewsLoad.set(null);
     const id = this.renamingId();
     this.renameError.set(null);
     this.renamingId.set(null);
