@@ -725,4 +725,59 @@ test.describe("brew methods", () => {
       await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
     ).toBe(true);
   });
+
+  test("renaming a method with brews lists them in a step view, then renames all of them", async ({
+    page,
+  }) => {
+    const created = await page.request.post("/api/methods", {
+      data: { name: uniqueName("Kalita") },
+    });
+    expect(created.status()).toBe(201);
+    const method = (await created.json()) as { id: number; name: string };
+    const brewNames = [uniqueName("Kalita first"), uniqueName("Kalita second")];
+    for (const name of brewNames) {
+      const brew = await page.request.post("/api/brews", {
+        data: {
+          name,
+          beanName: "Santos",
+          origin: "Brazil",
+          methodId: method.id,
+          roast: "LIGHT",
+          rating: 3,
+          brewDate: "2026-11-01",
+          notes: null,
+        },
+      });
+      expect(brew.status()).toBe(201);
+    }
+    const renamed = `${method.name} V2`;
+
+    const { dialog, host } = await openMethodsDialog(page);
+    await dialog.getByRole("button", { name: `Rename ${method.name}` }).click();
+    await dialog.locator("#rename").fill(renamed);
+    await dialog.locator("#rename").press("Enter");
+
+    const step = host.locator("app-rename-step");
+    await expect(
+      step.getByText("2 brews use this method and will show the new name:"),
+    ).toBeVisible();
+    await expect(step.locator(".rb-row")).toHaveCount(2);
+    await step.getByRole("button", { name: "Rename for all 2 brews" }).click();
+    await expect(page.getByText(`Renamed to “${renamed}”`)).toBeVisible();
+    await expect(host.locator("li.m-row", { hasText: renamed })).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    const search = page.getByPlaceholder("Search brew names");
+    for (const name of brewNames) {
+      await search.fill(name);
+      await expect(
+        page
+          .locator("app-brew-card")
+          .filter({ hasText: name })
+          .filter({ hasText: renamed }),
+      ).toBeVisible();
+    }
+  });
 });

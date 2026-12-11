@@ -1,0 +1,77 @@
+<div class="step-head">
+  <button
+    matIconButton
+    type="button"
+    class="back"
+    aria-label="Back to methods"
+    [disabled]="saving()"
+    disabledInteractive
+    [tabIndex]="saving() ? -1 : 0"
+    (click)="onBack()"
+  >
+    <mat-icon svgIcon="chevron-left" class="icon" aria-hidden="true" />
+  </button>
+  <h2 #title class="t-headline-md" tabindex="-1">
+    Rename “{{ method().name }}” to “{{ newName() }}”?
+  </h2>
+  <button
+    matIconButton
+    type="button"
+    class="close"
+    aria-label="Close"
+    [disabled]="saving()"
+    disabledInteractive
+    [tabIndex]="saving() ? -1 : 0"
+    (click)="onClose()"
+  >
+    <mat-icon svgIcon="close" class="icon" aria-hidden="true" />
+  </button>
+</div>
+
+<p class="lede t-body-sm">{{ lede() }}</p>
+
+<ul class="rb-list" aria-label="Brews that will show the new name">
+  @for (brew of brews(); track brew.id) {
+    <li class="rb-row">
+      <div class="rb-info">
+        <strong>{{ brew.name }}</strong>
+        <span>{{ brew.beanName }} · {{ brew.origin }} · {{ formatDate(brew.brewDate) }}</span>
+      </div>
+    </li>
+  }
+</ul>
+
+@if (error()) {
+  <div class="banner-error" role="alert" tabindex="-1">
+    <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
+    <div><strong>Couldn’t save the method</strong> — Nothing was changed. Try again.</div>
+  </div>
+}
+
+<div class="dialog-actions">
+  <button
+    matButton="outlined"
+    type="button"
+    class="btn-secondary"
+    [disabled]="saving()"
+    disabledInteractive
+    [tabIndex]="saving() ? -1 : 0"
+    (click)="onCancel()"
+  >
+    Cancel
+  </button>
+  <button
+    matButton="filled"
+    type="button"
+    [disabled]="saving()"
+    disabledInteractive
+    [attr.aria-busy]="saving() ? 'true' : null"
+    (click)="onConfirm()"
+  >
+    @if (saving()) {
+      <span class="spinner" aria-hidden="true"></span>Renaming…
+    } @else {
+      {{ primaryLabel() }}
+    }
+  </button>
+</div>

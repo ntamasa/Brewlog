@@ -1,7 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -12,7 +16,7 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { type Mock, vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
-import { BrewMethod } from '../../core/models';
+import { BrewMethod, MethodBrew } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodsDialog } from './methods-dialog';
 
@@ -925,7 +929,498 @@ describe('MethodsDialog', () => {
       expect(renameFieldInvalid()).toBe(false);
       expect(await renameErrors()).toEqual([]);
     });
+
+    describe('rename step: the brews load before the confirm step (R33, R56, R59)', () => {
+      const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+      const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+      const POUR_OVER_V60 = builtIn(2, 'Pour Over (V60)', 'pour-over', 2, 14);
+
+      function brews(count: number): MethodBrew[] {
+        return Array.from({ length: count }, (_, i) => ({
+          id: i + 1,
+          name: `Brew ${i + 1}`,
+          beanName: 'AA Kiambu',
+          origin: 'Kenya',
+          brewDate: '2026-10-01',
+        }));
+      }
+
+      function refMock(): { close: Mock; disableClose: boolean } {
+        return TestBed.inject(MatDialogRef) as unknown as { close: Mock; disableClose: boolean };
+      }
+
+      function stepRoot(): HTMLElement | null {
+        return el().querySelector<HTMLElement>('app-rename-step');
+      }
+
+      function stepButtons(): HTMLButtonElement[] {
+        return Array.from(stepRoot()?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+      }
+
+      function stepButton(label: string): HTMLButtonElement {
+        const button = stepButtons().find((b) => b.textContent.trim() === label);
+        if (!button) {
+          throw new Error(`no "${label}" button in the rename step`);
+        }
+        return button;
+      }
+
+      function stepPrimary(): HTMLButtonElement {
+        const button = stepButtons().find((b) => {
+          const text = b.textContent.trim();
+          return text.startsWith('Rename for ') || text === 'Renaming…';
+        });
+        if (!button) {
+          throw new Error('no primary button in the rename step');
+        }
+        return button;
+      }
+
+      function stepBack(): HTMLButtonElement {
+        return stepRoot()!.querySelector<HTMLButtonElement>(
+          'button[aria-label="Back to methods"]',
+        )!;
+      }
+
+      function stepClose(): HTMLButtonElement {
+        return stepRoot()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      }
+
+      function stepRows(): HTMLElement[] {
+        return Array.from(stepRoot()?.querySelectorAll<HTMLElement>('.rb-list > .rb-row') ?? []);
+      }
+
+      function stepTitle(): string {
+        return stepRoot()?.querySelector('h2')?.textContent.trim() ?? '';
+      }
+
+      function stepLede(): string {
+        return (stepRoot()?.querySelector('.lede')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      }
+
+      function stepBanner(): string {
+        return (stepRoot()?.querySelector('[role="alert"]')?.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      // Pour Over's pencil, the name typed as "Pour Over (V60)", Enter pressed: the brews load
+      async function pressEnterOnPourOver(): Promise<void> {
+        await loadedWith(SEEDED);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        pressEnter(renameInput()!);
+        await settle();
+      }
+
+      // the brews answer, so the step view is open
+      async function openConfirm(count = 14): Promise<void> {
+        await pressEnterOnPourOver();
+        http.expectOne(GET_BREWS_POUR_OVER).flush(brews(count));
+        await settle();
+      }
+
+      it('Enter on a valid rename of a method with brews sends a GET for its brews and no PUT, and the loaded brews set the step view', async () => {
+        await pressEnterOnPourOver();
+
+        const request = http.expectOne(GET_BREWS_POUR_OVER);
+        http.expectNone(PUT_POUR_OVER);
+        request.flush(brews(14));
+        await settle();
+
+        expect(stepTitle()).toBe('Rename “Pour Over” to “Pour Over (V60)”?');
+        expect(stepLede()).toBe('14 brews use this method and will show the new name:');
+        expect(stepRows()).toHaveLength(14);
+        expect(stepPrimary().textContent.trim()).toBe('Rename for all 14 brews');
+      });
+
+      it('"Rename for all 14 brews" sends the PUT and shows "Renaming…"; the renamed list toasts, reloads the journal and focuses the pencil', async () => {
+        await openConfirm();
+
+        stepPrimary().click();
+        await settle();
+        const put = http.expectOne(PUT_POUR_OVER);
+        expect(put.request.body).toEqual({ name: 'Pour Over (V60)' });
+        expect(stepPrimary().textContent.trim()).toBe('Renaming…');
+        put.flush(POUR_OVER_V60);
+        await settle();
+
+        expect(toaster.show).toHaveBeenCalledWith('Renamed to “Pour Over (V60)”');
+        expect(rowFor('Pour Over (V60)')).toBeTruthy();
+        expect(
+          rowFor('Pour Over (V60)').querySelector('mat-icon')?.getAttribute('data-mat-icon-name'),
+        ).toBe('pour-over');
+        http.expectOne((r) => r.method === 'GET' && r.url === '/api/brews');
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(pencil('Pour Over (V60)'));
+      });
+
+      it('one brew reads "1 brew uses this method…" and "Rename for 1 brew"', async () => {
+        await pressEnterOnPourOver();
+        http.expectOne(GET_BREWS_POUR_OVER).flush(brews(1));
+        await settle();
+
+        expect(stepLede()).toBe('1 brew uses this method and will show the new name:');
+        expect(stepRows()).toHaveLength(1);
+        expect(stepPrimary().textContent.trim()).toBe('Rename for 1 brew');
+      });
+
+      it('the loaded list is the truth: 13 brews read 13 and "Rename for all 13 brews", though the row showed 14', async () => {
+        await pressEnterOnPourOver();
+        http.expectOne(GET_BREWS_POUR_OVER).flush(brews(13));
+        await settle();
+
+        expect(stepLede()).toBe('13 brews use this method and will show the new name:');
+        expect(stepRows()).toHaveLength(13);
+        expect(stepPrimary().textContent.trim()).toBe('Rename for all 13 brews');
+      });
+
+      it.each(['Cancel', 'Back to methods', 'Escape'])(
+        'leaving the step with %s shows the list with "Pour Over (V60)" kept and focused, and sends no PUT',
+        async (how) => {
+          await openConfirm();
+
+          if (how === 'Escape') {
+            stepRoot()!.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+            );
+          } else if (how === 'Cancel') {
+            stepButton('Cancel').click();
+          } else {
+            stepBack().click();
+          }
+          await settle();
+          await fixture.whenStable();
+
+          expect(stepRoot()).toBeNull();
+          expect(renameInput()!.value).toBe('Pour Over (V60)');
+          expect(document.activeElement).toBe(renameInput());
+          http.expectNone(PUT_POUR_OVER);
+        },
+      );
+
+      it('a PUT that fails with 503 shows the banner in the step view, and the primary sends the PUT again', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        http
+          .expectOne(PUT_POUR_OVER)
+          .flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle();
+
+        expect(stepBanner()).toContain(
+          'Couldn’t save the method — Nothing was changed. Try again.',
+        );
+
+        stepPrimary().click();
+        await settle();
+        http.expectOne(PUT_POUR_OVER);
+      });
+
+      it('while "Renaming…" runs, it is busy with one spinner, and Cancel, back and × are blocked', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        http.expectOne(PUT_POUR_OVER);
+
+        const busy = stepPrimary();
+        expect(busy.textContent.trim()).toBe('Renaming…');
+        expect(busy.getAttribute('aria-busy')).toBe('true');
+        expect(busy.getAttribute('aria-disabled')).toBe('true');
+        expect(busy.hasAttribute('disabled')).toBe(false);
+        expect(stepRoot()!.querySelectorAll('span.spinner[aria-hidden="true"]')).toHaveLength(1);
+        for (const blocked of [stepButton('Cancel'), stepBack(), stepClose()]) {
+          expect(blocked.getAttribute('aria-disabled')).toBe('true');
+          expect(blocked.getAttribute('tabindex')).toBe('-1');
+          expect(blocked.hasAttribute('aria-busy')).toBe(false);
+        }
+      });
+
+      it('a second click on "Renaming…" sends no second PUT', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        stepPrimary().click();
+        await settle();
+
+        http.expectOne(PUT_POUR_OVER);
+      });
+
+      it('after the PUT answers 503, the primary reads "Rename for all 14 brews" unbusy and Cancel, back and × are unblocked', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        http
+          .expectOne(PUT_POUR_OVER)
+          .flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle();
+
+        const primary = stepPrimary();
+        expect(primary.textContent.trim()).toBe('Rename for all 14 brews');
+        expect(primary.hasAttribute('aria-busy')).toBe(false);
+        expect(primary.getAttribute('aria-disabled')).not.toBe('true');
+        for (const free of [stepButton('Cancel'), stepBack(), stepClose()]) {
+          expect(free.getAttribute('aria-disabled')).not.toBe('true');
+        }
+      });
+
+      it('while the PUT is open, Cancel, back, × and Escape change nothing: the step stays, the dialog stays open, and the PUT still answers 200', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        const put = http.expectOne(PUT_POUR_OVER);
+
+        stepButton('Cancel').click();
+        stepBack().click();
+        stepClose().click();
+        stepRoot()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+
+        expect(stepPrimary().textContent.trim()).toBe('Renaming…');
+        expect(refMock().close).not.toHaveBeenCalled();
+
+        put.flush(POUR_OVER_V60);
+        await settle();
+        expect(rowFor('Pour Over (V60)')).toBeTruthy();
+      });
+
+      describe('rename brews load: busy, blocked, dropped, empty and failed (R59, B30)', () => {
+        const POST = { method: 'POST', url: '/api/methods' };
+
+        function addInput(): HTMLInputElement {
+          return el().querySelector<HTMLInputElement>('#new-m')!;
+        }
+
+        function addButtonEl(): HTMLButtonElement {
+          return el().querySelector<HTMLButtonElement>('[data-field="add"] button')!;
+        }
+
+        function isBlocked(button: HTMLElement): boolean {
+          return button.getAttribute('aria-disabled') === 'true';
+        }
+
+        it('while the brews load: one GET, no PUT, #rename disabled, row Save busy with its own label, "+ Add" and every pencil blocked, row Cancel, Done and × free', async () => {
+          await pressEnterOnPourOver();
+          http.expectOne(GET_BREWS_POUR_OVER);
+          http.expectNone(PUT_POUR_OVER);
+
+          expect(renameInput()!.disabled).toBe(true);
+          expect(renameInput()!.value).toBe('Pour Over (V60)');
+          const save = renameButton('Save');
+          expect(save.textContent.trim()).toBe('Save');
+          expect(save.getAttribute('aria-busy')).toBe('true');
+          expect(isBlocked(save)).toBe(true);
+          expect(save.querySelector('span.spinner')).toBeNull();
+          expect(isBlocked(addButtonEl())).toBe(true);
+          expect(addButtonEl().getAttribute('tabindex')).toBe('-1');
+          expect(pencils().length).toBeGreaterThan(0);
+          for (const pencil of pencils()) {
+            expect(isBlocked(pencil)).toBe(true);
+            expect(pencil.getAttribute('tabindex')).toBe('-1');
+          }
+          for (const free of [renameButton('Cancel'), namedButton('Done'), closeX()]) {
+            expect(free.hasAttribute('aria-disabled')).toBe(false);
+          }
+        });
+
+        it('a GET that answers no brews renames at once with the row PUT and opens no step view', async () => {
+          await pressEnterOnPourOver();
+          http.expectOne(GET_BREWS_POUR_OVER).flush([]);
+          await settle();
+
+          expect(stepRoot()).toBeNull();
+          const put = http.expectOne(PUT_POUR_OVER);
+          expect(put.request.body).toEqual({ name: 'Pour Over (V60)' });
+          expect(renameButton('Save').getAttribute('aria-busy')).toBe('true');
+
+          put.flush(POUR_OVER_V60);
+          await settle();
+          expect(toaster.show).toHaveBeenCalledWith('Renamed to “Pour Over (V60)”');
+          expect(rowFor('Pour Over (V60)')).toBeTruthy();
+        });
+
+        it('when the brews answer, busy and blocked end: after the step view "Cancel", "+ Add", the pencils, row Save and #rename are free again', async () => {
+          await openConfirm();
+
+          stepButton('Cancel').click();
+          await settle();
+
+          expect(isBlocked(renameButton('Save'))).toBe(false);
+          expect(isBlocked(addButtonEl())).toBe(false);
+          for (const pencil of pencils()) {
+            expect(isBlocked(pencil)).toBe(false);
+          }
+          expect(renameInput()!.disabled).toBe(false);
+        });
+
+        it('while the brews load, a second Enter or a click on row Save sends no second GET, a pencil opens no other row, and "+ Add" sends no POST', async () => {
+          await pressEnterOnPourOver();
+          http.expectOne(GET_BREWS_POUR_OVER);
+
+          pressEnter(renameInput()!);
+          renameButton('Save').click();
+          await settle();
+          http.expectNone(GET_BREWS_POUR_OVER);
+          http.expectNone(PUT_POUR_OVER);
+
+          el().querySelector<HTMLButtonElement>('button[aria-label="Rename Espresso"]')!.click();
+          await settle();
+          expect(el().querySelectorAll('li.m-row.editing')).toHaveLength(1);
+          expect(renameInput()!.value).toBe('Pour Over (V60)');
+
+          addInput().value = 'Chemex';
+          addButtonEl().click();
+          await settle();
+          http.expectNone(POST);
+        });
+
+        it.each([
+          [
+            'a 503',
+            (request: TestRequest) =>
+              request.flush(null, { status: 503, statusText: 'Service Unavailable' }),
+          ],
+          ['a network error', (request: TestRequest) => request.error(new ProgressEvent('error'))],
+        ])(
+          'a failed brews load (%s) opens no step view, sends no PUT, shows the row error with the row free and focused, and Enter asks again',
+          async (_, fail) => {
+            await pressEnterOnPourOver();
+            fail(http.expectOne(GET_BREWS_POUR_OVER));
+            await settle();
+
+            expect(stepRoot()).toBeNull();
+            http.expectNone(PUT_POUR_OVER);
+            expect(await renameErrors()).toEqual(['Couldn’t save the method. Try again.']);
+            expect(renameFieldInvalid()).toBe(true);
+            expect(renameInput()!.disabled).toBe(false);
+            expect(renameInput()!.value).toBe('Pour Over (V60)');
+            await fixture.whenStable();
+            expect(document.activeElement).toBe(renameInput());
+            expect(isBlocked(addButtonEl())).toBe(false);
+            for (const pencil of pencils()) {
+              expect(isBlocked(pencil)).toBe(false);
+            }
+
+            pressEnter(renameInput()!);
+            await settle();
+            http.expectOne(GET_BREWS_POUR_OVER);
+          },
+        );
+
+        it('the row "Cancel" cancels the GET, keeps "Pour Over" unchanged, focuses its pencil and opens no step view', async () => {
+          await pressEnterOnPourOver();
+          const request = http.expectOne(GET_BREWS_POUR_OVER);
+
+          renameButton('Cancel').click();
+          await settle();
+          await fixture.whenStable();
+
+          expect(request.cancelled).toBe(true);
+          expect(renameRow()).toBeNull();
+          expect(rowFor('Pour Over')).toBeTruthy();
+          expect(stepRoot()).toBeNull();
+          http.expectNone(PUT_POUR_OVER);
+          expect(document.activeElement).toBe(pencil('Pour Over'));
+        });
+      });
+    });
   });
+});
+
+describe('MethodsDialog opened with MatDialog rename brews load (R59, R56, B26)', () => {
+  let http: HttpTestingController;
+  const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+  const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  // opens the dialog with Pour Over's rename in flight: its brews are loading
+  async function openPourOverLoading(): Promise<{
+    closed: ReturnType<typeof vi.fn>;
+    request: TestRequest;
+  }> {
+    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
+      width: '560px',
+      autoFocus: '[cdkFocusInitial]',
+    });
+    const closed = vi.fn();
+    ref.afterClosed().subscribe(closed);
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/methods' }).flush(SEEDED);
+    await settle();
+
+    document
+      .querySelector<HTMLButtonElement>(
+        'mat-dialog-container button[aria-label="Rename Pour Over"]',
+      )!
+      .click();
+    await settle();
+    const input = document.querySelector<HTMLInputElement>('mat-dialog-container #rename')!;
+    input.value = 'Pour Over (V60)';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+
+    return { closed, request: http.expectOne(GET_BREWS_POUR_OVER) };
+  }
+
+  it.each([
+    [
+      'Done',
+      () =>
+        document
+          .querySelector<HTMLButtonElement>('mat-dialog-container .dialog-foot button')!
+          .click(),
+    ],
+    [
+      '×',
+      () =>
+        document
+          .querySelector<HTMLButtonElement>('mat-dialog-container button[aria-label="Close"]')!
+          .click(),
+    ],
+    [
+      'Esc',
+      () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+        Object.defineProperty(event, 'keyCode', { value: 27 });
+        document.querySelector<HTMLElement>('mat-dialog-container')!.dispatchEvent(event);
+      },
+    ],
+  ])(
+    '%s during the brews load closes the dialog, cancels the GET and sends no PUT',
+    async (_, close) => {
+      const { closed, request } = await openPourOverLoading();
+
+      close();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(request.cancelled).toBe(true);
+      http.expectNone(PUT_POUR_OVER);
+    },
+  );
 });
 
 describe('MethodsDialog opened with MatDialog', () => {

@@ -1,168 +1,195 @@
-<div class="dialog-head">
-  <div>
-    <h2 class="t-headline-md">Brew methods</h2>
-    <p class="lede t-body-sm">
-      Renaming updates every brew that uses the method. Deleting moves those brews to “Other”, or to
-      a method you choose.
-    </p>
-  </div>
-  <button
-    matIconButton
-    type="button"
-    class="close"
-    aria-label="Close"
-    cdkFocusInitial
-    [disabled]="methodStore.pending() !== null"
-    disabledInteractive
-    [tabIndex]="methodStore.pending() !== null ? -1 : 0"
-    (click)="close()"
-  >
-    <mat-icon svgIcon="close" class="icon" aria-hidden="true" />
-  </button>
-</div>
-
-@if (loadFailed()) {
-  <div class="banner-error" role="alert">
-    <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
-    <div>
-      <strong>We couldn’t load your methods</strong>
-      The Brewlog server didn’t respond. Check that the backend is running, then try again.
-      <div>
-        <button
-          matButton="filled"
-          type="button"
-          [disabled]="methodStore.status() === 'loading'"
-          disabledInteractive
-          [attr.aria-busy]="methodStore.status() === 'loading' ? 'true' : null"
-          (click)="retry()"
-        >
-          <mat-icon svgIcon="refresh" class="icon icon-sm" aria-hidden="true" />Try again
-        </button>
-      </div>
-    </div>
-  </div>
+@if (view() === 'rename' && renameStep(); as step) {
+  <app-rename-step
+    [method]="step.method"
+    [newName]="step.newName"
+    [brews]="step.brews"
+    [saving]="methodStore.pending() === 'step-rename'"
+    [error]="renameStepError()"
+    (confirm)="confirmStepRename()"
+    (cancelled)="cancelStepRename()"
+    (closeDialog)="close()"
+  />
 } @else {
-  <form class="add-row" data-field="add" (submit)="$event.preventDefault(); add()">
-    <label class="sr-only" for="new-m">New method name</label>
-    <mat-form-field>
-      <input
-        matInput
-        id="new-m"
-        #newInput
-        placeholder="Add a method, e.g. Chemex"
-        [disabled]="methodStore.pending() === 'add'"
-        [errorStateMatcher]="addErrorMatcher"
-      />
-      @if (addError(); as message) {
-        <mat-error class="field-error"
-          ><mat-icon svgIcon="alert" aria-hidden="true" />{{ message }}</mat-error
-        >
-      }
-    </mat-form-field>
+  <div class="dialog-head">
+    <div>
+      <h2 class="t-headline-md">Brew methods</h2>
+      <p class="lede t-body-sm">
+        Renaming updates every brew that uses the method. Deleting moves those brews to “Other”, or
+        to a method you choose.
+      </p>
+    </div>
     <button
-      matButton="filled"
+      matIconButton
       type="button"
+      class="close"
+      aria-label="Close"
+      cdkFocusInitial
       [disabled]="methodStore.pending() !== null"
       disabledInteractive
-      [attr.aria-busy]="methodStore.pending() === 'add' ? 'true' : null"
-      [tabIndex]="methodStore.pending() !== null && methodStore.pending() !== 'add' ? -1 : 0"
-      (click)="add()"
+      [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+      (click)="close()"
     >
-      <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true" />Add
+      <mat-icon svgIcon="close" class="icon" aria-hidden="true" />
     </button>
-  </form>
+  </div>
 
-  <ul class="m-list" aria-label="Methods">
-    @for (method of ordered(); track method.id) {
-      @if (renamingId() === method.id) {
-        <li class="m-row editing">
-          <app-method-icon [iconKey]="method.iconKey" />
-          <label class="sr-only" for="rename">Rename {{ method.name }}</label>
-          <mat-form-field>
-            <input
-              matInput
-              id="rename"
-              #renameInput
-              [value]="method.name"
-              [disabled]="methodStore.pending() === 'row-rename'"
-              [errorStateMatcher]="renameErrorMatcher"
-              (keydown.enter)="saveRename(method.id)"
-            />
-            @if (renameError(); as message) {
-              <mat-error class="field-error"
-                ><mat-icon svgIcon="alert" aria-hidden="true" />{{ message }}</mat-error
-              >
-            }
-          </mat-form-field>
-          <button
-            matButton="text"
-            type="button"
-            [disabled]="methodStore.pending() !== null"
-            disabledInteractive
-            [tabIndex]="methodStore.pending() !== null ? -1 : 0"
-            (click)="cancelRename()"
-          >
-            Cancel
-          </button>
+  @if (loadFailed()) {
+    <div class="banner-error" role="alert">
+      <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
+      <div>
+        <strong>We couldn’t load your methods</strong>
+        The Brewlog server didn’t respond. Check that the backend is running, then try again.
+        <div>
           <button
             matButton="filled"
             type="button"
-            [disabled]="methodStore.pending() !== null"
+            [disabled]="methodStore.status() === 'loading'"
             disabledInteractive
-            [attr.aria-busy]="methodStore.pending() === 'row-rename' ? 'true' : null"
-            [tabIndex]="
-              methodStore.pending() !== null && methodStore.pending() !== 'row-rename' ? -1 : 0
-            "
-            (click)="saveRename(method.id)"
+            [attr.aria-busy]="methodStore.status() === 'loading' ? 'true' : null"
+            (click)="retry()"
           >
-            Save
+            <mat-icon svgIcon="refresh" class="icon icon-sm" aria-hidden="true" />Try again
           </button>
-        </li>
-      } @else {
-        <li class="m-row" [class.highlight]="method.id === highlightId()">
-          <app-method-icon [iconKey]="method.iconKey" />
-          <div class="name">
-            <strong [title]="method.name">{{ method.name }}</strong>
-            <span>{{ countText(method) }}</span>
-          </div>
-          @if (method.protected) {
-            <span class="locked t-caps" matTooltip="“Other” can’t be renamed or deleted">
-              <mat-icon svgIcon="lock" class="icon icon-sm" aria-hidden="true" />PROTECTED
-            </span>
-          } @else {
-            <div class="actions">
-              <button
-                matIconButton
-                type="button"
-                [attr.aria-label]="'Rename ' + method.name"
-                [attr.data-rename-id]="method.id"
-                [disabled]="methodStore.pending() !== null"
-                disabledInteractive
-                [tabIndex]="methodStore.pending() !== null ? -1 : 0"
-                (click)="startRename(method.id)"
-              >
-                <mat-icon svgIcon="edit" class="icon" aria-hidden="true" />
-              </button>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <form class="add-row" data-field="add" (submit)="$event.preventDefault(); add()">
+      <label class="sr-only" for="new-m">New method name</label>
+      <mat-form-field>
+        <input
+          matInput
+          id="new-m"
+          #newInput
+          placeholder="Add a method, e.g. Chemex"
+          [disabled]="methodStore.pending() === 'add'"
+          [errorStateMatcher]="addErrorMatcher"
+        />
+        @if (addError(); as message) {
+          <mat-error class="field-error"
+            ><mat-icon svgIcon="alert" aria-hidden="true" />{{ message }}</mat-error
+          >
+        }
+      </mat-form-field>
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
+        disabledInteractive
+        [attr.aria-busy]="methodStore.pending() === 'add' ? 'true' : null"
+        [tabIndex]="
+          (methodStore.pending() !== null && methodStore.pending() !== 'add') ||
+          brewsLoad() !== null
+            ? -1
+            : 0
+        "
+        (click)="add()"
+      >
+        <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true" />Add
+      </button>
+    </form>
+
+    <ul class="m-list" aria-label="Methods">
+      @for (method of ordered(); track method.id) {
+        @if (renamingId() === method.id) {
+          <li class="m-row editing">
+            <app-method-icon [iconKey]="method.iconKey" />
+            <label class="sr-only" for="rename">Rename {{ method.name }}</label>
+            <mat-form-field>
+              <input
+                matInput
+                id="rename"
+                #renameInput
+                [value]="method.name"
+                [disabled]="
+                  methodStore.pending() === 'row-rename' || brewsLoad()?.kind === 'rename'
+                "
+                [errorStateMatcher]="renameErrorMatcher"
+                (keydown.enter)="saveRename(method.id)"
+              />
+              @if (renameError(); as message) {
+                <mat-error class="field-error"
+                  ><mat-icon svgIcon="alert" aria-hidden="true" />{{ message }}</mat-error
+                >
+              }
+            </mat-form-field>
+            <button
+              matButton="text"
+              type="button"
+              [disabled]="methodStore.pending() !== null"
+              disabledInteractive
+              [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+              (click)="cancelRename()"
+            >
+              Cancel
+            </button>
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
+              disabledInteractive
+              [attr.aria-busy]="
+                methodStore.pending() === 'row-rename' || brewsLoad()?.kind === 'rename'
+                  ? 'true'
+                  : null
+              "
+              [tabIndex]="
+                (methodStore.pending() !== null && methodStore.pending() !== 'row-rename') ||
+                brewsLoad()?.kind === 'delete'
+                  ? -1
+                  : 0
+              "
+              (click)="saveRename(method.id)"
+            >
+              Save
+            </button>
+          </li>
+        } @else {
+          <li class="m-row" [class.highlight]="method.id === highlightId()">
+            <app-method-icon [iconKey]="method.iconKey" />
+            <div class="name">
+              <strong [title]="method.name">{{ method.name }}</strong>
+              <span>{{ countText(method) }}</span>
             </div>
-          }
-        </li>
+            @if (method.protected) {
+              <span class="locked t-caps" matTooltip="“Other” can’t be renamed or deleted">
+                <mat-icon svgIcon="lock" class="icon icon-sm" aria-hidden="true" />PROTECTED
+              </span>
+            } @else {
+              <div class="actions">
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.aria-label]="'Rename ' + method.name"
+                  [attr.data-rename-id]="method.id"
+                  [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
+                  disabledInteractive
+                  [tabIndex]="methodStore.pending() !== null || brewsLoad() !== null ? -1 : 0"
+                  (click)="startRename(method.id)"
+                >
+                  <mat-icon svgIcon="edit" class="icon" aria-hidden="true" />
+                </button>
+              </div>
+            }
+          </li>
+        }
       }
-    }
-  </ul>
+    </ul>
 
-  <p class="hint">“Other” is always available and catches brews from deleted methods.</p>
+    <p class="hint">“Other” is always available and catches brews from deleted methods.</p>
+  }
+
+  <div class="dialog-foot">
+    <button
+      matButton="outlined"
+      type="button"
+      class="btn-secondary"
+      [disabled]="methodStore.pending() !== null"
+      disabledInteractive
+      [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+      (click)="close()"
+    >
+      Done
+    </button>
+  </div>
 }
-
-<div class="dialog-foot">
-  <button
-    matButton="outlined"
-    type="button"
-    class="btn-secondary"
-    [disabled]="methodStore.pending() !== null"
-    disabledInteractive
-    [tabIndex]="methodStore.pending() !== null ? -1 : 0"
-    (click)="close()"
-  >
-    Done
-  </button>
-</div>
