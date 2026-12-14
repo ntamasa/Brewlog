@@ -998,12 +998,6 @@ describe('MethodsDialog', () => {
         return (stepRoot()?.querySelector('.lede')?.textContent ?? '').replace(/\s+/g, ' ').trim();
       }
 
-      function stepBanner(): string {
-        return (stepRoot()?.querySelector('[role="alert"]')?.textContent ?? '')
-          .replace(/\s+/g, ' ')
-          .trim();
-      }
-
       // Pour Over's pencil, the name typed as "Pour Over (V60)", Enter pressed: the brews load
       async function pressEnterOnPourOver(): Promise<void> {
         await loadedWith(SEEDED);

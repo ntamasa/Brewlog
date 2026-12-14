@@ -78,12 +78,23 @@
   margin-top: var(--spacing-md);
   padding: var(--spacing-md);
   background: var(--color-error-soft);
+  color: var(--color-error);
+  border-radius: var(--radius-sm);
+  border-left: 2px solid var(--color-error);
+  font-size: var(--text-body-sm);
 }
 
 .banner-error .icon {
   width: 16px;
   height: 16px;
   flex: none;
+}
+
+.banner-error strong {
+  display: block;
+  font-size: var(--text-label-md);
+  font-weight: var(--font-weight-title-md);
+  margin-bottom: var(--spacing-xxs);
 }
 
 .dialog-actions {
