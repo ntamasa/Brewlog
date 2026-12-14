@@ -1186,6 +1186,67 @@ describe('MethodsDialog', () => {
         expect(rowFor('Pour Over (V60)')).toBeTruthy();
       });
 
+      it('the step rows show the name, then "Bean · Origin · date" with the date as "1 Nov 2026", in the order the API sends them', async () => {
+        await pressEnterOnPourOver();
+        http.expectOne(GET_BREWS_POUR_OVER).flush([
+          {
+            id: 31,
+            name: 'Sunday Moka',
+            beanName: 'Santos',
+            origin: 'Brazil',
+            brewDate: '2026-11-01',
+          },
+          {
+            id: 30,
+            name: 'Kenyan Morning',
+            beanName: 'AA Kiambu',
+            origin: 'Kenya',
+            brewDate: '2026-10-28',
+          },
+          {
+            id: 12,
+            name: 'Yirga Light',
+            beanName: 'Kochere',
+            origin: 'Ethiopia',
+            brewDate: '2026-09-05',
+          },
+        ]);
+        await settle();
+
+        const rows = stepRows();
+        expect(rows.map((row) => row.querySelector('.rb-info strong')!.textContent.trim())).toEqual(
+          ['Sunday Moka', 'Kenyan Morning', 'Yirga Light'],
+        );
+        expect(rows.map((row) => row.querySelector('.rb-info span')!.textContent.trim())).toEqual([
+          'Santos · Brazil · 1 Nov 2026',
+          'AA Kiambu · Kenya · 28 Oct 2026',
+          'Kochere · Ethiopia · 5 Sep 2026',
+        ]);
+      });
+
+      it('a method with exactly 1 brew opens the step view after its brews load, with no PUT', async () => {
+        await loadedWith(SEEDED);
+        pencil('Espresso')!.click();
+        await settle();
+        typeRename('Espresso Bar');
+        pressEnter(renameInput()!);
+        await settle();
+
+        http.expectOne({ method: 'GET', url: '/api/methods/1/brews' }).flush(brews(1));
+        await settle();
+
+        http.expectNone({ method: 'PUT', url: '/api/methods/1' });
+        expect(stepTitle()).toBe('Rename “Espresso” to “Espresso Bar”?');
+        expect(stepLede()).toBe('1 brew uses this method and will show the new name:');
+        expect(stepPrimary().textContent.trim()).toBe('Rename for 1 brew');
+      });
+
+      it('entering the step view moves focus to its title', async () => {
+        await openConfirm();
+
+        expect(document.activeElement).toBe(stepRoot()!.querySelector('h2'));
+      });
+
       describe('rename brews load: busy, blocked, dropped, empty and failed (R59, B30)', () => {
         const POST = { method: 'POST', url: '/api/methods' };
 

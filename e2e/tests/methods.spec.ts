@@ -736,21 +736,32 @@ test.describe("brew methods", () => {
     });
     expect(created.status()).toBe(201);
     const method = (await created.json()) as { id: number; name: string };
-    const brewNames = [uniqueName("Kalita first"), uniqueName("Kalita second")];
-    for (const name of brewNames) {
-      const brew = await page.request.post("/api/brews", {
+    const brews = [
+      {
+        name: uniqueName("Kalita first"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-10-28",
+      },
+      {
+        name: uniqueName("Kalita second"),
+        beanName: "Kochere",
+        origin: "Ethiopia",
+        brewDate: "2026-11-01",
+      },
+    ];
+    const brewNames = brews.map((brew) => brew.name);
+    for (const brew of brews) {
+      const response = await page.request.post("/api/brews", {
         data: {
-          name,
-          beanName: "Santos",
-          origin: "Brazil",
+          ...brew,
           methodId: method.id,
           roast: "LIGHT",
           rating: 3,
-          brewDate: "2026-11-01",
           notes: null,
         },
       });
-      expect(brew.status()).toBe(201);
+      expect(response.status()).toBe(201);
     }
     const renamed = `${method.name} V2`;
 
@@ -764,6 +775,14 @@ test.describe("brew methods", () => {
       step.getByText("2 brews use this method and will show the new name:"),
     ).toBeVisible();
     await expect(step.locator(".rb-row")).toHaveCount(2);
+    await expect(step.locator(".rb-row .rb-info strong")).toHaveText([
+      brewNames[1],
+      brewNames[0],
+    ]);
+    await expect(step.locator(".rb-row .rb-info span")).toHaveText([
+      "Kochere · Ethiopia · 1 Nov 2026",
+      "Santos · Brazil · 28 Oct 2026",
+    ]);
     await step.getByRole("button", { name: "Rename for all 2 brews" }).click();
     await expect(page.getByText(`Renamed to “${renamed}”`)).toBeVisible();
     await expect(host.locator("li.m-row", { hasText: renamed })).toBeVisible();
