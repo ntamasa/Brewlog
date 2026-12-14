@@ -783,6 +783,51 @@ test.describe("brew methods", () => {
     }
   });
 
+  test("the rename step's error banner has the banner-error look", async ({
+    page,
+  }) => {
+    const m = uniqueName("Origami");
+    const { id } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Origami brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    await page.route(`**/api/methods/${id}`, async (route) => {
+      if (route.request().method() === "PUT") {
+        await route.fulfill({ status: 503, body: "" });
+      } else {
+        await route.continue();
+      }
+    });
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const banner = step.locator(".banner-error");
+    await expect(banner).toHaveCount(0);
+
+    await step.getByRole("button", { name: "Rename for 1 brew" }).click();
+
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS("color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("background-color", "rgb(247, 227, 223)");
+    await expect(banner).toHaveCSS("font-size", "13px");
+    await expect(banner).toHaveCSS("border-top-left-radius", "2px");
+    await expect(banner).toHaveCSS("border-bottom-right-radius", "2px");
+    await expect(banner).toHaveCSS("border-left-width", "2px");
+    await expect(banner).toHaveCSS("border-left-style", "solid");
+    await expect(banner).toHaveCSS("border-left-color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("border-top-width", "0px");
+    await expect(banner).toHaveCSS("margin-top", "16px");
+    await expect(banner.locator("strong")).toHaveCSS("display", "block");
+    await expect(banner.locator("strong")).toHaveText(
+      "Couldn’t save the method",
+    );
+    const icon = await banner.locator("mat-icon").boundingBox();
+    expect(icon?.width).toBe(16);
+    expect(icon?.height).toBe(16);
+  });
+
   test("Esc after a click on the rename step's text goes back to the rename row and keeps the dialog open", async ({
     page,
   }) => {

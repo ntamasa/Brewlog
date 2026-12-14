@@ -1109,9 +1109,16 @@ describe('MethodsDialog', () => {
           .flush(null, { status: 503, statusText: 'Service Unavailable' });
         await settle();
 
-        expect(stepBanner()).toContain(
-          'Couldn’t save the method — Nothing was changed. Try again.',
-        );
+        const alert = stepRoot()!.querySelector<HTMLElement>('[role="alert"]')!;
+        expect(alert.querySelector('strong')?.textContent).toBe('Couldn’t save the method');
+        const body = alert.querySelector('div')!;
+        expect(
+          Array.from(body.childNodes)
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent!.trim())
+            .join(''),
+        ).toBe('Nothing was changed. Try again.');
+        expect(alert.textContent).not.toContain('—');
 
         stepPrimary().click();
         await settle();
