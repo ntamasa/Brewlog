@@ -4807,6 +4807,22 @@
       ],
       "blockedBy": [
         "S27.1"
+      ],
+      "done": true
+    },
+    {
+      "id": "S27.3",
+      "type": "subtask",
+      "key": "BREW-207",
+      "parent": "S27",
+      "summary": "Fix: frontend lockfile resolves css-what to 8.1.0 and minimatch to 11.0.13, so npm audit passes",
+      "description": [
+        {
+          "file": "tickets/S27.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S27.2"
       ]
     }
   ]
