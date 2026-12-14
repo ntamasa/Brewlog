@@ -4791,7 +4791,23 @@
           "file": "tickets/S27.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
+    },
+    {
+      "id": "S27.2",
+      "type": "subtask",
+      "key": "BREW-206",
+      "parent": "S27",
+      "summary": "Fix: brew detail at most the viewport height minus 64 px, its content scrolls so Delete and Edit brew stay reachable",
+      "description": [
+        {
+          "file": "tickets/S27.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S27.1"
+      ]
     }
   ]
 }
