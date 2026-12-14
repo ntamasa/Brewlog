@@ -3892,7 +3892,7 @@
       "type": "subtask",
       "key": "BREW-199",
       "parent": "S17",
-      "summary": "Fix: Shared banner-error in helpers.scss, rename step banner per DESIGN.md",
+      "summary": "Fix: Rename step error banner per DESIGN.md banner-error, title and body lines",
       "description": [
         {
           "file": "tickets/S17.5.md"
@@ -4191,7 +4191,7 @@
       "type": "subtask",
       "key": "BREW-203",
       "parent": "S19",
-      "summary": "Delete step: Esc on the dialog container, long names and phone layout, E2E",
+      "summary": "Delete step: Esc on the dialog container, long names, phone layout and banner look, E2E",
       "description": [
         {
           "file": "tickets/S19.3.md"
