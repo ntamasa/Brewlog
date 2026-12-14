@@ -802,6 +802,78 @@ test.describe("brew methods", () => {
     }
   });
 
+  test("the rename step's actions sit side by side on desktop and stack with the primary on top on phone", async ({
+    page,
+  }, testInfo) => {
+    const m = uniqueName("Chemex step");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Chemex brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const actions = step.locator(".dialog-actions");
+    const cancel = step.getByRole("button", { name: "Cancel", exact: true });
+    const primary = step.getByRole("button", { name: "Rename for 1 brew" });
+
+    if (testInfo.project.name === "phone") {
+      await expect
+        .poll(async () => {
+          const a = await actions.boundingBox();
+          const c = await cancel.boundingBox();
+          const p = await primary.boundingBox();
+          if (!a || !c || !p) return false;
+          return (
+            p.y + p.height <= c.y &&
+            Math.abs(p.x - a.x) <= 1 &&
+            Math.abs(c.x - a.x) <= 1 &&
+            Math.abs(p.width - a.width) <= 1 &&
+            Math.abs(c.width - a.width) <= 1
+          );
+        })
+        .toBe(true);
+    } else {
+      await expect
+        .poll(async () => {
+          const a = await actions.boundingBox();
+          const c = await cancel.boundingBox();
+          const p = await primary.boundingBox();
+          if (!a || !c || !p) return false;
+          return (
+            Math.abs(c.y - p.y) <= 1 &&
+            c.x + c.width <= p.x &&
+            Math.abs(p.x + p.width - (a.x + a.width)) <= 1
+          );
+        })
+        .toBe(true);
+    }
+  });
+
+  test("the rename step's title takes focus without a focus ring", async ({
+    page,
+  }) => {
+    const m = uniqueName("Chemex title");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Chemex title brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const title = step.locator("h2");
+
+    await expect(title).toBeFocused();
+    expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true,
+    );
+    await expect(title).toHaveCSS("outline-style", "none");
+  });
+
   test("the rename step's error banner has the banner-error look", async ({
     page,
   }) => {
