@@ -112,6 +112,7 @@ export class MethodsDialog {
     effect(() => {
       this.ref.disableClose = this.methodStore.pending() !== null;
     });
+    this.listenForStepEscape();
   }
 
   protected countText(method: BrewMethod): string {
@@ -197,6 +198,31 @@ export class MethodsDialog {
           input.value = step.newName;
           input.focus();
         }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private cancelStep(): void {
+    if (this.view() === 'rename') this.cancelStepRename();
+  }
+
+  // R33: Esc in the rename step is its Cancel. Inside the step, RenameStep's host handler
+  // stops it; this catches the Esc that starts on the dialog container itself.
+  private listenForStepEscape(): void {
+    afterNextRender(
+      () => {
+        const container = this.host.nativeElement.closest('mat-dialog-container');
+        if (!container) return; // created without MatDialog
+        const onKeydown = (event: Event) => {
+          if ((event as KeyboardEvent).key !== 'Escape' || this.view() === 'list') return;
+          event.stopPropagation(); // MatDialog must not close the dialog
+          event.preventDefault();
+          if (this.methodStore.pending()) return; // R56: Esc does nothing while "Renaming…"
+          this.cancelStep();
+        };
+        container.addEventListener('keydown', onKeydown);
+        this.destroyRef.onDestroy(() => container.removeEventListener('keydown', onKeydown));
       },
       { injector: this.injector },
     );
