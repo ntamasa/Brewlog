@@ -103,3 +103,17 @@
   gap: var(--spacing-sm);
   margin-top: var(--spacing-lg);
 }
+
+h2[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 767px) {
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .dialog-actions .mat-mdc-button-base {
+    width: 100%;
+  }
+}
