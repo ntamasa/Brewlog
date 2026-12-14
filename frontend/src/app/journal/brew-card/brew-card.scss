@@ -43,6 +43,8 @@
 
 // the name covers the whole card, so a click anywhere on it opens the detail
 .stretched-link {
+  display: block;
+  width: 100%;
   font: inherit;
   color: inherit;
   background: none;
@@ -50,6 +52,15 @@
   padding: 0;
   text-align: inherit;
   cursor: pointer;
+}
+
+.name-text,
+.origin-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .stretched-link::after {
