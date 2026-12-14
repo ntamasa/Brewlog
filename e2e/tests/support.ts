@@ -19,6 +19,49 @@ export async function openMethodsDialog(page: Page) {
   };
 }
 
+export async function createMethodWithBrews(
+  page: Page,
+  methodName: string,
+  brews: { name: string; beanName: string; origin: string; brewDate: string }[],
+): Promise<{ id: number; name: string; brewIds: number[] }> {
+  const created = await page.request.post("/api/methods", {
+    data: { name: methodName },
+  });
+  expect(created.status()).toBe(201);
+  const method = (await created.json()) as { id: number; name: string };
+  const brewIds: number[] = [];
+  for (const brew of brews) {
+    const response = await page.request.post("/api/brews", {
+      data: {
+        ...brew,
+        methodId: method.id,
+        roast: "LIGHT",
+        rating: 3,
+        notes: null,
+      },
+    });
+    expect(response.status()).toBe(201);
+    brewIds.push(((await response.json()) as { id: number }).id);
+  }
+  return { id: method.id, name: method.name, brewIds };
+}
+
+export async function openRenameStep(
+  page: Page,
+  methodName: string,
+  newName: string,
+) {
+  const { dialog, host } = await openMethodsDialog(page);
+  await dialog
+    .getByRole("button", { name: `Rename ${methodName}`, exact: true })
+    .click();
+  await dialog.locator("#rename").fill(newName);
+  await dialog.locator("#rename").press("Enter");
+  const step = host.locator("app-rename-step");
+  await expect(step).toBeVisible();
+  return { dialog, host, step };
+}
+
 export async function ensureLongNameMethod(page: Page): Promise<number> {
   const listed = await page.request.get("/api/methods");
   expect(listed.status()).toBe(200);

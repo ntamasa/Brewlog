@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import {
+  createMethodWithBrews,
   ensureLongNameMethod,
   LONG_NAME,
   openMethodsDialog,
+  openRenameStep,
   uniqueName,
 } from "./support";
 
@@ -779,5 +781,52 @@ test.describe("brew methods", () => {
           .filter({ hasText: renamed }),
       ).toBeVisible();
     }
+  });
+
+  test("Esc after a click on the rename step's text goes back to the rename row and keeps the dialog open", async ({
+    page,
+  }) => {
+    const m = uniqueName("Clever");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Clever brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+
+    await step.locator(".lede").click();
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(step).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(host.locator("#rename")).toBeFocused();
+    await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
+  });
+
+  test("Esc on the rename step's title goes back to the rename row and keeps the dialog open", async ({
+    page,
+  }) => {
+    const m = uniqueName("Clever");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Clever brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+
+    await expect(step.locator("h2")).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(step).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(host.locator("#rename")).toBeFocused();
+    await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
   });
 });

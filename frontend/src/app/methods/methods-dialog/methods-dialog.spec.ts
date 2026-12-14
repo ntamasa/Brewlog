@@ -1899,4 +1899,101 @@ describe('MethodsDialog opened with MatDialog', () => {
       await vi.waitFor(() => expect(closed).toHaveBeenCalled());
     });
   });
+
+  describe('rename step Esc (R33, R56)', () => {
+    const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+    const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+
+    // opens Pour Over's rename step: "Pour Over (V60)" typed, Enter, its 14 brews loaded
+    async function openPourOverStep(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+      const opened = await openLoaded();
+      document
+        .querySelector<HTMLButtonElement>(
+          'mat-dialog-container button[aria-label="Rename Pour Over"]',
+        )!
+        .click();
+      await settle();
+      const input = document.querySelector<HTMLInputElement>('mat-dialog-container #rename')!;
+      input.value = 'Pour Over (V60)';
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await settle();
+      http.expectOne(GET_BREWS_POUR_OVER).flush(
+        Array.from({ length: 14 }, (_, index) => ({
+          id: index + 1,
+          name: `Brew ${index + 1}`,
+          beanName: 'AA Kiambu',
+          origin: 'Kenya',
+          brewDate: '2026-10-01',
+        })),
+      );
+      await settle();
+      return opened;
+    }
+
+    function stepRoot(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('mat-dialog-container app-rename-step');
+    }
+
+    async function expectBackToRow(closed: ReturnType<typeof vi.fn>): Promise<void> {
+      expect(stepRoot()).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      const input = document.querySelector<HTMLInputElement>('mat-dialog-container #rename')!;
+      expect(input.value).toBe('Pour Over (V60)');
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.activeElement).toBe(input);
+      http.expectNone(PUT_POUR_OVER);
+    }
+
+    it('Esc on the dialog container goes back to the rename row, keeps the dialog open and sends no PUT', async () => {
+      const { closed } = await openPourOverStep();
+
+      pressEscape(dialogContainer());
+      await settle();
+
+      await expectBackToRow(closed);
+    });
+
+    it('Esc on the step title goes back to the rename row, keeps the dialog open and sends no PUT', async () => {
+      const { closed } = await openPourOverStep();
+
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      await expectBackToRow(closed);
+    });
+
+    it('while "Renaming…" is shown, Esc on the container and on the title does nothing', async () => {
+      const { closed } = await openPourOverStep();
+      buttonNamed('Rename for all 14 brews')!.click();
+      await settle();
+
+      pressEscape(dialogContainer());
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      expect(dialogContainer()!.textContent).toContain('Renaming…');
+      expect(closed).not.toHaveBeenCalled();
+      http.expectOne(PUT_POUR_OVER).flush({
+        id: 2,
+        name: 'Pour Over (V60)',
+        iconKey: 'pour-over',
+        predefined: true,
+        protected: false,
+        position: 2,
+        brewCount: 14,
+      });
+      await settle();
+      expect(rows().some((row) => row.textContent?.includes('Pour Over (V60)'))).toBe(true);
+    });
+
+    it('Esc on the container in the list view closes the dialog', async () => {
+      const { closed } = await openLoaded();
+
+      pressEscape(dialogContainer());
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    });
+  });
 });
