@@ -11,6 +11,7 @@
 .step-head h2 {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .step-head .back {
@@ -59,6 +60,8 @@
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
 }
 
 .rb-info strong {
