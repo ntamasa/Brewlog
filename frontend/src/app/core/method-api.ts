@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { BrewMethod, MethodBrew, Reassignment } from './models';
+import { BrewMethod, DeleteMethodResponse, MethodBrew, Reassignment } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class MethodApi {
@@ -23,8 +23,8 @@ export class MethodApi {
     return this.http.get<MethodBrew[]>(`/api/methods/${id}/brews`);
   }
 
-  delete(id: number, reassignments: Reassignment[]): Observable<{ reassignedBrewCount: number }> {
-    return this.http.post<{ reassignedBrewCount: number }>(`/api/methods/${id}/delete`, {
+  delete(id: number, reassignments: Reassignment[]): Observable<DeleteMethodResponse> {
+    return this.http.post<DeleteMethodResponse>(`/api/methods/${id}/delete`, {
       reassignments,
     });
   }

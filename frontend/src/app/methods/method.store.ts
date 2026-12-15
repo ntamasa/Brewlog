@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { Observable, defer, finalize, tap } from 'rxjs';
 import { MethodApi } from '../core/method-api';
-import { BrewMethod, Reassignment } from '../core/models';
+import { BrewMethod, DeleteMethodResponse, Reassignment } from '../core/models';
 
 export type MethodPending =
   'add' | 'quick-add' | 'row-rename' | 'step-rename' | 'inline-delete' | 'step-delete';
@@ -56,7 +56,7 @@ export const MethodStore = signalStore(
         id: number,
         reassignments: Reassignment[],
         from: 'inline-delete' | 'step-delete',
-      ): Observable<{ reassignedBrewCount: number }> {
+      ): Observable<DeleteMethodResponse> {
         return defer(() => {
           patchState(store, { pending: from });
           return api.delete(id, reassignments);

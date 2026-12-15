@@ -35,6 +35,10 @@ export interface Reassignment {
   methodId: number;
 }
 
+export interface DeleteMethodResponse {
+  reassignedBrewCount: number;
+}
+
 export interface MethodBrew {
   id: number;
   name: string;
