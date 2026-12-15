@@ -65,6 +65,9 @@ export class MethodsDialog {
   private readonly newMatInput = viewChild('newInput', { read: MatInput });
   private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
   private readonly renameMatInput = viewChild('renameInput', { read: MatInput });
+  private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
+  // R34: set by a successful inline delete; the title takes focus once the list has reloaded
+  private readonly focusTitleAfterLoad = signal(false);
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
@@ -118,6 +121,13 @@ export class MethodsDialog {
     effect(() => {
       this.ref.disableClose = this.methodStore.pending() !== null;
     });
+    // R34: remove's tap() sets status to 'loading' before the flag is set, so the effect first
+    // sees 'loading' and focuses the title on the answer of GET /api/methods
+    effect(() => {
+      if (!this.focusTitleAfterLoad() || this.methodStore.status() === 'loading') return;
+      this.focusTitleAfterLoad.set(false);
+      afterNextRender(() => this.dialogTitle()?.nativeElement.focus(), { injector: this.injector });
+    });
     this.listenForStepEscape();
   }
 
@@ -160,10 +170,13 @@ export class MethodsDialog {
     this.confirmingDeleteId.set(method.id);
   }
 
+  // R34, R56: a blocked Keep returns before any focus move
   protected keepDelete(): void {
     if (this.methodStore.pending()) return;
+    const id = this.confirmingDeleteId();
     this.deleteError.set(null);
     this.confirmingDeleteId.set(null);
+    if (id !== null) this.focusTrash(id);
   }
 
   // R34: "Delete method" of a method without brews; the toast says only that it was deleted
@@ -174,6 +187,7 @@ export class MethodsDialog {
         this.confirmingDeleteId.set(null);
         this.deleteError.set(null);
         this.toaster.show(`“${method.name}” deleted`);
+        this.focusTitleAfterLoad.set(true);
       },
       error: (error: unknown) => {
         // a method that is already gone does nothing here (R38 is BREW-75)
@@ -353,6 +367,17 @@ export class MethodsDialog {
       () =>
         this.host.nativeElement
           .querySelector<HTMLButtonElement>(`button[data-rename-id="${id}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  // R34: the row's trash, found by id as focusPencil finds the pencil
+  private focusTrash(id: number): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>(`button[data-delete-id="${id}"]`)
           ?.focus(),
       { injector: this.injector },
     );

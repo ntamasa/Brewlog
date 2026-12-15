@@ -29,6 +29,11 @@
   outline-offset: 2px;
 }
 
+// R34, R38: the title takes focus after a delete or a gone answer, and shows no ring
+h2[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 .lede {
   color: var(--color-on-surface-muted);
   margin-top: var(--spacing-xs);
