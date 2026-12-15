@@ -1707,6 +1707,32 @@ describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
     expect(buttonNamed('Keep')).toBeDefined();
   });
 
+  it('the panel bolds its question and keeps the confirm text (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+
+    await openPanel('Kalita Wave');
+
+    const strongs = el().querySelectorAll('li.delete-confirm p strong');
+    expect(strongs).toHaveLength(1);
+    expect(strongs[0].textContent.trim()).toBe('Delete “Kalita Wave”?');
+    expect(strongs[0].textContent).not.toContain('No brews');
+    const firstParagraph = el().querySelector('li.delete-confirm p')!;
+    expect((firstParagraph.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(PANEL_TEXT);
+  });
+
+  it('Keep is the outlined secondary button and Delete method the danger button (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+
+    const keep = buttonNamed('Keep')!;
+    const del = buttonNamed('Delete method')!;
+    expect(keep.classList).toContain('btn-secondary');
+    expect(keep.classList).toContain('mat-mdc-outlined-button');
+    expect(keep.classList).not.toContain('mat-mdc-button');
+    expect(del.classList).toContain('btn-danger');
+    expect(del.classList).toContain('mat-mdc-unelevated-button');
+  });
+
   it('Delete method sends one POST with no reassignments, removes the row and toasts it (R34)', async () => {
     await loadedWith([...SEEDED, KALITA]);
     await openPanel('Kalita Wave');

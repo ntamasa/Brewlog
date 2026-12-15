@@ -449,6 +449,70 @@ test.describe("brew methods", () => {
     }
   });
 
+  test("the inline delete panel is a full-bleed band with Keep and Delete method, each half its width on phone", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName("Kalita panel");
+    const created = await page.request.post("/api/methods", {
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      const phone = testInfo.project.name === "phone";
+      const { dialog } = await openMethodsDialog(page);
+      await dialog
+        .getByRole("button", { name: "Delete " + name, exact: true })
+        .click();
+      const panel = dialog.locator("li.delete-confirm");
+      const list = dialog.locator("ul.m-list");
+      const keep = panel.getByRole("button", { name: "Keep", exact: true });
+      const del = panel.getByRole("button", {
+        name: "Delete method",
+        exact: true,
+      });
+      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+      async function band(): Promise<boolean> {
+        const [p, l, k, d] = await Promise.all([
+          panel.boundingBox(),
+          list.boundingBox(),
+          keep.boundingBox(),
+          del.boundingBox(),
+        ]);
+        if (!p || !l || !k || !d) return false;
+        const edge = phone ? 24 : 16;
+        const sameLine = near(k.y, d.y);
+        const gapOk = near(k.x + k.width + 8, d.x);
+        const bandOk =
+          near(p.x, l.x - edge) &&
+          near(p.width, l.width + 2 * edge) &&
+          near(d.x + d.width, p.x + p.width - edge) &&
+          sameLine &&
+          gapOk;
+        if (!phone) return bandOk;
+        return bandOk && near(k.x, p.x + edge) && near(k.width, d.width);
+      }
+
+      await expect.poll(band).toBe(true);
+      await expect(panel).toHaveCSS("border-bottom-width", "1px");
+
+      const [k, d] = await Promise.all([keep.boundingBox(), del.boundingBox()]);
+      if (!phone) {
+        expect(k!.width + 20).toBeLessThan(d!.width);
+      }
+      expect(
+        await surface.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
   test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
     page,
   }, testInfo) => {
