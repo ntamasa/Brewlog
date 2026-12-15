@@ -3825,7 +3825,8 @@
         "design/screenshots/brew-detail.long-name.desktop_deprecated.png",
         "design/screenshots/brews.long-name.mobile_deprecated.png",
         "design/screenshots/brew-detail.long-name.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.1",
@@ -3987,7 +3988,8 @@
       ],
       "blockedBy": [
         "S17.10"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.8",
@@ -4003,7 +4005,8 @@
       "blockedBy": [
         "S17.10",
         "S17.11"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.9",
@@ -4018,7 +4021,8 @@
       ],
       "blockedBy": [
         "S17.8"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S18",
