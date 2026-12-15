@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MethodApi } from './method-api';
-import { BrewMethod } from './models';
+import { BrewMethod, MethodBrew } from './models';
 
 const AEROPRESS: BrewMethod = {
   id: 4,
@@ -128,6 +128,56 @@ describe('MethodApi.rename', () => {
 
     expect(failure).toBeInstanceOf(HttpErrorResponse);
     expect((failure as HttpErrorResponse).status).toBe(400);
+    expect(result).toBeUndefined();
+  });
+});
+
+describe('MethodApi.brewsOf', () => {
+  let api: MethodApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(MethodApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends a GET to /api/methods/{id}/brews and emits the brews of the method', () => {
+    const BREW: MethodBrew = {
+      id: 3,
+      name: 'Morning pour',
+      beanName: 'AA Kiambu',
+      origin: 'Kenya',
+      brewDate: '2026-10-01',
+    };
+    let result: MethodBrew[] | undefined;
+    api.brewsOf(2).subscribe((brews) => (result = brews));
+
+    const req = http.expectOne('/api/methods/2/brews');
+    expect(req.request.method).toBe('GET');
+    req.flush([BREW]);
+
+    expect(result).toEqual([BREW]);
+  });
+
+  it('on a 503, errors and emits no brews', () => {
+    let result: MethodBrew[] | undefined;
+    let failure: unknown;
+    api.brewsOf(2).subscribe({
+      next: (brews) => (result = brews),
+      error: (err) => (failure = err),
+    });
+
+    http
+      .expectOne('/api/methods/2/brews')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect((failure as HttpErrorResponse).status).toBe(503);
     expect(result).toBeUndefined();
   });
 });

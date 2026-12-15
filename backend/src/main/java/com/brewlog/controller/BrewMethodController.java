@@ -1,5 +1,6 @@
 package com.brewlog.controller;
 
+import com.brewlog.dto.MethodBrewResponse;
 import com.brewlog.dto.MethodRequest;
 import com.brewlog.dto.MethodResponse;
 import com.brewlog.service.BrewMethodService;
@@ -25,6 +26,11 @@ public class BrewMethodController {
     @GetMapping
     public List<MethodResponse> list() {
         return brewMethodService.list();
+    }
+
+    @GetMapping("/{id}/brews")
+    public List<MethodBrewResponse> brews(@PathVariable long id) {
+        return brewMethodService.brewsOf(id);
     }
 
     @PostMapping

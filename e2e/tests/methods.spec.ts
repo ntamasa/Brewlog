@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import {
+  createMethodWithBrews,
   ensureLongNameMethod,
   LONG_NAME,
   openMethodsDialog,
+  openRenameStep,
   uniqueName,
 } from "./support";
 
@@ -454,6 +456,16 @@ test.describe("brew methods", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
     await page.setViewportSize({ width: 1440, height: 1600 });
+    // the dialog sees only the 7 seeded methods, whatever earlier runs added
+    await page.route("**/api/methods", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const methods: { predefined: boolean }[] = await response.json();
+      await route.fulfill({
+        response,
+        json: methods.filter((m) => m.predefined),
+      });
+    });
     const { dialog } = await openMethodsDialog(page);
     const surface = dialog.locator(".mat-mdc-dialog-surface");
 
@@ -724,5 +736,310 @@ test.describe("brew methods", () => {
     expect(
       await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
     ).toBe(true);
+  });
+
+  test("renaming a method with brews lists them in a step view, then renames all of them", async ({
+    page,
+  }) => {
+    const created = await page.request.post("/api/methods", {
+      data: { name: uniqueName("Kalita") },
+    });
+    expect(created.status()).toBe(201);
+    const method = (await created.json()) as { id: number; name: string };
+    const brews = [
+      {
+        name: uniqueName("Kalita first"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-10-28",
+      },
+      {
+        name: uniqueName("Kalita second"),
+        beanName: "Kochere",
+        origin: "Ethiopia",
+        brewDate: "2026-11-01",
+      },
+    ];
+    const brewNames = brews.map((brew) => brew.name);
+    for (const brew of brews) {
+      const response = await page.request.post("/api/brews", {
+        data: {
+          ...brew,
+          methodId: method.id,
+          roast: "LIGHT",
+          rating: 3,
+          notes: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+    }
+    const renamed = `${method.name} V2`;
+
+    const { dialog, host } = await openMethodsDialog(page);
+    await dialog.getByRole("button", { name: `Rename ${method.name}` }).click();
+    await dialog.locator("#rename").fill(renamed);
+    await dialog.locator("#rename").press("Enter");
+
+    const step = host.locator("app-rename-step");
+    await expect(
+      step.getByText("2 brews use this method and will show the new name:"),
+    ).toBeVisible();
+    await expect(step.locator(".rb-row")).toHaveCount(2);
+    await expect(step.locator(".rb-row .rb-info strong")).toHaveText([
+      brewNames[1],
+      brewNames[0],
+    ]);
+    await expect(step.locator(".rb-row .rb-info span")).toHaveText([
+      "Kochere · Ethiopia · 1 Nov 2026",
+      "Santos · Brazil · 28 Oct 2026",
+    ]);
+    await step.getByRole("button", { name: "Rename for all 2 brews" }).click();
+    await expect(page.getByText(`Renamed to “${renamed}”`)).toBeVisible();
+    await expect(host.locator("li.m-row", { hasText: renamed })).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    const search = page.getByPlaceholder("Search brew names");
+    for (const name of brewNames) {
+      await search.fill(name);
+      await expect(
+        page
+          .locator("app-brew-card")
+          .filter({ hasText: name })
+          .filter({ hasText: renamed }),
+      ).toBeVisible();
+    }
+  });
+
+  test("the rename step's actions sit side by side on desktop and stack with the primary on top on phone", async ({
+    page,
+  }, testInfo) => {
+    const m = uniqueName("Chemex step");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Chemex brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const actions = step.locator(".dialog-actions");
+    const cancel = step.getByRole("button", { name: "Cancel", exact: true });
+    const primary = step.getByRole("button", { name: "Rename for 1 brew" });
+
+    if (testInfo.project.name === "phone") {
+      await expect
+        .poll(async () => {
+          const a = await actions.boundingBox();
+          const c = await cancel.boundingBox();
+          const p = await primary.boundingBox();
+          if (!a || !c || !p) return false;
+          return (
+            p.y + p.height <= c.y &&
+            Math.abs(p.x - a.x) <= 1 &&
+            Math.abs(c.x - a.x) <= 1 &&
+            Math.abs(p.width - a.width) <= 1 &&
+            Math.abs(c.width - a.width) <= 1
+          );
+        })
+        .toBe(true);
+    } else {
+      await expect
+        .poll(async () => {
+          const a = await actions.boundingBox();
+          const c = await cancel.boundingBox();
+          const p = await primary.boundingBox();
+          if (!a || !c || !p) return false;
+          return (
+            Math.abs(c.y - p.y) <= 1 &&
+            c.x + c.width <= p.x &&
+            Math.abs(p.x + p.width - (a.x + a.width)) <= 1
+          );
+        })
+        .toBe(true);
+    }
+  });
+
+  test("the rename step's title takes focus without a focus ring", async ({
+    page,
+  }) => {
+    const m = uniqueName("Chemex title");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Chemex title brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const title = step.locator("h2");
+
+    await expect(title).toBeFocused();
+    expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true,
+    );
+    await expect(title).toHaveCSS("outline-style", "none");
+  });
+
+  test("the rename step's error banner has the banner-error look", async ({
+    page,
+  }) => {
+    const m = uniqueName("Origami");
+    const { id } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Origami brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    await page.route(`**/api/methods/${id}`, async (route) => {
+      if (route.request().method() === "PUT") {
+        await route.fulfill({ status: 503, body: "" });
+      } else {
+        await route.continue();
+      }
+    });
+    const { step } = await openRenameStep(page, m, `${m} V2`);
+    const banner = step.locator(".banner-error");
+    await expect(banner).toHaveCount(0);
+
+    await step.getByRole("button", { name: "Rename for 1 brew" }).click();
+
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS("color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("background-color", "rgb(247, 227, 223)");
+    await expect(banner).toHaveCSS("font-size", "13px");
+    await expect(banner).toHaveCSS("border-top-left-radius", "2px");
+    await expect(banner).toHaveCSS("border-bottom-right-radius", "2px");
+    await expect(banner).toHaveCSS("border-left-width", "2px");
+    await expect(banner).toHaveCSS("border-left-style", "solid");
+    await expect(banner).toHaveCSS("border-left-color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("border-top-width", "0px");
+    await expect(banner).toHaveCSS("margin-top", "16px");
+    await expect(banner.locator("strong")).toHaveCSS("display", "block");
+    await expect(banner.locator("strong")).toHaveText(
+      "Couldn’t save the method",
+    );
+    const icon = await banner.locator("mat-icon").boundingBox();
+    expect(icon?.width).toBe(16);
+    expect(icon?.height).toBe(16);
+  });
+
+  test("Esc after a click on the rename step's text goes back to the rename row and keeps the dialog open", async ({
+    page,
+  }) => {
+    const m = uniqueName("Clever");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Clever brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+
+    await step.locator(".lede").click();
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(step).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(host.locator("#rename")).toBeFocused();
+    await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
+  });
+
+  test("Esc on the rename step's title goes back to the rename row and keeps the dialog open", async ({
+    page,
+  }) => {
+    const m = uniqueName("Clever");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Clever brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+
+    await expect(step.locator("h2")).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await expect(step).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(host.locator("#rename")).toBeFocused();
+    await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
+  });
+
+  test("long names wrap in the method step views", async ({ page }) => {
+    const run = Date.now().toString(36);
+    const oldName = ("LongStep" + run).padEnd(50, "x");
+    const newName = ("LongNew" + run).padEnd(50, "x");
+    const brewName = ("LongStep" + run).padEnd(100, "x");
+    const { brewIds } = await createMethodWithBrews(page, oldName, [
+      {
+        name: brewName,
+        beanName: "Kiambu AA",
+        origin: "Kenya",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    try {
+      const { dialog, step } = await openRenameStep(page, oldName, newName);
+      const title = step.locator("h2");
+      const close = step.getByRole("button", { name: "Close" });
+      const row = step.locator(".rb-row").first();
+      const name = row.locator(".rb-info strong");
+      const line = row.locator(".rb-info span");
+      const list = step.locator(".rb-list");
+      const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+      await expect(title).toHaveText(`Rename “${oldName}” to “${newName}”?`);
+      await expect(name).toHaveText(brewName);
+      await expect(line).toHaveText("Kiambu AA · Kenya · 1 Nov 2026");
+
+      await expect
+        .poll(async () => {
+          const titleBox = await title.boundingBox();
+          const closeBox = await close.boundingBox();
+          const nameBox = await name.boundingBox();
+          if (!titleBox || !closeBox || !nameBox) return false;
+          const titleLineHeight = await title.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          const nameLineHeight = await name.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          return (
+            titleBox.height >= 2 * titleLineHeight &&
+            titleBox.x + titleBox.width <= closeBox.x &&
+            nameBox.height >= 2 * nameLineHeight
+          );
+        })
+        .toBe(true);
+
+      for (const locator of [title, name, line]) {
+        expect(
+          await locator.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+      expect(
+        await list.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+      expect(
+        await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+
+      await step.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(step).toHaveCount(0);
+    } finally {
+      const deleted = await page.request.delete(`/api/brews/${brewIds[0]}`);
+      expect(deleted.status()).toBe(204);
+    }
   });
 });

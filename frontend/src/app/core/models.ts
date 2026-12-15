@@ -30,6 +30,14 @@ export interface BrewMethod {
   brewCount: number;
 }
 
+export interface MethodBrew {
+  id: number;
+  name: string;
+  beanName: string;
+  origin: string;
+  brewDate: string;
+}
+
 export interface BrewPage {
   items: Brew[];
   page: number;

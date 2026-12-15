@@ -4,6 +4,7 @@ import com.brewlog.entity.Brew;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +17,8 @@ public interface BrewRepository extends JpaRepository<Brew, Long>, JpaSpecificat
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     List<Brew> findByMethodId(long methodId);
+
+    List<Brew> findByMethodId(long methodId, Sort sort);
 
     long countByMethodId(long methodId);
 
