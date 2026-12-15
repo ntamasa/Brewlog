@@ -1,5 +1,7 @@
 package com.brewlog.service;
 
+import com.brewlog.dto.DeleteMethodRequest;
+import com.brewlog.dto.DeleteMethodResponse;
 import com.brewlog.dto.FieldErrorDto;
 import com.brewlog.dto.MethodBrewResponse;
 import com.brewlog.dto.MethodRequest;
@@ -63,6 +65,11 @@ public class BrewMethodService {
                 .map(b ->
                         new MethodBrewResponse(b.getId(), b.getName(), b.getBeanName(), b.getOrigin(), b.getBrewDate()))
                 .toList();
+    }
+
+    @Transactional
+    public DeleteMethodResponse delete(long id, DeleteMethodRequest request) {
+        throw new UnsupportedOperationException("BREW-70: not implemented");
     }
 
     private String validateName(String name, Long selfId) {
