@@ -4183,6 +4183,22 @@
       ],
       "blockedBy": [
         "S18.3"
+      ],
+      "done": true
+    },
+    {
+      "id": "S18.5",
+      "type": "subtask",
+      "key": "BREW-213",
+      "parent": "S18",
+      "summary": "Fix: Keep focuses the row's trash, an inline delete focuses the dialog title once the list has reloaded",
+      "description": [
+        {
+          "file": "tickets/S18.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S18.4"
       ]
     },
     {
@@ -4316,6 +4332,21 @@
       ]
     },
     {
+      "id": "S19.4",
+      "type": "subtask",
+      "key": "BREW-214",
+      "parent": "S19",
+      "summary": "Delete step: focus on the trash after Keep method, back or Esc, on the dialog title after a delete",
+      "description": [
+        {
+          "file": "tickets/S19.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S19.2"
+      ]
+    },
+    {
       "id": "S19.3",
       "type": "subtask",
       "key": "BREW-203",
@@ -4327,7 +4358,7 @@
         }
       ],
       "blockedBy": [
-        "S19.2"
+        "S19.4"
       ]
     },
     {
