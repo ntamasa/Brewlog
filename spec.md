@@ -71,7 +71,7 @@ Method names are unique ignoring case (so no custom method can be called "other"
 A rename changes the method on every brew that uses it. If at least 1 brew uses the method, the user first confirms in a step view listing those brews; declining changes nothing. With 0 brews the rename saves directly. (from grilling; replaces the intent's unconfirmed rename)
 
 ### B14 — Deleting a method
-Deleting a method moves each of its brews to a method the user picks per brew, "Other" by default; brews left untouched move to "Other". A method with 0 brews is deleted after a simple confirmation. The delete toast always says "reassigned". (from grilling; extends the intent's "reassign to Other")
+Deleting a method moves each of its brews to a method the user picks per brew, "Other" by default; brews left untouched move to "Other". A method with 0 brews is deleted after a simple confirmation. When brews moved, the delete toast says how many were "reassigned" and never names where they went; when the method had 0 brews, it says only that the method was deleted. (from grilling; extends the intent's "reassign to Other")
 
 ### B15 — Stale method deletions
 When a method is deleted, a chosen target that no longer exists sends the brew to "Other". A listed brew that no longer exists or no longer uses the method is ignored. A brew of the method that wasn't listed goes to "Other". The delete always succeeds and reports the number of brews actually moved. (from grilling)
@@ -321,7 +321,7 @@ Applies to `POST /api/brews` and `PATCH /api/brews/{id}` alike. The body's keys 
 - **Screens:** `methods` (rename-brews-loading, rename-confirm, rename-row-saving, rename-row-error, gone)
 
 ### R34 — Delete a method without brews
-**Given** "Kalita Wave" with 0 brews, **when** the user clicks its trash icon, **then** the inline panel reads "Delete “Kalita Wave”? No brews use it. This can’t be undone.". "Delete method" sends `POST /api/methods/{id}/delete` with `{"reassignments": []}`, which returns 200 `{"reassignedBrewCount": 0}`. The row disappears and the toast "“Kalita Wave” deleted" shows. "Keep" closes the panel. A network or 5xx failure shows "Couldn’t delete the method. Try again." in the panel.
+**Given** "Kalita Wave" with 0 brews, **when** the user clicks its trash icon, **then** the inline panel reads "Delete “Kalita Wave”? No brews use it. This can’t be undone.". "Delete method" sends `POST /api/methods/{id}/delete` with `{"reassignments": []}`, which returns 200 `{"reassignedBrewCount": 0}`. The row disappears and the toast "“Kalita Wave” deleted" shows. "Keep" closes the panel. Any failure other than a 404 `METHOD_NOT_FOUND` (R38), i.e. a network error, a 5xx, or any other 4xx such as 400, 409, 415 or 422, shows "Couldn’t delete the method. Try again." in the panel; the row stays and nothing changes (from grilling).
 - **Rules:** B14
 - **Screens:** `methods` (delete-confirm, delete-error)
 
