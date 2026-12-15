@@ -456,6 +456,16 @@ test.describe("brew methods", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
     await page.setViewportSize({ width: 1440, height: 1600 });
+    // the dialog sees only the 7 seeded methods, whatever earlier runs added
+    await page.route("**/api/methods", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const methods: { predefined: boolean }[] = await response.json();
+      await route.fulfill({
+        response,
+        json: methods.filter((m) => m.predefined),
+      });
+    });
     const { dialog } = await openMethodsDialog(page);
     const surface = dialog.locator(".mat-mdc-dialog-surface");
 
