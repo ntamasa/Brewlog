@@ -3953,6 +3953,21 @@
       ]
     },
     {
+      "id": "S17.9",
+      "type": "subtask",
+      "key": "BREW-208",
+      "parent": "S17",
+      "summary": "Fix: One cancel() for back, Cancel and Esc in the rename step",
+      "description": [
+        {
+          "file": "tickets/S17.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.8"
+      ]
+    },
+    {
       "id": "S18",
       "type": "story",
       "key": "BREW-69",
@@ -4823,7 +4838,8 @@
       ],
       "blockedBy": [
         "S27.2"
-      ]
+      ],
+      "done": true
     }
   ]
 }
