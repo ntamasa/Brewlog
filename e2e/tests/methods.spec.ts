@@ -13,31 +13,44 @@ test.describe("brew methods", () => {
     page,
   }) => {
     const name = uniqueName("Chemex");
-    await page.goto("/journal");
-    await expect(
-      page.getByRole("heading", { name: "Your brews" }),
-    ).toBeVisible();
+    try {
+      await page.goto("/journal");
+      await expect(
+        page.getByRole("heading", { name: "Your brews" }),
+      ).toBeVisible();
 
-    await page.getByRole("button", { name: "Manage methods" }).click();
-    const dialog = page.locator("mat-dialog-container");
-    const add = dialog.getByRole("button", { name: "Add", exact: true });
+      await page.getByRole("button", { name: "Manage methods" }).click();
+      const dialog = page.locator("mat-dialog-container");
+      const add = dialog.getByRole("button", { name: "Add", exact: true });
 
-    await dialog.locator("#new-m").fill(name);
-    await add.click();
+      await dialog.locator("#new-m").fill(name);
+      await add.click();
 
-    await expect(page.locator("mat-snack-bar-container")).toContainText(
-      `“${name}” added`,
-    );
-    await expect(dialog.locator("li.m-row", { hasText: name })).toContainText(
-      "0 brews · added by you",
-    );
+      await expect(page.locator("mat-snack-bar-container")).toContainText(
+        `“${name}” added`,
+      );
+      await expect(dialog.locator("li.m-row", { hasText: name })).toContainText(
+        "0 brews · added by you",
+      );
 
-    await dialog.locator("#new-m").fill(name);
-    await add.click();
+      await dialog.locator("#new-m").fill(name);
+      await add.click();
 
-    await expect(dialog).toContainText(
-      `“${name}” already exists. Method names must be unique.`,
-    );
+      await expect(dialog).toContainText(
+        `“${name}” already exists. Method names must be unique.`,
+      );
+    } finally {
+      const listed = await page.request.get("/api/methods");
+      expect(listed.status()).toBe(200);
+      const methods = (await listed.json()) as { id: number; name: string }[];
+      for (const method of methods.filter((m) => m.name === name)) {
+        const removed = await page.request.post(
+          `/api/methods/${method.id}/delete`,
+          { data: { reassignments: [] } },
+        );
+        expect(removed.status()).toBe(200);
+      }
+    }
   });
 
   test("desktop: the dialog content is inset 32 px from the dialog edge", async ({
@@ -390,41 +403,50 @@ test.describe("brew methods", () => {
       data: { name: uniqueName("Siphon") },
     });
     expect(created.status()).toBe(201);
-    await page.setViewportSize({ width: 1280, height: 700 });
-    const { dialog } = await openMethodsDialog(page);
-    const host = dialog.locator("app-methods-dialog");
-    const surface = dialog.locator(".mat-mdc-dialog-surface");
-    const done = dialog.getByRole("button", { name: "Done" });
+    const siphonId = ((await created.json()) as { id: number }).id;
+    try {
+      await page.setViewportSize({ width: 1280, height: 700 });
+      const { dialog } = await openMethodsDialog(page);
+      const host = dialog.locator("app-methods-dialog");
+      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const done = dialog.getByRole("button", { name: "Done" });
 
-    await expect
-      .poll(async () => {
-        const box = await dialog.boundingBox();
-        if (!box) return false;
-        return (
-          box.height <= 637 &&
-          Math.abs(box.y - 32) <= 1 &&
-          Math.abs(box.y - (700 - box.height) / 2) <= 1
-        );
-      })
-      .toBe(true);
-    await expect
-      .poll(
-        async () =>
-          Math.abs(((await dialog.boundingBox())?.width ?? 0) - 560) <= 1,
-      )
-      .toBe(true);
-    await expect(host).toHaveCSS("padding-top", "32px");
-    await expect(host).toHaveCSS("padding-left", "32px");
-    expect(
-      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
-    ).toBe(true);
-    expect(await surface.evaluate((el) => el.scrollTop)).toBe(0);
+      await expect
+        .poll(async () => {
+          const box = await dialog.boundingBox();
+          if (!box) return false;
+          return (
+            box.height <= 637 &&
+            Math.abs(box.y - 32) <= 1 &&
+            Math.abs(box.y - (700 - box.height) / 2) <= 1
+          );
+        })
+        .toBe(true);
+      await expect
+        .poll(
+          async () =>
+            Math.abs(((await dialog.boundingBox())?.width ?? 0) - 560) <= 1,
+        )
+        .toBe(true);
+      await expect(host).toHaveCSS("padding-top", "32px");
+      await expect(host).toHaveCSS("padding-left", "32px");
+      expect(
+        await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+      ).toBe(true);
+      expect(await surface.evaluate((el) => el.scrollTop)).toBe(0);
 
-    await done.scrollIntoViewIfNeeded();
-    expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    await expect(done).toBeInViewport();
-    await done.click({ timeout: 5000 });
-    await expect(dialog).toHaveCount(0);
+      await done.scrollIntoViewIfNeeded();
+      expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect(done).toBeInViewport();
+      await done.click({ timeout: 5000 });
+      await expect(dialog).toHaveCount(0);
+    } finally {
+      const removed = await page.request.post(
+        `/api/methods/${siphonId}/delete`,
+        { data: { reassignments: [] } },
+      );
+      expect(removed.status()).toBe(200);
+    }
   });
 
   test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
@@ -670,72 +692,92 @@ test.describe("brew methods", () => {
   test("a long method name is cut with an ellipsis and keeps the row's buttons in place", async ({
     page,
   }) => {
-    await ensureLongNameMethod(page);
-    const { dialog } = await openMethodsDialog(page);
-    const surface = dialog.locator(".mat-mdc-dialog-surface");
-    const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
-    const espressoRow = dialog.locator("li.m-row").filter({
-      has: page.getByRole("button", { name: "Rename Espresso", exact: true }),
-    });
-    const longName = longRow.locator(".name strong");
-    const longCount = longRow.locator(".name span");
-    const longIcon = longRow.locator("app-method-icon");
-    const longPencil = dialog.getByRole("button", {
-      name: "Rename " + LONG_NAME,
-      exact: true,
-    });
-    const espressoName = espressoRow.locator(".name strong");
-    const espressoIcon = espressoRow.locator("app-method-icon");
-    const espressoPencil = dialog.getByRole("button", {
-      name: "Rename Espresso",
-      exact: true,
-    });
+    const longId = await ensureLongNameMethod(page);
+    try {
+      const { dialog } = await openMethodsDialog(page);
+      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
+      const espressoRow = dialog.locator("li.m-row").filter({
+        has: page.getByRole("button", { name: "Rename Espresso", exact: true }),
+      });
+      const longName = longRow.locator(".name strong");
+      const longCount = longRow.locator(".name span");
+      const longIcon = longRow.locator("app-method-icon");
+      const longPencil = dialog.getByRole("button", {
+        name: "Rename " + LONG_NAME,
+        exact: true,
+      });
+      const espressoName = espressoRow.locator(".name strong");
+      const espressoIcon = espressoRow.locator("app-method-icon");
+      const espressoPencil = dialog.getByRole("button", {
+        name: "Rename Espresso",
+        exact: true,
+      });
+      const longTrash = dialog.getByRole("button", {
+        name: "Delete " + LONG_NAME,
+        exact: true,
+      });
+      const espressoTrash = dialog.getByRole("button", {
+        name: "Delete Espresso",
+        exact: true,
+      });
 
-    await longRow.scrollIntoViewIfNeeded();
-    await expect(longName).toHaveText(LONG_NAME);
-    await expect(longName).toHaveAttribute("title", LONG_NAME);
-    await expect(longName).toHaveCSS("white-space", "nowrap");
-    await expect(longName).toHaveCSS("text-overflow", "ellipsis");
-    expect(
-      await longName.evaluate((el) => el.scrollWidth > el.clientWidth),
-    ).toBe(true);
-    await expect(espressoName).toHaveAttribute("title", "Espresso");
+      await longRow.scrollIntoViewIfNeeded();
+      await expect(longName).toHaveText(LONG_NAME);
+      await expect(longName).toHaveAttribute("title", LONG_NAME);
+      await expect(longName).toHaveCSS("white-space", "nowrap");
+      await expect(longName).toHaveCSS("text-overflow", "ellipsis");
+      expect(
+        await longName.evaluate((el) => el.scrollWidth > el.clientWidth),
+      ).toBe(true);
+      await expect(espressoName).toHaveAttribute("title", "Espresso");
 
-    await expect(longCount).toHaveText("0 brews · added by you");
-    expect(
-      await longCount.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getClientRects().length;
-      }),
-    ).toBe(1);
+      await expect(longCount).toHaveText("0 brews · added by you");
+      expect(
+        await longCount.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        }),
+      ).toBe(1);
 
-    await expect
-      .poll(async () => {
-        const nameBox = await longName.boundingBox();
-        const pencilBox = await longPencil.boundingBox();
-        const iconBox = await longIcon.boundingBox();
-        const espressoIconBox = await espressoIcon.boundingBox();
-        const espressoPencilBox = await espressoPencil.boundingBox();
-        if (
-          !nameBox ||
-          !pencilBox ||
-          !iconBox ||
-          !espressoIconBox ||
-          !espressoPencilBox
-        )
-          return false;
-        return (
-          nameBox.x + nameBox.width <= pencilBox.x &&
-          Math.abs(iconBox.x - espressoIconBox.x) <= 1 &&
-          Math.abs(pencilBox.x - espressoPencilBox.x) <= 1
-        );
-      })
-      .toBe(true);
+      await expect
+        .poll(async () => {
+          const nameBox = await longName.boundingBox();
+          const pencilBox = await longPencil.boundingBox();
+          const iconBox = await longIcon.boundingBox();
+          const espressoIconBox = await espressoIcon.boundingBox();
+          const espressoPencilBox = await espressoPencil.boundingBox();
+          const trashBox = await longTrash.boundingBox();
+          const espressoTrashBox = await espressoTrash.boundingBox();
+          if (
+            !nameBox ||
+            !pencilBox ||
+            !iconBox ||
+            !espressoIconBox ||
+            !espressoPencilBox ||
+            !trashBox ||
+            !espressoTrashBox
+          )
+            return false;
+          return (
+            nameBox.x + nameBox.width <= pencilBox.x &&
+            Math.abs(iconBox.x - espressoIconBox.x) <= 1 &&
+            Math.abs(pencilBox.x - espressoPencilBox.x) <= 1 &&
+            Math.abs(trashBox.x - espressoTrashBox.x) <= 1
+          );
+        })
+        .toBe(true);
 
-    expect(
-      await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
-    ).toBe(true);
+      expect(
+        await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${longId}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
   });
 
   test("renaming a method with brews lists them in a step view, then renames all of them", async ({
