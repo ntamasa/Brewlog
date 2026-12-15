@@ -12,7 +12,9 @@
 <style>
   .detail { width: min(640px, calc(100vw - 2 * var(--spacing-md))); padding: var(--spacing-2xl); }
   .detail .kicker { display: flex; align-items: center; gap: var(--spacing-md); color: var(--color-tertiary); }
-  .detail .kicker span { color: var(--color-on-surface-muted); }
+  .detail .kicker { min-width: 0; }
+  .detail .kicker span { color: var(--color-on-surface-muted); min-width: 0; overflow-wrap: anywhere; }
+  .detail .facts dd { overflow-wrap: anywhere; }
   .detail h2 { margin: var(--spacing-lg) 0 var(--spacing-xs); }
   .detail h2, .detail .origin-line { overflow-wrap: anywhere; }
   .facts { display: grid; grid-template-columns: 1fr 1fr; margin: var(--spacing-xl) 0; border-top: 1px solid var(--color-outline); }
@@ -47,7 +49,7 @@
 <article class="dialog detail float-shadow" role="dialog" aria-modal="true" aria-labelledby="d-title">
   <div class="handle-host"><span class="sheet-handle" aria-hidden="true"></span></div>
   <div class="dialog-head" style="margin-bottom:0">
-    <div class="kicker"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pour-over"/></svg><span class="t-caps">Pour Over</span></div>
+    <div class="kicker"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pour-over"/></svg><span class="t-caps"><span data-states="default no-notes">Pour Over</span><span data-states="long-name">ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs</span></span></div>
     <a class="icon-btn" href="brews.html" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></a>
   </div>
   <h2 id="d-title" class="t-headline-lg">
@@ -71,7 +73,7 @@
       <span data-states="default long-name" style="display:inline-flex;gap:var(--spacing-sm);align-items:center"><span class="swatch swatch-light" aria-hidden="true"></span>Light</span>
       <span data-states="no-notes" style="display:inline-flex;gap:var(--spacing-sm);align-items:center"><span class="swatch swatch-medium" aria-hidden="true"></span>Medium</span>
     </dd></div>
-    <div><dt class="t-caps">Method</dt><dd><span data-states="default long-name">Pour Over</span><span data-states="no-notes">Espresso</span></dd></div>
+    <div><dt class="t-caps">Method</dt><dd><span data-states="default">Pour Over</span><span data-states="long-name">ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs</span><span data-states="no-notes">Espresso</span></dd></div>
     <div><dt class="t-caps">Brewed on</dt><dd><time data-states="default long-name">28 Oct 2026</time><time data-states="no-notes">12 Oct 2026</time></dd></div>
   </dl>
 

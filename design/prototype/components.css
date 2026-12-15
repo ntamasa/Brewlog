@@ -155,7 +155,7 @@ h1, h2, h3 { text-wrap: balance; }
 .brew-card.highlight { background: var(--color-tertiary-soft); border-color: var(--color-tertiary); }
 .brew-card .card-top { display: flex; align-items: center; gap: var(--spacing-md); }
 .brew-card .method { display: flex; align-items: center; gap: var(--spacing-md); flex: 1; min-width: 0; color: var(--color-tertiary); }
-.brew-card .method span { color: var(--color-on-surface-muted); }
+.brew-card .method span { color: var(--color-on-surface-muted); min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .brew-card .card-menu { margin: -10px -10px -10px 0; color: var(--color-on-surface-muted); }
 .brew-card h3 { font-family: var(--font-headline-sm), Georgia, serif; font-size: var(--text-headline-sm); font-weight: var(--font-weight-headline-sm); line-height: 1.2; }
 .brew-card h3 a { color: inherit; text-decoration: none; }
