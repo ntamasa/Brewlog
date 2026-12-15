@@ -975,4 +975,71 @@ test.describe("brew methods", () => {
     await expect(host.locator("#rename")).toBeFocused();
     await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
   });
+
+  test("long names wrap in the method step views", async ({ page }) => {
+    const run = Date.now().toString(36);
+    const oldName = ("LongStep" + run).padEnd(50, "x");
+    const newName = ("LongNew" + run).padEnd(50, "x");
+    const brewName = ("LongStep" + run).padEnd(100, "x");
+    const { brewIds } = await createMethodWithBrews(page, oldName, [
+      {
+        name: brewName,
+        beanName: "Kiambu AA",
+        origin: "Kenya",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    try {
+      const { dialog, step } = await openRenameStep(page, oldName, newName);
+      const title = step.locator("h2");
+      const close = step.getByRole("button", { name: "Close" });
+      const row = step.locator(".rb-row").first();
+      const name = row.locator(".rb-info strong");
+      const line = row.locator(".rb-info span");
+      const list = step.locator(".rb-list");
+      const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+      await expect(title).toHaveText(`Rename “${oldName}” to “${newName}”?`);
+      await expect(name).toHaveText(brewName);
+      await expect(line).toHaveText("Kiambu AA · Kenya · 1 Nov 2026");
+
+      await expect
+        .poll(async () => {
+          const titleBox = await title.boundingBox();
+          const closeBox = await close.boundingBox();
+          const nameBox = await name.boundingBox();
+          if (!titleBox || !closeBox || !nameBox) return false;
+          const titleLineHeight = await title.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          const nameLineHeight = await name.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          return (
+            titleBox.height >= 2 * titleLineHeight &&
+            titleBox.x + titleBox.width <= closeBox.x &&
+            nameBox.height >= 2 * nameLineHeight
+          );
+        })
+        .toBe(true);
+
+      for (const locator of [title, name, line]) {
+        expect(
+          await locator.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+      expect(
+        await list.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+      expect(
+        await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+
+      await step.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(step).toHaveCount(0);
+    } finally {
+      const deleted = await page.request.delete(`/api/brews/${brewIds[0]}`);
+      expect(deleted.status()).toBe(204);
+    }
+  });
 });
