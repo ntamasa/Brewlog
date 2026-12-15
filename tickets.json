@@ -4135,7 +4135,8 @@
           "heading": "Hard logic"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S18.2",
