@@ -187,7 +187,7 @@
           @if (confirmingDeleteId() === method.id) {
             <li class="delete-confirm">
               <p class="t-body-sm">
-                Delete “{{ method.name }}”? No brews use it. This can’t be undone.
+                <strong>Delete “{{ method.name }}”?</strong> No brews use it. This can’t be undone.
               </p>
               @if (deleteError(); as message) {
                 <p class="delete-error t-body-sm" role="alert">
@@ -196,8 +196,9 @@
               }
               <div class="delete-actions">
                 <button
-                  matButton="text"
+                  matButton="outlined"
                   type="button"
+                  class="btn-secondary"
                   [disabled]="methodStore.pending() !== null"
                   disabledInteractive
                   [tabIndex]="methodStore.pending() !== null ? -1 : 0"
