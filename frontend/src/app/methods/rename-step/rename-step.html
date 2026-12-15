@@ -7,7 +7,7 @@
     [disabled]="saving()"
     disabledInteractive
     [tabIndex]="saving() ? -1 : 0"
-    (click)="onBack()"
+    (click)="cancel()"
   >
     <mat-icon svgIcon="chevron-left" class="icon" aria-hidden="true" />
   </button>
@@ -56,7 +56,7 @@
     [disabled]="saving()"
     disabledInteractive
     [tabIndex]="saving() ? -1 : 0"
-    (click)="onCancel()"
+    (click)="cancel()"
   >
     Cancel
   </button>

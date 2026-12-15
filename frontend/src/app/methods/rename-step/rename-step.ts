@@ -51,23 +51,17 @@ export class RenameStep {
     afterNextRender(() => this.title().nativeElement.focus(), { injector: this.injector });
   }
 
-  // Esc always stops here (the dialog container must not close); it leaves the step unless a save runs
+  // the only place that decides whether the step may be left: never while a save runs
+  protected cancel(): void {
+    if (this.saving()) return;
+    this.cancelled.emit();
+  }
+
+  // Esc always stops here (the dialog container must not close), then leaves the step like Cancel
   protected onEscape(event: Event): void {
     event.stopPropagation();
     event.preventDefault();
-    if (!this.saving()) {
-      this.cancelled.emit();
-    }
-  }
-
-  protected onBack(): void {
-    if (this.saving()) return;
-    this.cancelled.emit();
-  }
-
-  protected onCancel(): void {
-    if (this.saving()) return;
-    this.cancelled.emit();
+    this.cancel();
   }
 
   protected onClose(): void {

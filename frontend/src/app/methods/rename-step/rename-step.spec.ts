@@ -87,4 +87,36 @@ describe('RenameStep (R33, R56)', () => {
     expect(cancelled).not.toHaveBeenCalled();
     expect(closeDialog).not.toHaveBeenCalled();
   });
+
+  it('with saving false, back and Cancel each emit cancelled once and never closeDialog', () => {
+    const cancelled = vi.fn();
+    const closeDialog = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    fixture.componentInstance.closeDialog.subscribe(closeDialog);
+
+    back().click();
+    expect(cancelled).toHaveBeenCalledTimes(1);
+
+    buttonNamed('Cancel').click();
+    expect(cancelled).toHaveBeenCalledTimes(2);
+
+    expect(closeDialog).not.toHaveBeenCalled();
+  });
+
+  it('with saving true, Escape emits nothing but is still stopped and prevented', () => {
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    const documentListener = vi.fn();
+    document.addEventListener('keydown', documentListener);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    (fixture.nativeElement as HTMLElement).dispatchEvent(escape);
+
+    document.removeEventListener('keydown', documentListener);
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(documentListener).not.toHaveBeenCalled();
+  });
 });
