@@ -4199,6 +4199,22 @@
       ],
       "blockedBy": [
         "S18.4"
+      ],
+      "done": true
+    },
+    {
+      "id": "S18.6",
+      "type": "subtask",
+      "key": "BREW-215",
+      "parent": "S18",
+      "summary": "Fix: name the method delete answer DeleteMethodResponse in MethodApi and MethodStore",
+      "description": [
+        {
+          "file": "tickets/S18.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S18.5"
       ]
     },
     {
