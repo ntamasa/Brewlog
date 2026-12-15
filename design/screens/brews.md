@@ -47,7 +47,7 @@
 | empty | No brews at all | Toolbar hidden; dashed `panel` with cup art in a circle, "Your journal is waiting", short line, `button-primary` "+ Log your first brew"; count "No brews yet" |
 | no-results | Filters/search match nothing | Toolbar + chips (incl. search chip "“panama natural”"); panel with search art, "No brews match", explanation naming the search, `button-secondary` "Clear search and filters"; count "0 of 41 brews" |
 | loading | First load / page change | 6 skeleton cards with shimmer (none under reduced motion); count is a skeleton bar; `aria-busy` |
-| long-name | A brew with 100-character name, bean and origin without spaces | Card name and "Bean · Origin" break inside the word, each at most 2 lines ending in "…"; no tooltip, full text stays in the DOM; the card keeps its grid column width (1 column at 390 px, 3 at 1440 px) and the page never scrolls sideways |
+| long-name | A brew with 100-character name, bean and origin and a 50-character method name, all without spaces | Card method label, name and "Bean · Origin" break inside the word, each at most 2 lines ending in "…" (⋮ stays at the top right); no tooltip, full text stays in the DOM; the card keeps its grid column width (1 column at 390 px, 3 at 1440 px) and the page never scrolls sideways |
 | error | List request failed | Panel with alert art (error color), "We couldn’t load your brews", "The Brewlog server didn’t respond. Check that the backend is running, then try again. Your entries are safe.", `button-primary` "Try again" (refresh icon); `role="alert"` |
 
 ## Interactions
@@ -63,7 +63,7 @@
 - Error "Try again" → loading → default/error.
 
 ## Design decisions
-- Long names on cards wrap and clamp to 2 lines, no tooltip; the detail shows them in full (from grilling).
+- Long names on cards (method label, brew name, bean and origin) wrap and clamp to 2 lines, no tooltip; the detail shows them in full (from grilling).
 - Cards grid (3/2/1 columns) — journal feel, collapses naturally to one column on phone.
 - Numbered pagination, 12 per page — chosen over load-all; page resets to 1 on any search/filter/sort change. Kept custom (not mat-paginator) by spec decision; truncated with "…" beyond 7 pages, never hiding a single page behind "…".
 - Phone min-rating picker: bean 1 means "Any rating" (the API only filters 2–5), so the picker needs no extra control.
