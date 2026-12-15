@@ -153,6 +153,8 @@ export class MethodsDialog {
   // R34: a trash opens the inline panel; a row with brews does nothing until its step view (BREW-74)
   protected openDelete(method: BrewMethod): void {
     if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.renamingId.set(null);
+    this.renameError.set(null);
     if (method.brewCount > 0) return;
     this.deleteError.set(null);
     this.confirmingDeleteId.set(method.id);
@@ -184,6 +186,7 @@ export class MethodsDialog {
 
   protected startRename(id: number): void {
     if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.confirmingDeleteId.set(null);
     this.renameError.set(null);
     this.renamingId.set(id);
     this.focusRenameInput();
