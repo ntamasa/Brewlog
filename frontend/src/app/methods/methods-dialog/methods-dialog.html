@@ -169,9 +169,62 @@
                 >
                   <mat-icon svgIcon="edit" class="icon" aria-hidden="true" />
                 </button>
+                <button
+                  matIconButton
+                  type="button"
+                  class="del"
+                  [attr.aria-label]="'Delete ' + method.name"
+                  [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
+                  disabledInteractive
+                  [tabIndex]="methodStore.pending() !== null || brewsLoad() !== null ? -1 : 0"
+                  (click)="openDelete(method)"
+                >
+                  <mat-icon svgIcon="trash" class="icon" aria-hidden="true" />
+                </button>
               </div>
             }
           </li>
+          @if (confirmingDeleteId() === method.id) {
+            <li class="delete-confirm">
+              <p class="t-body-sm">
+                Delete “{{ method.name }}”? No brews use it. This can’t be undone.
+              </p>
+              @if (deleteError(); as message) {
+                <p class="delete-error t-body-sm" role="alert">
+                  <mat-icon svgIcon="alert" class="icon icon-sm" aria-hidden="true" />{{ message }}
+                </p>
+              }
+              <div class="delete-actions">
+                <button
+                  matButton="text"
+                  type="button"
+                  [disabled]="methodStore.pending() !== null"
+                  disabledInteractive
+                  [tabIndex]="methodStore.pending() !== null ? -1 : 0"
+                  (click)="keepDelete()"
+                >
+                  Keep
+                </button>
+                <button
+                  matButton="filled"
+                  type="button"
+                  class="btn-danger"
+                  [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
+                  disabledInteractive
+                  [attr.aria-busy]="methodStore.pending() === 'inline-delete' ? 'true' : null"
+                  [tabIndex]="
+                    (methodStore.pending() !== null && methodStore.pending() !== 'inline-delete') ||
+                    brewsLoad() !== null
+                      ? -1
+                      : 0
+                  "
+                  (click)="confirmDelete(method)"
+                >
+                  Delete method
+                </button>
+              </div>
+            </li>
+          }
         }
       }
     </ul>

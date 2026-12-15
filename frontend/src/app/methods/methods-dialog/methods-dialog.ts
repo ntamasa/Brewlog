@@ -20,6 +20,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { parseApiError } from '../../core/api-error';
 import {
   checkMethodName,
   methodNameMessage,
@@ -33,6 +34,8 @@ import { JournalStore } from '../../journal/journal.store';
 import { MethodIcon } from '../../shared/method-icon/method-icon';
 import { MethodStatus, MethodStore } from '../method.store';
 import { RenameStep } from '../rename-step/rename-step';
+
+const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
 
 @Component({
   selector: 'app-methods-dialog',
@@ -81,6 +84,9 @@ export class MethodsDialog {
   private brewsLoadSub: Subscription | undefined;
   protected readonly renamingId = signal<number | null>(null);
   protected readonly renameError = signal<string | null>(null);
+  // R34: the inline delete panel, one at a time
+  protected readonly confirmingDeleteId = signal<number | null>(null);
+  protected readonly deleteError = signal<string | null>(null);
   protected readonly renameErrorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.renameError() !== null,
   };
@@ -140,6 +146,38 @@ export class MethodsDialog {
           methodSaveErrorMessage(error, value, this.methodStore.methods(), null, 'dialog'),
         );
         this.refocusAddInput();
+      },
+    });
+  }
+
+  // R34: a trash opens the inline panel; a row with brews does nothing until its step view (BREW-74)
+  protected openDelete(method: BrewMethod): void {
+    if (this.methodStore.pending() || this.brewsLoad()) return;
+    if (method.brewCount > 0) return;
+    this.deleteError.set(null);
+    this.confirmingDeleteId.set(method.id);
+  }
+
+  protected keepDelete(): void {
+    if (this.methodStore.pending()) return;
+    this.deleteError.set(null);
+    this.confirmingDeleteId.set(null);
+  }
+
+  // R34: "Delete method" of a method without brews; the toast says only that it was deleted
+  protected confirmDelete(method: BrewMethod): void {
+    if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.methodStore.remove(method.id, [], 'inline-delete').subscribe({
+      next: () => {
+        this.confirmingDeleteId.set(null);
+        this.deleteError.set(null);
+        this.toaster.show(`“${method.name}” deleted`);
+      },
+      error: (error: unknown) => {
+        // a method that is already gone does nothing here (R38 is BREW-75)
+        const parsed = parseApiError(error);
+        if (parsed.kind === 'notFound' && parsed.code === 'METHOD_NOT_FOUND') return;
+        this.deleteError.set(DELETE_FAILED);
       },
     });
   }

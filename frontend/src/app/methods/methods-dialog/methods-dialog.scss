@@ -202,3 +202,33 @@
   font-weight: var(--font-weight-title-md);
   margin-bottom: var(--spacing-xxs);
 }
+
+.m-row .actions .del:hover {
+  color: var(--color-error);
+}
+
+/* R34: the inline delete panel, under its row (error-soft) */
+.delete-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+  background: var(--color-error-soft);
+}
+
+.delete-confirm p {
+  margin: 0;
+}
+
+.delete-error {
+  display: flex;
+  gap: var(--spacing-xxs);
+  align-items: center;
+  color: var(--color-error);
+}
+
+.delete-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+  justify-content: flex-end;
+}

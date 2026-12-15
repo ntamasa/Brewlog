@@ -30,6 +30,11 @@ export interface BrewMethod {
   brewCount: number;
 }
 
+export interface Reassignment {
+  brewId: number;
+  methodId: number;
+}
+
 export interface MethodBrew {
   id: number;
   name: string;
