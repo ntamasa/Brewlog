@@ -4151,7 +4151,8 @@
       ],
       "blockedBy": [
         "S18.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S18.3",
@@ -4166,6 +4167,22 @@
       ],
       "blockedBy": [
         "S18.2"
+      ],
+      "done": true
+    },
+    {
+      "id": "S18.4",
+      "type": "subtask",
+      "key": "BREW-212",
+      "parent": "S18",
+      "summary": "Fix: inline delete panel with a bold first sentence, a full-bleed band and an outlined Keep",
+      "description": [
+        {
+          "file": "tickets/S18.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S18.3"
       ]
     },
     {
