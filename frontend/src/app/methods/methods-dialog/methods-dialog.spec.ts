@@ -1387,6 +1387,178 @@ describe('MethodsDialog', () => {
         });
       });
     });
+
+    describe('one open row action (R64, B32)', () => {
+      const KALITA_ROW: BrewMethod = {
+        id: 10,
+        name: 'Kalita Wave',
+        iconKey: 'cup',
+        predefined: false,
+        protected: false,
+        position: null,
+        brewCount: 0,
+      };
+      const METHODS: BrewMethod[] = [
+        ...SEEDED.map((m) => (m.id === 5 ? { ...m, brewCount: 3 } : m)),
+        KALITA_ROW,
+      ];
+      const PANEL_TEXT = 'Delete “Kalita Wave”? No brews use it. This can’t be undone.';
+      const SAVE_FAILED = 'Couldn’t delete the method. Try again.';
+      const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+      const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+      const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+
+      afterEach(() => {
+        http.verify();
+      });
+
+      function trash(name: string): HTMLButtonElement | null {
+        return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+      }
+
+      function deleteMethodButton(): HTMLButtonElement | undefined {
+        return Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.textContent.trim() === 'Delete method',
+        );
+      }
+
+      function panelShown(): boolean {
+        return el().textContent.includes(PANEL_TEXT);
+      }
+
+      function rowText(name: string): string {
+        return rowFor(name).textContent;
+      }
+
+      async function openKalitaPanel(): Promise<void> {
+        await loadedWith(METHODS);
+        trash('Kalita Wave')!.click();
+        await settle();
+      }
+
+      it('the Espresso pencil closes the Kalita Wave panel and starts its rename (R64)', async () => {
+        await openKalitaPanel();
+        expect(panelShown()).toBe(true);
+
+        pencil('Espresso')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(false);
+        expect(renameInput()!.value).toBe('Espresso');
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(renameInput());
+      });
+
+      it('after a failed delete, the Kalita Wave pencil closes the panel and its failure text (R64)', async () => {
+        await openKalitaPanel();
+        deleteMethodButton()!.click();
+        await settle();
+        http.expectOne(DELETE_KALITA).flush({}, { status: 503, statusText: 'Service Unavailable' });
+        await settle();
+        expect(el().textContent).toContain(SAVE_FAILED);
+
+        pencil('Kalita Wave')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(false);
+        expect(el().textContent).not.toContain(SAVE_FAILED);
+        expect(renameInput()!.value).toBe('Kalita Wave');
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(renameInput());
+        http.expectNone((req) => req.method !== 'GET');
+      });
+
+      it('the Kalita Wave trash ends the Pour Over rename with its typed text dropped and opens the panel (R64, R34)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        await settle();
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(renameInput()).toBeNull();
+        expect(pencil('Pour Over')).not.toBeNull();
+        expect(trash('Pour Over')).not.toBeNull();
+        expect(rowText('Pour Over')).not.toContain('V60');
+        expect(panelShown()).toBe(true);
+        http.expectNone(PUT_POUR_OVER);
+        http.expectNone(GET_BREWS_POUR_OVER);
+      });
+
+      it('the Kalita Wave trash ends an empty Pour Over rename with its error dropped, and the next rename starts clean (B32)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('');
+        renameButton('Save').click();
+        await settle();
+        expect(await renameErrors()).toEqual(['Enter a method name']);
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(el().textContent).not.toContain('Enter a method name');
+        expect(renameInput()).toBeNull();
+        expect(panelShown()).toBe(true);
+
+        pencil('Pour Over')!.click();
+        await settle();
+
+        expect(renameInput()!.value).toBe('Pour Over');
+        expect(await renameErrors()).toEqual([]);
+      });
+
+      it('the Moka Pot trash ends the Pour Over rename and opens no panel, sending no brews request for Pour Over (R64, R34)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        await settle();
+
+        trash('Moka Pot')!.click();
+        await settle();
+
+        expect(renameInput()).toBeNull();
+        expect(rowText('Pour Over')).not.toContain('V60');
+        expect(el().textContent).not.toContain('Delete “Moka Pot”? No brews use it.');
+        expect(panelShown()).toBe(false);
+        http.expectNone(PUT_POUR_OVER);
+        http.expectNone(GET_BREWS_POUR_OVER);
+        // Moka Pot's brews load is BREW-74's; drain it so this test holds before and after it
+        http.match((r) => r.url === '/api/methods/5/brews');
+      });
+
+      it('while Delete method is in flight, the Espresso pencil does nothing (R64, R48)', async () => {
+        await openKalitaPanel();
+        deleteMethodButton()!.click();
+        await settle();
+
+        pencil('Espresso')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(true);
+        expect(renameInput()).toBeNull();
+        http.expectOne(DELETE_KALITA);
+      });
+
+      it('while the Pour Over brews load, the Kalita Wave trash does nothing and the rename stays (R64, R59)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        pressEnter(renameInput()!);
+        await settle();
+        http.expectOne(GET_BREWS_POUR_OVER);
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(renameInput()!.value).toBe('Pour Over (V60)');
+        expect(panelShown()).toBe(false);
+      });
+    });
   });
 });
 
