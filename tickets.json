@@ -3971,6 +3971,22 @@
       ],
       "blockedBy": [
         "S17.7"
+      ],
+      "done": true
+    },
+    {
+      "id": "S17.11",
+      "type": "subtask",
+      "key": "BREW-210",
+      "parent": "S17",
+      "summary": "Fix: The fitting-dialog E2E shows only the predefined methods, whatever the stack holds",
+      "description": [
+        {
+          "file": "tickets/S17.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.10"
       ]
     },
     {
@@ -3985,7 +4001,8 @@
         }
       ],
       "blockedBy": [
-        "S17.10"
+        "S17.10",
+        "S17.11"
       ]
     },
     {
