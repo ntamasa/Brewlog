@@ -228,6 +228,9 @@ describe('MethodsDialog', () => {
       expect(rowFor('Pour Over').textContent).toContain('14 brews');
       expect(rowFor('chemex').textContent).toContain('0 brews · added by you');
       expect(rowFor('Other').textContent).toContain('PROTECTED');
+      expect(
+        rowFor('Other').querySelector('.locked mat-icon')?.getAttribute('data-mat-icon-name'),
+      ).toBe('lock');
       expect(rowFor('Other').querySelectorAll('button')).toHaveLength(0);
     });
 
