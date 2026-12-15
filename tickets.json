@@ -4215,6 +4215,22 @@
       ],
       "blockedBy": [
         "S18.5"
+      ],
+      "done": true
+    },
+    {
+      "id": "S18.7",
+      "type": "subtask",
+      "key": "BREW-216",
+      "parent": "S18",
+      "summary": "Fix: assert the lock icon in the protected \"Other\" row",
+      "description": [
+        {
+          "file": "tickets/S18.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S18.6"
       ]
     },
     {
