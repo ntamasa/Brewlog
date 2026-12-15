@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the others, and Constraints, are in the issues that use them. Overview: story BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later changes: BREW-136 Lombok; BREW-144, BREW-145 e2e config, CI, README). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40, BREW-57 to BREW-80, BREW-66 and BREW-72 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; BREW-36 points to BREW-40 (Brew form focus return), BREW-80 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138 (two lines), BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"). Form fields: BREW-100 (also UI implementation → Shared helpers); later disabled-field bullets in BREW-105. Backend: BREW-37, BREW-67; other open backend subtasks point to BREW-37. Data model: BREW-17, in the code since BREW-8 (`backend/src/main/resources/db/changelog/001-init.sql`). Deployment: BREW-89; its later frontend healthcheck in BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and the R52, R54 parts of its integration row (BREW-134, BREW-135, BREW-79) are in the subtasks that build them. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-69; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; BREW-36 points to BREW-40 (Brew form focus return), BREW-80 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-69; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -3798,7 +3798,8 @@
         }
       ],
       "blockedBy": [
-        "S16"
+        "S16",
+        "S27"
       ],
       "attachments": [
         "design/screenshots/methods.rename-confirm.desktop.png",
@@ -3885,7 +3886,8 @@
       ],
       "blockedBy": [
         "S17.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.5",
@@ -3900,7 +3902,8 @@
       ],
       "blockedBy": [
         "S17.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.6",
@@ -3915,7 +3918,8 @@
       ],
       "blockedBy": [
         "S17.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.7",
@@ -3930,7 +3934,8 @@
       ],
       "blockedBy": [
         "S17.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S17.8",
@@ -3945,6 +3950,21 @@
       ],
       "blockedBy": [
         "S17.7"
+      ]
+    },
+    {
+      "id": "S17.9",
+      "type": "subtask",
+      "key": "BREW-208",
+      "parent": "S17",
+      "summary": "Fix: One cancel() for back, Cancel and Esc in the rename step",
+      "description": [
+        {
+          "file": "tickets/S17.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S17.8"
       ]
     },
     {
@@ -4723,6 +4743,102 @@
         }
       ],
       "blockedBy": [],
+      "done": true
+    },
+    {
+      "id": "S27",
+      "type": "story",
+      "key": "BREW-204",
+      "summary": "Change: Long brew names on cards and in the detail",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S27.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R62"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B2"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B4"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Conventions"
+        },
+        {
+          "text": "Technical design → Frontend: in story BREW-69 (`jira.mjs read BREW-69`). Technical design → UI implementation → \"Long names (R62)\" is quoted in this story’s subtask."
+        }
+      ],
+      "blockedBy": [
+        "S2",
+        "S9"
+      ],
+      "attachments": [
+        "design/screenshots/brews.long-name.desktop.png",
+        "design/screenshots/brews.long-name.mobile.png",
+        "design/screenshots/brew-detail.long-name.desktop.png",
+        "design/screenshots/brew-detail.long-name.mobile.png"
+      ]
+    },
+    {
+      "id": "S27.1",
+      "type": "subtask",
+      "key": "BREW-205",
+      "parent": "S27",
+      "summary": "Change: Long names wrap and clamp on the journal card, wrap in the brew detail",
+      "description": [
+        {
+          "file": "tickets/S27.1.md"
+        }
+      ],
+      "blockedBy": [],
+      "done": true
+    },
+    {
+      "id": "S27.2",
+      "type": "subtask",
+      "key": "BREW-206",
+      "parent": "S27",
+      "summary": "Fix: brew detail at most the viewport height minus 64 px, its content scrolls so Delete and Edit brew stay reachable",
+      "description": [
+        {
+          "file": "tickets/S27.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S27.1"
+      ],
+      "done": true
+    },
+    {
+      "id": "S27.3",
+      "type": "subtask",
+      "key": "BREW-207",
+      "parent": "S27",
+      "summary": "Fix: frontend lockfile resolves css-what to 8.1.0 and minimatch to 11.0.13, so npm audit passes",
+      "description": [
+        {
+          "file": "tickets/S27.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S27.2"
+      ],
       "done": true
     }
   ]

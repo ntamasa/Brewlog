@@ -14,6 +14,7 @@
   .detail .kicker { display: flex; align-items: center; gap: var(--spacing-md); color: var(--color-tertiary); }
   .detail .kicker span { color: var(--color-on-surface-muted); }
   .detail h2 { margin: var(--spacing-lg) 0 var(--spacing-xs); }
+  .detail h2, .detail .origin-line { overflow-wrap: anywhere; }
   .facts { display: grid; grid-template-columns: 1fr 1fr; margin: var(--spacing-xl) 0; border-top: 1px solid var(--color-outline); }
   .facts > div { padding: var(--spacing-md) 0; border-bottom: 1px solid var(--color-outline); display: grid; gap: var(--spacing-xs); }
   .facts > div:nth-child(odd) { padding-right: var(--spacing-lg); border-right: 1px solid var(--color-outline); }
@@ -51,30 +52,32 @@
   </div>
   <h2 id="d-title" class="t-headline-lg">
     <span data-states="default">Kenyan Morning</span>
+    <span data-states="long-name">KirinyagaPeaberryNaturalAnaerobicMicrolotReservexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
     <span data-states="no-notes">Quick Flat White Base</span>
   </h2>
-  <p class="muted">
+  <p class="muted origin-line">
     <span data-states="default">Kiambu AA · Kenya</span>
+    <span data-states="long-name">SL28SL34Ruiru11BatianPeaberrySelectionxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx · KirinyagaCountyGichugusubCountyUpperSlopesxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
     <span data-states="no-notes">House Blend · Brazil &amp; Colombia</span>
   </p>
 
   <dl class="facts">
     <div><dt class="t-caps">Rating</dt><dd>
-      <span class="rating" role="img" aria-label="5 of 5 beans" data-states="default"><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg></span>
+      <span class="rating" role="img" aria-label="5 of 5 beans" data-states="default long-name"><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg></span>
       <span class="rating" role="img" aria-label="2 of 5 beans" data-states="no-notes"><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean"><use href="#i-bean-fill"/></svg><svg class="icon bean off"><use href="#i-bean"/></svg><svg class="icon bean off"><use href="#i-bean"/></svg><svg class="icon bean off"><use href="#i-bean"/></svg></span>
-      <span class="t-body-sm muted" data-states="default">5 of 5</span><span class="t-body-sm muted" data-states="no-notes">2 of 5</span>
+      <span class="t-body-sm muted" data-states="default long-name">5 of 5</span><span class="t-body-sm muted" data-states="no-notes">2 of 5</span>
     </dd></div>
     <div><dt class="t-caps">Roast</dt><dd>
-      <span data-states="default" style="display:inline-flex;gap:var(--spacing-sm);align-items:center"><span class="swatch swatch-light" aria-hidden="true"></span>Light</span>
+      <span data-states="default long-name" style="display:inline-flex;gap:var(--spacing-sm);align-items:center"><span class="swatch swatch-light" aria-hidden="true"></span>Light</span>
       <span data-states="no-notes" style="display:inline-flex;gap:var(--spacing-sm);align-items:center"><span class="swatch swatch-medium" aria-hidden="true"></span>Medium</span>
     </dd></div>
-    <div><dt class="t-caps">Method</dt><dd><span data-states="default">Pour Over</span><span data-states="no-notes">Espresso</span></dd></div>
-    <div><dt class="t-caps">Brewed on</dt><dd><time data-states="default">28 Oct 2026</time><time data-states="no-notes">12 Oct 2026</time></dd></div>
+    <div><dt class="t-caps">Method</dt><dd><span data-states="default long-name">Pour Over</span><span data-states="no-notes">Espresso</span></dd></div>
+    <div><dt class="t-caps">Brewed on</dt><dd><time data-states="default long-name">28 Oct 2026</time><time data-states="no-notes">12 Oct 2026</time></dd></div>
   </dl>
 
   <section class="notes-block">
     <h3 class="t-caps">Tasting notes</h3>
-    <p class="body" data-states="default">Blackcurrant and grapefruit up front, a syrupy body and a long, sweet tomato-leaf finish.
+    <p class="body" data-states="default long-name">Blackcurrant and grapefruit up front, a syrupy body and a long, sweet tomato-leaf finish.
 
 15 g to 250 g, 3:10 total, bloom 45 s with 40 g water. Water at 94 °C, medium-fine on the hand grinder (18 clicks).
 

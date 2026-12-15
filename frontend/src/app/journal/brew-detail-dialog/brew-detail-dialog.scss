@@ -21,6 +21,11 @@
 
 .name {
   margin: var(--spacing-lg) 0 var(--spacing-xs);
+  overflow-wrap: anywhere;
+}
+
+.origin-line {
+  overflow-wrap: anywhere;
 }
 
 .facts {

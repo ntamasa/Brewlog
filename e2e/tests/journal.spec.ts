@@ -1,7 +1,12 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { uniqueName } from "./support";
 
-async function createBrew(page: Page, name: string, rating = 5): Promise<void> {
+async function createBrew(
+  page: Page,
+  name: string,
+  rating = 5,
+  notes: string | null = null,
+): Promise<void> {
   const methods: { id: number; name: string }[] = await (
     await page.request.get("/api/methods")
   ).json();
@@ -23,7 +28,7 @@ async function createBrew(page: Page, name: string, rating = 5): Promise<void> {
       roast: "LIGHT",
       rating,
       brewDate: today,
-      notes: null,
+      notes,
     },
   });
   expect(response.status()).toBe(201);
@@ -1377,6 +1382,127 @@ test.describe("journal brew detail", () => {
     expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
     expect(e.x - (d.x + d.width)).toBeGreaterThan(100);
   });
+
+  test("caps the desktop detail at 64 px less than the viewport and scrolls its content", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Tall`);
+    const notes = "Bright citrus, honeyed body and a long cocoa finish. "
+      .repeat(36)
+      .trim();
+    await createBrew(page, name, 5, notes);
+
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-detail-dialog");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const edit = dialog.getByRole("button", { name: "Edit brew" });
+    const del = dialog.getByRole("button", { name: "Delete", exact: true });
+    await dialogOpened(dialog);
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return (
+          box !== null &&
+          box.height <= 637 &&
+          Math.abs(box.y - 32) <= 1 &&
+          Math.abs(box.y - (700 - box.height) / 2) <= 1 &&
+          Math.abs(box.width - 640) <= 1
+        );
+      })
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "48px");
+    await expect(host).toHaveCSS("padding-left", "48px");
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    expect(await surface.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await edit.scrollIntoViewIfNeeded();
+    expect(await surface.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(edit).toBeInViewport();
+    await expect(del).toBeInViewport();
+    await edit.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Save changes" }),
+    ).toBeVisible();
+  });
+
+  test("caps the phone detail at 64 px less than the viewport so Delete stays reachable", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Tall`);
+    const notes = "Bright citrus, honeyed body and a long cocoa finish. "
+      .repeat(36)
+      .trim();
+    await createBrew(page, name, 5, notes);
+
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const dialog = page.locator("mat-dialog-container");
+    const host = dialog.locator("app-brew-detail-dialog");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const del = dialog.getByRole("button", { name: "Delete", exact: true });
+    await dialogOpened(dialog);
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return (
+          box !== null &&
+          box.height <= 577 &&
+          Math.abs(box.y - (640 - box.height) / 2) <= 1
+        );
+      })
+      .toBe(true);
+    await expect(host).toHaveCSS("padding-top", "24px");
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+
+    await del.scrollIntoViewIfNeeded();
+    await del.click({ timeout: 5000 });
+    await expect(
+      page.getByRole("alertdialog", { name: "Delete this brew?" }),
+    ).toBeVisible();
+  });
+
+  test("does not cap, scroll or move a desktop detail that fits the viewport", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Short`);
+    await createBrew(page, name);
+
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const dialog = page.locator("mat-dialog-container");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    await dialogOpened(dialog);
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return (
+          box !== null &&
+          box.height < 1536 &&
+          Math.abs(box.y - (1600 - box.height) / 2) <= 1 &&
+          Math.abs(box.width - 640) <= 1
+        );
+      })
+      .toBe(true);
+    expect(
+      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(false);
+  });
 });
 
 test.describe("journal URL", () => {
@@ -1387,7 +1513,9 @@ test.describe("journal URL", () => {
     const methods: { id: number; name: string }[] = await (
       await page.request.get("/api/methods")
     ).json();
-    const pourOverId = methods.find((method) => method.name === "Pour Over")?.id;
+    const pourOverId = methods.find(
+      (method) => method.name === "Pour Over",
+    )?.id;
     expect(pourOverId).toBeDefined();
     const now = new Date();
     const today = [

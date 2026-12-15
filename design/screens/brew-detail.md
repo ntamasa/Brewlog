@@ -19,6 +19,7 @@
 ## States
 | State | When | What differs |
 |---|---|---|
+| long-name | 100-character name, bean and origin without spaces | Name and "Bean · Origin" shown in full, breaking inside words; nothing cut, no sideways scroll in the dialog or sheet |
 | default | Brew with notes | As above (example: Kenyan Morning) |
 | no-notes | Notes empty | Notes area shows the muted italic empty line (example: Quick Flat White Base, Espresso, 2 beans, Medium) |
 

@@ -53,6 +53,7 @@ All screens are new. Screenshots exist for every state at both viewports: `desig
 - **Added in spec revision (G2–G4):** phone "Filters" badge counts the active search (non-blank), method, roast and min rating (0–4), hidden at 0, sort never counts (no-results with a search shows 4). Phone sheet min-rating picker: bean 1 = "Any rating" (no filter; 1 bean filled, legend "Any rating", sr-label "Any rating"), beans 2–5 set the minimum ("2+ beans" … "5 beans only", sr-labels "At least N beans"). Desktop pagination: all numbers up to 7 pages; above 7, first, last, current ±1 and a muted non-clickable "…" (page-sized slot, aria-hidden) per gap, a one-page gap shows its number (20 pages: p1 "1 2 … 20", p4 "1 2 3 4 5 … 20", p10 "1 … 9 10 11 … 20", p20 "1 … 19 20"); phone unchanged ("PAGE x OF y").
 - **New state delete-gone (BREW-36 triage):** after a delete answered 404: toast "This brew no longer exists" (alert icon, 4 s), list reloaded, focus on "Your brews". Before: `design/screenshots/brews.<state>.<viewport>_deprecated.png`; after: `design/screenshots/brews.delete-gone.<viewport>.png`.
 - **New/changed states:** default, many-pages, filtered, filters-sheet, filters-sheet-any, card-menu, saved, empty, no-results, loading, error.
+- **Long names (BREW-202 triage):** new state long-name (`design/screenshots/brews.long-name.desktop.png` / `.mobile.png`): a 100-character name, bean and origin without spaces break inside the word on the card; the name and "Bean · Origin" each stop at 2 lines with "…"; no tooltip; the card keeps its column width and the page never scrolls sideways.
 
 ### brew-form — new
 - **After:** `design/screenshots/brew-form.<state>.desktop.png` / `.mobile.png` for every state below
@@ -68,6 +69,7 @@ All screens are new. Screenshots exist for every state at both viewports: `desig
 - **Changes:** 640px dialog (phone: bottom sheet) opened by clicking a card: method icon + name, brew name, "Bean · Origin", 2×2 facts (Rating, Roast, Method, Brewed on), full tasting notes keeping line breaks (empty: "No tasting notes yet. Edit this brew to add some."), actions ghost "Delete" (→ brew-delete) and "Edit brew" (→ brew-form edit).
 - **New data fields:** none beyond the brew's own fields.
 - **New/changed states:** default, no-notes.
+- **Long names (BREW-202 triage):** new state long-name (`design/screenshots/brew-detail.long-name.desktop.png` / `.mobile.png`): name and "Bean · Origin" shown in full, breaking inside words; no sideways scroll in the dialog or sheet.
 
 ### brew-delete — new
 - **After:** `design/screenshots/brew-delete.<state>.desktop.png` / `.mobile.png` for every state below

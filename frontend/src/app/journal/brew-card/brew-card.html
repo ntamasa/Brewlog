@@ -18,10 +18,10 @@
   <div>
     <h3>
       <button #nameButton type="button" class="stretched-link" (click)="open.emit(brew())">
-        {{ brew().name }}
+        <span class="name-text">{{ brew().name }}</span>
       </button>
     </h3>
-    <p class="t-body-sm muted">{{ brew().beanName }} · {{ brew().origin }}</p>
+    <p class="t-body-sm muted origin-line">{{ brew().beanName }} · {{ brew().origin }}</p>
   </div>
   <div class="meta-row">
     <app-bean-rating [value]="brew().rating" />

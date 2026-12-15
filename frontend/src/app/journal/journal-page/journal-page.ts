@@ -239,6 +239,7 @@ export class JournalPage implements OnInit {
         data: { brew },
         width: '640px',
         maxWidth: '100vw',
+        maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
       })
       .afterClosed()
