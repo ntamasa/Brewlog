@@ -513,6 +513,58 @@ test.describe("brew methods", () => {
     }
   });
 
+  test("after Keep the trash takes focus, after an inline delete the title takes focus without a ring", async ({
+    page,
+  }) => {
+    const name = uniqueName("Kalita focus");
+    const created = await page.request.post("/api/methods", {
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      const { dialog } = await openMethodsDialog(page);
+      const closeX = dialog.getByRole("button", { name: "Close", exact: true });
+      const trashBtn = dialog.getByRole("button", {
+        name: "Delete " + name,
+        exact: true,
+      });
+      const title = dialog.locator(".dialog-head h2");
+      const panel = dialog.locator("li.delete-confirm");
+
+      await expect(closeX).toBeFocused();
+
+      await trashBtn.focus();
+      await page.keyboard.press("Enter");
+      await panel.getByRole("button", { name: "Keep", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(trashBtn).toBeFocused();
+      await expect(panel).toHaveCount(0);
+
+      await page.keyboard.press("Enter");
+      await panel
+        .getByRole("button", { name: "Delete method", exact: true })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(`“${name}” deleted`)).toBeVisible();
+      await expect(trashBtn).toHaveCount(0);
+      await expect(title).toBeFocused();
+      expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
+        true,
+      );
+      await expect(title).toHaveCSS("outline-style", "none");
+    } finally {
+      const listed = await page.request.get("/api/methods");
+      const methods = (await listed.json()) as { id: number }[];
+      if (methods.some((method) => method.id === id)) {
+        const removed = await page.request.post(`/api/methods/${id}/delete`, {
+          data: { reassignments: [] },
+        });
+        expect(removed.status()).toBe(200);
+      }
+    }
+  });
+
   test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
     page,
   }, testInfo) => {

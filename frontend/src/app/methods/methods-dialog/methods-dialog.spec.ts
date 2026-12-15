@@ -1916,6 +1916,105 @@ describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
 
     expect(panelFor('Kalita Wave')).toBe(false);
   });
+
+  describe('focus after Keep and a delete (R34, R47)', () => {
+    function title(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('.dialog-head h2');
+    }
+
+    afterEach(() => {
+      http.verify();
+    });
+
+    it('after Keep, focus is on the trash of the row whose panel closed (R34)', async () => {
+      await loadedWith([...SEEDED, HARIO, KALITA]);
+      await openPanel('Kalita Wave');
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).not.toContain(PANEL_TEXT);
+      http.expectNone(DELETE_KALITA);
+      expect(document.activeElement).toBe(trash('Kalita Wave'));
+      expect(document.activeElement).not.toBe(trash('Hario Switch'));
+    });
+
+    it('after Keep with the error shown, focus is on the trash of that row (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+      expect(el().textContent).toContain(SAVE_FAILED);
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).not.toContain(PANEL_TEXT);
+      expect(el().textContent).not.toContain(SAVE_FAILED);
+      expect(document.activeElement).toBe(trash('Kalita Wave'));
+    });
+
+    it('after an inline delete, focus is on the dialog title once the list has reloaded (R34, R47)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+      await settle();
+      http.expectOne('/api/methods').flush([...SEEDED, HARIO]);
+      await settle();
+
+      expect(trash('Kalita Wave')).toBeNull();
+      expect(title()!.textContent.trim()).toBe('Brew methods');
+      expect(title()!.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('after the 200 and before the list has reloaded, focus is not on the title (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+
+      http.expectOne('/api/methods').flush([...SEEDED, HARIO]);
+      await settle();
+    });
+
+    it('a blocked Keep moves no focus (R56)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      buttonNamed('Delete method')!.focus();
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).toContain(PANEL_TEXT);
+      expect(document.activeElement).toBe(buttonNamed('Delete method'));
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+    });
+
+    it('a failed inline delete moves no focus and reloads no list (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(el().textContent).toContain(SAVE_FAILED);
+      expect(document.activeElement).not.toBe(title());
+      http.expectNone('/api/methods');
+    });
+  });
 });
 
 describe('MethodsDialog opened with MatDialog rename brews load (R59, R56, B26)', () => {
@@ -2129,6 +2228,18 @@ describe('MethodsDialog opened with MatDialog', () => {
     addButton().click();
     await settle();
   }
+
+  it('after opening, focus is on × Close and not on the title (R47)', async () => {
+    await openLoaded();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(document.activeElement).toBe(
+      document.querySelector('mat-dialog-container button[aria-label="Close"]'),
+    );
+    expect(document.activeElement).not.toBe(
+      document.querySelector('mat-dialog-container .dialog-head h2'),
+    );
+  });
 
   describe('closing during a change (R56)', () => {
     it('while an add is in flight, × and Done are blocked: aria-disabled, tabindex -1, no aria-busy', async () => {
