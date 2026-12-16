@@ -70,6 +70,8 @@ export class MethodsDialog {
   private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
   // R34: set by a successful inline delete; the title takes focus once the list has reloaded
   private readonly focusTitleAfterLoad = signal(false);
+  // R40: the ids of the methods deleted in this dialog, read by JournalPage when it closes
+  readonly deletedIds = signal<number[]>([]);
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
@@ -193,6 +195,7 @@ export class MethodsDialog {
       next: () => {
         this.confirmingDeleteId.set(null);
         this.deleteError.set(null);
+        this.deletedIds.update((ids) => [...ids, method.id]);
         this.toaster.show(`“${method.name}” deleted`);
         this.focusTitleAfterLoad.set(true);
       },
@@ -243,6 +246,7 @@ export class MethodsDialog {
     this.deleteStepError.set(false);
     this.methodStore.remove(step.method.id, reassignments, 'step-delete').subscribe({
       next: (response) => {
+        this.deletedIds.update((ids) => [...ids, step.method.id]);
         this.deleteStep.set(null);
         this.view.set('list');
         this.toaster.show(
