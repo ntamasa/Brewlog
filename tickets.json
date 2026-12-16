@@ -4115,7 +4115,8 @@
         "design/screenshots/methods.renaming.mobile.png",
         "design/screenshots/methods.renaming.desktop_deprecated.png",
         "design/screenshots/methods.renaming.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S18.1",
@@ -4231,7 +4232,8 @@
       ],
       "blockedBy": [
         "S18.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S19",
@@ -4346,7 +4348,8 @@
           "file": "tickets/S19.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S19.2",
