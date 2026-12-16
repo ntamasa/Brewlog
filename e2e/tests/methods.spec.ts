@@ -513,6 +513,62 @@ test.describe("brew methods", () => {
     }
   });
 
+  test("deleting a method with brews lists them in a step view, then moves them to the chosen methods", async ({
+    page,
+  }) => {
+    const name = uniqueName("Siphon");
+    const brewNames = [uniqueName("Siphon first"), uniqueName("Siphon second")];
+    await createMethodWithBrews(page, name, [
+      {
+        name: brewNames[0],
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-10-28",
+      },
+      {
+        name: brewNames[1],
+        beanName: "Kochere",
+        origin: "Ethiopia",
+        brewDate: "2026-11-01",
+      },
+    ]);
+
+    const { dialog, host } = await openMethodsDialog(page);
+    await dialog
+      .getByRole("button", { name: `Delete ${name}`, exact: true })
+      .click();
+    const step = host.locator("app-delete-step");
+    await expect(step.locator(".rb-row")).toHaveCount(2);
+    await step
+      .getByRole("combobox", { name: `Move “${brewNames[1]}” to` })
+      .click();
+    await page.getByRole("option", { name: "AeroPress", exact: true }).click();
+    await step
+      .getByRole("button", { name: "Delete method", exact: true })
+      .click();
+
+    await expect(
+      page.getByText(`“${name}” deleted · 2 brews reassigned`),
+    ).toBeVisible();
+    await expect(host.locator("li.m-row", { hasText: name })).toHaveCount(0);
+
+    const search = page.getByPlaceholder("Search brew names");
+    await search.fill(brewNames[0]);
+    await expect(
+      page
+        .locator("app-brew-card")
+        .filter({ hasText: brewNames[0] })
+        .filter({ hasText: "Other" }),
+    ).toBeVisible();
+    await search.fill(brewNames[1]);
+    await expect(
+      page
+        .locator("app-brew-card")
+        .filter({ hasText: brewNames[1] })
+        .filter({ hasText: "AeroPress" }),
+    ).toBeVisible();
+  });
+
   test("after Keep the trash takes focus, after an inline delete the title takes focus without a ring", async ({
     page,
   }) => {
