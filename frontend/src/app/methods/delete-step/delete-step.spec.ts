@@ -138,7 +138,9 @@ describe('DeleteStep (R35, R60, R56, B14, B21, B23, B26, B30)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [DeleteStep],
-      providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS }],
+      providers: [
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
     });
   });
 
