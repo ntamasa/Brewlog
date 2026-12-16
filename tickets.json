@@ -4461,7 +4461,8 @@
       "attachments": [
         "design/screenshots/methods.gone.desktop.png",
         "design/screenshots/methods.gone.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S20.1",
@@ -4531,7 +4532,8 @@
       ],
       "blockedBy": [
         "S20.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S21",
@@ -4565,7 +4567,8 @@
       "blockedBy": [
         "S20",
         "S9"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S21.1",
@@ -4578,7 +4581,8 @@
           "file": "tickets/S21.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S22",
