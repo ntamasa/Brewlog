@@ -1194,6 +1194,19 @@ describe('BrewForm', () => {
     await expectKeptAfterFailure();
   });
 
+  it('after a 400 without field errors shows the server banner with its text, sets no field error and keeps the values', async () => {
+    await fillValid();
+    await addToJournal();
+    http.expectOne('/api/brews').flush({}, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('mat-error')).toBeNull();
+    expect(bannerTitle()).toBe('Couldn’t save your brew');
+    expect(bannerEl()?.textContent).toContain(SERVER_FAILURE_TEXT);
+    await expectKeptAfterFailure();
+    expect(saved).not.toHaveBeenCalled();
+  });
+
   it('while the POST is unflushed the button reads Saving… with aria-busy and every input is disabled', async () => {
     await fillValid();
     await addToJournal();

@@ -177,6 +177,25 @@ describe('BrewDeleteDialog', () => {
     http.expectOne({ method: 'DELETE', url: DELETE_URL });
   });
 
+  it('shows the error banner on a 400 without field errors and sends DELETE again on the next "Delete brew"', async () => {
+    const { closed } = openDialog();
+    await settle();
+    clickButton('Delete brew');
+    await settle();
+
+    http
+      .expectOne({ method: 'DELETE', url: DELETE_URL })
+      .flush({}, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    expect(dialogContainer()?.textContent).toContain(BANNER_TITLE);
+    expect(dialogContainer()?.textContent).toContain(BANNER_TEXT);
+    expect(closed).not.toHaveBeenCalled();
+
+    clickButton('Delete brew');
+    await settle();
+    http.expectOne({ method: 'DELETE', url: DELETE_URL });
+  });
+
   it('closes at once with gone and shows no banner on a 404 BREW_NOT_FOUND', async () => {
     const { closed } = openDialog();
     await settle();
