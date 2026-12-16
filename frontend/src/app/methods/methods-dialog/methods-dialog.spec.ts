@@ -2702,6 +2702,89 @@ describe('MethodsDialog opened with MatDialog', () => {
     });
   });
 
+  describe('delete step Esc (R35, R56)', () => {
+    const DELETE_MOKA_OPEN = { method: 'POST', url: '/api/methods/5/delete' };
+    const GET_BREWS_MOKA_OPEN = { method: 'GET', url: '/api/methods/5/brews' };
+    const MOKA_WITH_BREWS = SEEDED.map((method) =>
+      method.id === 5 ? { ...method, brewCount: 3 } : method,
+    );
+
+    function stepRoot(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('mat-dialog-container app-delete-step');
+    }
+
+    // opens Moka Pot's delete step: its trash clicked, its 3 brews loaded
+    async function openMokaStep(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+      const opened = await openLoaded(MOKA_WITH_BREWS);
+      document
+        .querySelector<HTMLButtonElement>(
+          'mat-dialog-container button[aria-label="Delete Moka Pot"]',
+        )!
+        .click();
+      await settle();
+      http.expectOne(GET_BREWS_MOKA_OPEN).flush(
+        Array.from({ length: 3 }, (_, index) => ({
+          id: index + 1,
+          name: `Brew ${index + 1}`,
+          beanName: 'AA Kiambu',
+          origin: 'Kenya',
+          brewDate: '2026-10-01',
+        })),
+      );
+      await settle();
+      return opened;
+    }
+
+    it('Esc on the dialog container goes back to the list, keeps the dialog open and sends no delete', async () => {
+      const { closed } = await openMokaStep();
+
+      pressEscape(dialogContainer());
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.activeElement).toBe(
+        document.querySelector('mat-dialog-container button[aria-label="Delete Moka Pot"]'),
+      );
+      http.expectNone(DELETE_MOKA_OPEN);
+    });
+
+    it('Esc on the step title goes back to the list, keeps the dialog open and sends no delete', async () => {
+      const { closed } = await openMokaStep();
+
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.activeElement).toBe(
+        document.querySelector('mat-dialog-container button[aria-label="Delete Moka Pot"]'),
+      );
+      http.expectNone(DELETE_MOKA_OPEN);
+    });
+
+    it('while "Deleting…" is shown, Esc on the container and on the title does nothing', async () => {
+      const { closed } = await openMokaStep();
+      buttonNamed('Delete method')!.click();
+      await settle();
+
+      pressEscape(dialogContainer());
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      expect(stepRoot()!.textContent).toContain('Deleting…');
+      expect(closed).not.toHaveBeenCalled();
+      const posts = http.match(DELETE_MOKA_OPEN);
+      expect(posts).toHaveLength(1);
+      posts[0].flush({ reassignedBrewCount: 3 });
+      await settle();
+    });
+  });
+
   describe('delete in flight (R56)', () => {
     const KALITA_DIALOG = {
       id: 10,
