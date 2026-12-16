@@ -3238,6 +3238,109 @@ describe('delete a method with brews: the brews load and the delete step (R35, R
     await settle();
     expect(el().textContent).not.toContain('No brews use it.');
   });
+
+  describe('focus after the delete step (R35, R47)', () => {
+    function title(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('.dialog-head h2');
+    }
+
+    function pressEscapeOnStep(): void {
+      stepRoot()!
+        .querySelector<HTMLElement>('h2')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }
+
+    it('after Keep method, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      stepButton('Keep method').click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after back, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      stepBack().click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after Esc in the step, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      pressEscapeOnStep();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after Keep method with the failure banner shown, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+      expect(stepRoot()!.querySelector('.banner-error')).not.toBeNull();
+
+      stepButton('Keep method').click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after a delete, the dialog title takes focus once GET /api/methods has answered (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 3 });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+
+      http.expectOne(GET_METHODS).flush(AFTER_MOKA_DELETE);
+      await settle();
+
+      expect(rowNames()).not.toContain('Moka Pot');
+      expect(title()!.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('with "Deleting…" focused, a blocked Keep method and back move no focus (R56)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      const deleting = stepButton('Deleting…');
+      deleting.focus();
+
+      stepButton('Keep method').click();
+      stepBack().click();
+      await settle();
+
+      expect(stepRoot()).not.toBeNull();
+      expect(document.activeElement).toBe(deleting);
+      expect(document.activeElement).not.toBe(trash('Moka Pot'));
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+    });
+
+    it('after a failed delete, focus is not on the dialog title and no list is loaded (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+      http.expectNone(GET_METHODS);
+    });
+  });
 });
 
 describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)', () => {
