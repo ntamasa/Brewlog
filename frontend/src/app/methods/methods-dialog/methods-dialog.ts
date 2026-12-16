@@ -248,14 +248,19 @@ export class MethodsDialog {
           `“${step.method.name}” deleted · ${brewCount(response.reassignedBrewCount)} reassigned`,
         );
         this.journalStore.reload();
+        // R35: the title takes focus once the list has reloaded
+        this.focusTitleAfterLoad.set(true);
       },
       error: () => this.deleteStepError.set(true),
     });
   }
 
+  // R35: Keep method, back and Esc focus the method's trash once the list is back
   protected cancelStepDelete(): void {
+    const id = this.deleteStep()?.method.id;
     this.deleteStep.set(null);
     this.view.set('list');
+    if (id !== undefined) this.focusTrash(id);
   }
 
   protected confirmStepRename(): void {
