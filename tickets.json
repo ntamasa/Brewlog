@@ -4481,7 +4481,8 @@
           "heading": "R47"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S20.2",
@@ -4514,6 +4515,22 @@
       ],
       "blockedBy": [
         "S20.1"
+      ],
+      "done": true
+    },
+    {
+      "id": "S20.3",
+      "type": "subtask",
+      "key": "BREW-217",
+      "parent": "S20",
+      "summary": "Fix: one helper for the 404 check in MethodsDialog",
+      "description": [
+        {
+          "file": "tickets/S20.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S20.2"
       ]
     },
     {
