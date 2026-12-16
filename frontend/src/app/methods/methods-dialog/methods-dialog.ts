@@ -300,6 +300,7 @@ export class MethodsDialog {
 
   private cancelStep(): void {
     if (this.view() === 'rename') this.cancelStepRename();
+    else if (this.view() === 'delete') this.cancelStepDelete();
   }
 
   // R33: Esc in the rename step is its Cancel. Inside the step, RenameStep's host handler
