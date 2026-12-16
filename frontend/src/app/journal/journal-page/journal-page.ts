@@ -261,10 +261,17 @@ export class JournalPage implements OnInit {
   }
 
   protected openMethods(): void {
-    this.dialog.open(MethodsDialog, {
+    const ref = this.dialog.open(MethodsDialog, {
       width: '560px',
       maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
       autoFocus: '[cdkFocusInitial]',
+    });
+    // read now: Material clears componentInstance once afterClosed() has emitted
+    const methodsDialog = ref.componentInstance;
+    ref.afterClosed().subscribe(() => {
+      this.methodStore.load();
+      this.store.reload();
+      this.brewForm()?.methodsDeleted(methodsDialog.deletedIds());
     });
   }
 

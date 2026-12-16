@@ -3569,3 +3569,486 @@ describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)'
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('method gone in the dialog (R38, R48, R49, R56)', () => {
+  const PUT_CHEMEX = { method: 'PUT', url: '/api/methods/8' };
+  const GET_METHODS = { method: 'GET', url: '/api/methods' };
+  const GET_BREWS_JOURNAL = (r: { method: string; url: string }) =>
+    r.method === 'GET' && r.url === '/api/brews';
+  const GET_BREWS_MOKA = { method: 'GET', url: '/api/methods/5/brews' };
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+  const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+  const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+  const KALITA: BrewMethod = {
+    id: 10,
+    name: 'Kalita Wave',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const MOKA_WITH_BREWS: BrewMethod[] = SEEDED.map((m) =>
+    m.id === 5 ? { ...m, brewCount: 3 } : m,
+  );
+  const GONE_BODY = { code: 'METHOD_NOT_FOUND' };
+  const GONE_STATUS = { status: 404, statusText: 'Not Found' };
+  const GONE_TOAST = 'That method no longer exists. The list has been refreshed.';
+  const SAVE_FAILED = 'Couldn’t save the method. Try again.';
+  const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
+  const LOAD_FAILED = 'Couldn’t load the brews of “Moka Pot”. Try again.';
+  const PANEL_KALITA = 'Delete “Kalita Wave”? No brews use it.';
+
+  let fixture: ComponentFixture<MethodsDialog>;
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MethodsDialog],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+    fixture = TestBed.createComponent(MethodsDialog);
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function loadedWith(methods: BrewMethod[]): Promise<void> {
+    fixture.detectChanges();
+    http.expectOne('/api/methods').flush(methods);
+    await settle();
+  }
+
+  function without(id: number): BrewMethod[] {
+    return SEEDED.filter((m) => m.id !== id);
+  }
+
+  function pencil(name: string): HTMLButtonElement | null {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Rename ${name}"]`);
+  }
+
+  function trash(name: string): HTMLButtonElement | null {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+  }
+
+  function pencils(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[data-rename-id]'));
+  }
+
+  function trashes(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[aria-label^="Delete "]'));
+  }
+
+  function addButtonEl(): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>('[data-field="add"] button')!;
+  }
+
+  function renameRow(): HTMLElement | null {
+    return el().querySelector<HTMLElement>('li.m-row.editing');
+  }
+
+  function renameInput(): HTMLInputElement | null {
+    return el().querySelector<HTMLInputElement>('#rename');
+  }
+
+  function typeRename(name: string): void {
+    const input = renameInput()!;
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function pressEnter(target: HTMLElement): void {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }
+
+  function rowNames(): string[] {
+    return Array.from(el().querySelectorAll('li.m-row strong')).map((s) =>
+      (s.textContent ?? '').trim(),
+    );
+  }
+
+  function titleEl(): HTMLElement | undefined {
+    return Array.from(el().querySelectorAll<HTMLElement>('h2')).find(
+      (h) => h.textContent.trim() === 'Brew methods',
+    );
+  }
+
+  function stepRoot(tag: 'app-rename-step' | 'app-delete-step'): HTMLElement | null {
+    return el().querySelector<HTMLElement>(tag);
+  }
+
+  function stepButton(
+    tag: 'app-rename-step' | 'app-delete-step',
+    label: string,
+  ): HTMLButtonElement {
+    const button = Array.from(
+      stepRoot(tag)?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    ).find((b) => b.textContent.trim() === label);
+    if (!button) {
+      throw new Error(`no "${label}" button in ${tag}`);
+    }
+    return button;
+  }
+
+  function brews(count: number): MethodBrew[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      name: `Brew ${i + 1}`,
+      beanName: 'AA Kiambu',
+      origin: 'Kenya',
+      brewDate: '2026-10-01',
+    }));
+  }
+
+  // R38, R49: the list reload answers without the gone method; then focus, then the rows
+  // are not blocked and the Espresso pencil opens its rename input (its click comes last)
+  async function expectListBackWithout(name: string, methods: BrewMethod[]): Promise<void> {
+    http.expectOne(GET_METHODS).flush(methods);
+    await settle();
+    expect(rowNames()).not.toContain(name);
+    expect(document.activeElement).toBe(titleEl());
+    expect(titleEl()!.getAttribute('tabindex')).toBe('-1');
+    for (const button of [addButtonEl(), ...pencils(), ...trashes()]) {
+      expect(button.getAttribute('aria-disabled')).not.toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('0');
+    }
+    pencil('Espresso')!.click();
+    await settle();
+    expect(renameInput()).not.toBeNull();
+    expect(renameInput()!.value).toBe('Espresso');
+  }
+
+  it('a rename answered 404 METHOD_NOT_FOUND closes the input, reloads the list without the method, toasts it and reloads the journal (R38)', async () => {
+    await loadedWith([...SEEDED, { ...CUSTOM_CHEMEX }]);
+    pencil('Chemex')!.click();
+    await settle();
+    typeRename('Chemex Classic');
+    pressEnter(renameInput()!);
+    await settle();
+
+    http.expectOne(PUT_CHEMEX).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(renameRow()).toBeNull();
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    // R38: the list is not back yet, so the title has no focus (test 9)
+    expect(document.activeElement).not.toBe(titleEl());
+    await expectListBackWithout('Chemex', without(8));
+  });
+
+  it('a delete step POST answered 404 METHOD_NOT_FOUND closes the step, reloads the list without the method, toasts it and reloads the journal (R38)', async () => {
+    await loadedWith(MOKA_WITH_BREWS);
+    trash('Moka Pot')!.click();
+    await settle();
+    http.expectOne(GET_BREWS_MOKA).flush(brews(3));
+    await settle();
+    stepButton('app-delete-step', 'Delete method').click();
+    await settle();
+
+    http.expectOne(DELETE_MOKA).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(stepRoot('app-delete-step')).toBeNull();
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    await expectListBackWithout('Moka Pot', without(5));
+  });
+
+  it('a trash click whose brews GET answers 404 opens no step view, shows no load toast, and reloads the list (R38, R60)', async () => {
+    await loadedWith(MOKA_WITH_BREWS);
+    trash('Moka Pot')!.click();
+    await settle();
+
+    http.expectOne(GET_BREWS_MOKA).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(stepRoot('app-delete-step')).toBeNull();
+    expect(toaster.show).not.toHaveBeenCalledWith(LOAD_FAILED, 'alert');
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    await expectListBackWithout('Moka Pot', without(5));
+  });
+
+  it('a rename whose brews GET answers 404 closes the input, opens no step view and sends no PUT (R38, R59)', async () => {
+    await loadedWith(SEEDED);
+    pencil('Pour Over')!.click();
+    await settle();
+    typeRename('Pour Over (V60)');
+    pressEnter(renameInput()!);
+    await settle();
+
+    http.expectOne(GET_BREWS_POUR_OVER).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(renameRow()).toBeNull();
+    expect(stepRoot('app-rename-step')).toBeNull();
+    http.expectNone(PUT_POUR_OVER);
+    expect(el().textContent).not.toContain(SAVE_FAILED);
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    await expectListBackWithout('Pour Over', without(2));
+  });
+
+  it('a rename step PUT answered 404 METHOD_NOT_FOUND closes the step, reloads the list without the method and toasts it (R38)', async () => {
+    await loadedWith(SEEDED);
+    pencil('Pour Over')!.click();
+    await settle();
+    typeRename('Pour Over (V60)');
+    pressEnter(renameInput()!);
+    await settle();
+    http.expectOne(GET_BREWS_POUR_OVER).flush(brews(14));
+    await settle();
+    expect(stepButton('app-rename-step', 'Rename for all 14 brews')).toBeTruthy();
+
+    stepButton('app-rename-step', 'Rename for all 14 brews').click();
+    await settle();
+    http.expectOne(PUT_POUR_OVER).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(stepRoot('app-rename-step')).toBeNull();
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    http.expectOne(GET_METHODS).flush(without(2));
+    await settle();
+    expect(rowNames()).not.toContain('Pour Over');
+    expect(document.activeElement).toBe(titleEl());
+  });
+
+  it('an inline delete POST answered 404 METHOD_NOT_FOUND closes the panel, shows no delete error, and reloads the list (R38)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    trash('Kalita Wave')!.click();
+    await settle();
+    expect(el().textContent).toContain(PANEL_KALITA);
+    Array.from(el().querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => b.textContent.trim() === 'Delete method')!
+      .click();
+    await settle();
+
+    http.expectOne(DELETE_KALITA).flush(GONE_BODY, GONE_STATUS);
+    await settle();
+
+    expect(el().textContent).not.toContain(PANEL_KALITA);
+    expect(el().textContent).not.toContain(DELETE_FAILED);
+    expect(toaster.show).toHaveBeenCalledWith(GONE_TOAST, 'refresh');
+    http.expectOne(GET_BREWS_JOURNAL);
+    await expectListBackWithout('Kalita Wave', without(10));
+  });
+
+  it('a row save answered 503 shows the save error, keeps the input and toasts nothing', async () => {
+    await loadedWith([...SEEDED, { ...CUSTOM_CHEMEX }]);
+    pencil('Chemex')!.click();
+    await settle();
+    typeRename('Chemex Classic');
+    pressEnter(renameInput()!);
+    await settle();
+
+    http.expectOne(PUT_CHEMEX).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(el().textContent).toContain(SAVE_FAILED);
+    expect(renameInput()).not.toBeNull();
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('after a row save answered 503 the focus stays on the rename input, not on the title (R49)', async () => {
+    await loadedWith([...SEEDED, { ...CUSTOM_CHEMEX }]);
+    pencil('Chemex')!.click();
+    await settle();
+    typeRename('Chemex Classic');
+    pressEnter(renameInput()!);
+    await settle();
+
+    http.expectOne(PUT_CHEMEX).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(renameInput());
+    expect(document.activeElement).not.toBe(titleEl());
+  });
+});
+
+describe('deletedIds: the methods deleted in the dialog (R40)', () => {
+  const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const GET_BREWS_MOKA = { method: 'GET', url: '/api/methods/5/brews' };
+  const KALITA: BrewMethod = {
+    id: 10,
+    name: 'Kalita Wave',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const MOKA_WITH_BREWS: BrewMethod[] = SEEDED.map((m) =>
+    m.id === 5 ? { ...m, brewCount: 3 } : m,
+  );
+
+  let fixture: ComponentFixture<MethodsDialog>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MethodsDialog],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(MethodsDialog);
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function loadedWith(methods: BrewMethod[]): Promise<void> {
+    fixture.detectChanges();
+    http.expectOne('/api/methods').flush(methods);
+    await settle();
+  }
+
+  function buttonNamed(label: string): HTMLButtonElement {
+    const button = Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent.trim() === label,
+    );
+    if (!button) {
+      throw new Error(`no "${label}" button`);
+    }
+    return button;
+  }
+
+  function trash(name: string): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`)!;
+  }
+
+  function stepButton(label: string): HTMLButtonElement {
+    const button = Array.from(
+      el().querySelectorAll<HTMLButtonElement>('app-delete-step button'),
+    ).find((b) => b.textContent.trim() === label);
+    if (!button) {
+      throw new Error(`no "${label}" button in the delete step`);
+    }
+    return button;
+  }
+
+  function brews(count: number): MethodBrew[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      name: `Brew ${i + 1}`,
+      beanName: 'AA Kiambu',
+      origin: 'Kenya',
+      brewDate: '2026-10-01',
+    }));
+  }
+
+  // the signal is read through the instance: the member is what these tests add
+  function deletedIds(): number[] {
+    return (fixture.componentInstance as unknown as { deletedIds: () => number[] }).deletedIds();
+  }
+
+  // Kalita Wave (0 brews): its inline panel, "Delete method" clicked
+  async function clickDeleteKalita(): Promise<void> {
+    await loadedWith([...SEEDED, KALITA]);
+    trash('Kalita Wave').click();
+    await settle();
+    buttonNamed('Delete method').click();
+    await settle();
+  }
+
+  // Moka Pot (3 brews): its delete step, "Delete method" clicked
+  async function clickDeleteMokaStep(): Promise<void> {
+    await loadedWith(MOKA_WITH_BREWS);
+    trash('Moka Pot').click();
+    await settle();
+    http.expectOne(GET_BREWS_MOKA).flush(brews(3));
+    await settle();
+    stepButton('Delete method').click();
+    await settle();
+  }
+
+  it('a successful inline delete adds the method id to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+    await settle();
+
+    expect(deletedIds()).toEqual([10]);
+  });
+
+  it('a successful delete step adds the method id to deletedIds (R40)', async () => {
+    await clickDeleteMokaStep();
+
+    http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 3 });
+    await settle();
+
+    expect(deletedIds()).toEqual([5]);
+  });
+
+  it('a 503 on the inline delete adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 400 on the inline delete adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http
+      .expectOne(DELETE_KALITA)
+      .flush({ code: 'INVALID' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 404 METHOD_NOT_FOUND on the inline delete adds nothing to deletedIds (R38, R40)', async () => {
+    await clickDeleteKalita();
+
+    http
+      .expectOne(DELETE_KALITA)
+      .flush({ code: 'METHOD_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 503 on the delete step adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteMokaStep();
+
+    http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+});

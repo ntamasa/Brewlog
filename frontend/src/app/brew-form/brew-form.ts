@@ -261,6 +261,16 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
     focusable?.focus();
   }
 
+  // R40: a method deleted in the methods dialog: a form with it selected switches to "Other";
+  // setValue marks nothing dirty, so the switch is not an unsaved change
+  methodsDeleted(ids: number[]): void {
+    const methodId = this.form.controls.methodId;
+    if (methodId.value === null || !ids.includes(methodId.value)) return;
+    const other = this.methodStore.methods().find((m) => m.protected);
+    if (other === undefined) return;
+    methodId.setValue(other.id);
+  }
+
   submit(): void {
     if (this.saving() || this.quickAddPending()) return;
     this.send(this.mode() === 'edit' && !this.brewGone() ? 'patch' : 'create');

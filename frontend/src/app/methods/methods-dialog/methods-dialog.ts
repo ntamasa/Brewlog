@@ -70,6 +70,8 @@ export class MethodsDialog {
   private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
   // R34: set by a successful inline delete; the title takes focus once the list has reloaded
   private readonly focusTitleAfterLoad = signal(false);
+  // R40: the ids of the methods deleted in this dialog, read by JournalPage when it closes
+  readonly deletedIds = signal<number[]>([]);
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
@@ -193,13 +195,12 @@ export class MethodsDialog {
       next: () => {
         this.confirmingDeleteId.set(null);
         this.deleteError.set(null);
+        this.deletedIds.update((ids) => [...ids, method.id]);
         this.toaster.show(`“${method.name}” deleted`);
         this.focusTitleAfterLoad.set(true);
       },
       error: (error: unknown) => {
-        // a method that is already gone does nothing here (R38 is BREW-75)
-        const parsed = parseApiError(error);
-        if (parsed.kind === 'notFound' && parsed.code === 'METHOD_NOT_FOUND') return;
+        if (this.gone(error)) return;
         this.deleteError.set(DELETE_FAILED);
       },
     });
@@ -242,6 +243,7 @@ export class MethodsDialog {
     this.deleteStepError.set(false);
     this.methodStore.remove(step.method.id, reassignments, 'step-delete').subscribe({
       next: (response) => {
+        this.deletedIds.update((ids) => [...ids, step.method.id]);
         this.deleteStep.set(null);
         this.view.set('list');
         this.toaster.show(
@@ -251,7 +253,10 @@ export class MethodsDialog {
         // R35: the title takes focus once the list has reloaded
         this.focusTitleAfterLoad.set(true);
       },
-      error: () => this.deleteStepError.set(true),
+      error: (error: unknown) => {
+        if (this.gone(error)) return;
+        this.deleteStepError.set(true);
+      },
     });
   }
 
@@ -276,7 +281,10 @@ export class MethodsDialog {
         this.journalStore.reload();
         this.focusPencil(step.method.id);
       },
-      error: () => this.renameStepError.set(true),
+      error: (error: unknown) => {
+        if (this.gone(error)) return;
+        this.renameStepError.set(true);
+      },
     });
   }
 
@@ -341,8 +349,9 @@ export class MethodsDialog {
           this.renameStep.set({ method, newName, brews });
           this.view.set('rename');
         },
-        error: () => {
+        error: (error: unknown) => {
           this.brewsLoad.set(null);
+          if (this.gone(error)) return;
           this.renameError.set(methodNameMessage('NETWORK', null, 'dialog'));
           this.focusRenameInput();
         },
@@ -366,12 +375,33 @@ export class MethodsDialog {
           this.deleteStep.set({ method, brews });
           this.view.set('delete');
         },
-        error: () => {
+        error: (error: unknown) => {
           this.brewsLoad.set(null);
+          if (this.gone(error)) return;
           this.toaster.show(`Couldn’t load the brews of “${method.name}”. Try again.`, 'alert');
           this.focusTrash(method.id);
         },
       });
+  }
+
+  // R38: a 404 means the method was deleted elsewhere; the only place that recognizes it
+  private gone(error: unknown): boolean {
+    if (parseApiError(error).kind === 'notFound') {
+      this.handleGone();
+      return true;
+    }
+    return false;
+  }
+
+  // R38: the method was deleted elsewhere: close its step or confirm, reload the list, toast, refresh the journal
+  private handleGone(): void {
+    this.view.set('list');
+    this.renamingId.set(null);
+    this.confirmingDeleteId.set(null);
+    this.methodStore.load();
+    this.toaster.show('That method no longer exists. The list has been refreshed.', 'refresh');
+    this.journalStore.reload();
+    this.focusTitleAfterLoad.set(true);
   }
 
   private sendRowRename(id: number, value: string): void {
@@ -383,6 +413,7 @@ export class MethodsDialog {
         this.focusPencil(id);
       },
       error: (error: unknown) => {
+        if (this.gone(error)) return;
         this.renameError.set(
           methodSaveErrorMessage(error, value, this.methodStore.methods(), id, 'dialog'),
         );
