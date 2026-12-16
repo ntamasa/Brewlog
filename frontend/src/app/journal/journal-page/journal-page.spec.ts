@@ -2980,3 +2980,288 @@ describe('JournalPage: Brew methods dialog', () => {
     });
   });
 });
+
+describe('JournalPage: a method deleted in the dialog while the form is open (R40)', () => {
+  let http: HttpTestingController;
+
+  const SUNDAY: Brew = {
+    ...SAVED,
+    id: 7,
+    name: 'Sunday Moka',
+    method: { id: 5, name: 'Moka Pot', iconKey: 'moka-pot' },
+    rating: 4,
+  };
+  const AERO_BREW: Brew = { ...SUNDAY, method: { id: 1, name: 'AeroPress', iconKey: 'aeropress' } };
+  const AEROPRESS: BrewMethod = {
+    id: 1,
+    name: 'AeroPress',
+    iconKey: 'aeropress',
+    predefined: true,
+    protected: false,
+    position: 4,
+    brewCount: 0,
+  };
+  const MOKA: BrewMethod = {
+    id: 5,
+    name: 'Moka Pot',
+    iconKey: 'moka-pot',
+    predefined: true,
+    protected: false,
+    position: 5,
+    brewCount: 0,
+  };
+  const WITH_MOKA: BrewMethod[] = [...METHODS, AEROPRESS, MOKA];
+  const WITHOUT_MOKA: BrewMethod[] = [...METHODS, AEROPRESS];
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const BREWS = '/api/brews?sort=NEWEST&page=1';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function onePage(brew: Brew): BrewPage {
+    return { items: [brew], page: 1, totalPages: 1, matchingCount: 1, totalCount: 1 };
+  }
+
+  function isBrewsGet(request: { method: string; url: string }): boolean {
+    return request.method === 'GET' && request.url.startsWith('/api/brews');
+  }
+
+  function dialogContainer(): HTMLElement {
+    return must(document.body, 'mat-dialog-container');
+  }
+
+  function dialogButton(text: string): HTMLButtonElement {
+    const found = Array.from(dialogContainer().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent.trim() === text,
+    );
+    if (!found) {
+      throw new Error(`no dialog button "${text}"`);
+    }
+    return found;
+  }
+
+  function isFormOpen(element: HTMLElement): boolean {
+    return element.querySelector('mat-sidenav')!.classList.contains('mat-drawer-opened');
+  }
+
+  function checkedRating(element: HTMLElement): number {
+    const radios = Array.from(
+      element.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]'),
+    );
+    return radios.findIndex((radio) => radio.checked) + 1;
+  }
+
+  async function openEditOf(brew: Brew): Promise<{
+    harness: RouterTestingHarness;
+    element: HTMLElement;
+    loader: HarnessLoader;
+  }> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/methods').flush(WITH_MOKA);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne(BREWS).flush(onePage(brew));
+    await harness.fixture.whenStable();
+    const element: HTMLElement = harness.fixture.nativeElement;
+    const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+    const menu = await loader.getHarness(
+      MatMenuHarness.with({ selector: `[aria-label="Actions for ${brew.name}"]` }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await harness.fixture.whenStable();
+    for (const request of http.match('/api/methods')) {
+      request.flush(WITH_MOKA);
+    }
+    await harness.fixture.whenStable();
+    return { harness, element, loader };
+  }
+
+  // "Manage methods…" in the form's method list; the dialog's own GET answered
+  async function chooseManageMethods(
+    harness: RouterTestingHarness,
+    loader: HarnessLoader,
+  ): Promise<void> {
+    const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+    await method.clickOptions({ text: 'Manage methods…' });
+    http.expectOne('/api/methods').flush(WITH_MOKA);
+    await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+  }
+
+  // Moka Pot (no brews) deleted in the dialog: its inline panel, "Delete method", 200, the reload
+  async function deleteMokaInDialog(harness: RouterTestingHarness): Promise<void> {
+    dialogContainer()
+      .querySelector<HTMLButtonElement>('button[aria-label="Delete Moka Pot"]')!
+      .click();
+    await harness.fixture.whenStable();
+    dialogButton('Delete method').click();
+    await harness.fixture.whenStable();
+    http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 0 });
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(WITHOUT_MOKA));
+    await harness.fixture.whenStable();
+  }
+
+  async function closeDialogBy(
+    how: 'Done' | 'close' | 'Esc' | 'backdrop',
+    harness: RouterTestingHarness,
+  ): Promise<void> {
+    if (how === 'Done') {
+      dialogButton('Done').click();
+    } else if (how === 'close') {
+      dialogContainer().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+    } else if (how === 'Esc') {
+      // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      Object.defineProperty(event, 'keyCode', { value: 27 });
+      dialogContainer().dispatchEvent(event);
+    } else {
+      must(document.body, '.cdk-overlay-dark-backdrop').click();
+    }
+    await harness.fixture.whenStable();
+  }
+
+  // the close's reload: GET /api/methods and GET /api/brews, answered
+  async function answerReloadAfterClose(
+    harness: RouterTestingHarness,
+    methods: BrewMethod[],
+    brew: Brew,
+  ): Promise<void> {
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(methods));
+    await vi.waitFor(() => http.expectOne(isBrewsGet).flush(onePage(brew)));
+    await harness.fixture.whenStable();
+  }
+
+  async function methodText(loader: HarnessLoader): Promise<string> {
+    const method = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+    return method.getValueText();
+  }
+
+  describe('happy path', () => {
+    it.each(['Done', 'close', 'Esc', 'backdrop'] as const)(
+      'Moka Pot deleted in the dialog, closed with %s: both GETs are sent, the form shows "Other" with its name and rating kept (R40)',
+      async (how) => {
+        const { harness, element, loader } = await openEditOf(SUNDAY);
+        await chooseManageMethods(harness, loader);
+        await deleteMokaInDialog(harness);
+
+        await closeDialogBy(how, harness);
+        await answerReloadAfterClose(harness, WITHOUT_MOKA, SUNDAY);
+
+        expect(await methodText(loader)).toBe('Other');
+        expect(await (await field(loader, '#name')).getValue()).toBe('Sunday Moka');
+        expect(checkedRating(element)).toBe(4);
+      },
+    );
+
+    it('the dialog opened from the header with no form open, closed with Esc, sends both GETs (R40)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      http.expectOne('/api/methods').flush(WITH_MOKA);
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      http.expectOne(BREWS).flush(onePage(SUNDAY));
+      await harness.fixture.whenStable();
+      buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+      http.expectOne('/api/methods').flush(WITH_MOKA);
+      await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Brew methods'));
+
+      await closeDialogBy('Esc', harness);
+
+      await answerReloadAfterClose(harness, WITH_MOKA, SUNDAY);
+    });
+  });
+
+  describe('negative', () => {
+    it('after the switch to "Other" with no edits of the user, Cancel closes the form without "Discard changes?" (R40, R21)', async () => {
+      const { harness, element, loader } = await openEditOf(SUNDAY);
+      await chooseManageMethods(harness, loader);
+      await deleteMokaInDialog(harness);
+      await closeDialogBy('Done', harness);
+      await answerReloadAfterClose(harness, WITHOUT_MOKA, SUNDAY);
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      await vi.waitFor(() => expect(isFormOpen(element)).toBe(false));
+      expect(element.textContent).not.toContain('Discard changes?');
+    });
+
+    it('with the name edited before "Manage methods…", the switch to "Other" keeps the edit, so Cancel asks "Discard changes?" (R40, R21)', async () => {
+      const { harness, element, loader } = await openEditOf(SUNDAY);
+      await (await field(loader, '#name')).setValue('Sunday Moka 2');
+      await chooseManageMethods(harness, loader);
+      await deleteMokaInDialog(harness);
+      await closeDialogBy('Done', harness);
+      await answerReloadAfterClose(harness, WITHOUT_MOKA, SUNDAY);
+      expect(await methodText(loader)).toBe('Other');
+
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      await vi.waitFor(() => expect(element.textContent).toContain('Discard changes?'));
+    });
+
+    it('with AeroPress selected, deleting Moka Pot in the dialog and closing with × keeps AeroPress (R40)', async () => {
+      const { harness, loader } = await openEditOf(AERO_BREW);
+      await chooseManageMethods(harness, loader);
+      await deleteMokaInDialog(harness);
+
+      await closeDialogBy('close', harness);
+      await answerReloadAfterClose(harness, WITHOUT_MOKA, AERO_BREW);
+
+      expect(await methodText(loader)).toBe('AeroPress');
+    });
+
+    it('with Moka Pot selected, its "Delete method" answered 404 in the dialog and closed with Done keeps the selection, not "Other" (R38, R40)', async () => {
+      const { harness, loader } = await openEditOf(SUNDAY);
+      await chooseManageMethods(harness, loader);
+      dialogContainer()
+        .querySelector<HTMLButtonElement>('button[aria-label="Delete Moka Pot"]')!
+        .click();
+      await harness.fixture.whenStable();
+      dialogButton('Delete method').click();
+      await harness.fixture.whenStable();
+      http
+        .expectOne(DELETE_MOKA)
+        .flush({ code: 'METHOD_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+      await harness.fixture.whenStable();
+      // the dialog's own reload after the gone answer
+      for (const request of http.match('/api/methods')) {
+        request.flush(WITHOUT_MOKA);
+      }
+      for (const request of http.match(isBrewsGet)) {
+        request.flush(onePage(SUNDAY));
+      }
+      await harness.fixture.whenStable();
+
+      await closeDialogBy('Done', harness);
+      await answerReloadAfterClose(harness, WITHOUT_MOKA, SUNDAY);
+
+      expect(await methodText(loader)).not.toBe('Other');
+    });
+
+    it('with Moka Pot selected and nothing deleted, Done keeps the selection "Moka Pot" (R40)', async () => {
+      const { harness, loader } = await openEditOf(SUNDAY);
+      await chooseManageMethods(harness, loader);
+
+      await closeDialogBy('Done', harness);
+      await answerReloadAfterClose(harness, WITH_MOKA, SUNDAY);
+
+      expect(await methodText(loader)).toBe('Moka Pot');
+    });
+  });
+});

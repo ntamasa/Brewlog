@@ -3883,3 +3883,172 @@ describe('method gone in the dialog (R38, R48, R49, R56)', () => {
     expect(document.activeElement).not.toBe(titleEl());
   });
 });
+
+describe('deletedIds: the methods deleted in the dialog (R40)', () => {
+  const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const GET_BREWS_MOKA = { method: 'GET', url: '/api/methods/5/brews' };
+  const KALITA: BrewMethod = {
+    id: 10,
+    name: 'Kalita Wave',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const MOKA_WITH_BREWS: BrewMethod[] = SEEDED.map((m) =>
+    m.id === 5 ? { ...m, brewCount: 3 } : m,
+  );
+
+  let fixture: ComponentFixture<MethodsDialog>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MethodsDialog],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(MethodsDialog);
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function loadedWith(methods: BrewMethod[]): Promise<void> {
+    fixture.detectChanges();
+    http.expectOne('/api/methods').flush(methods);
+    await settle();
+  }
+
+  function buttonNamed(label: string): HTMLButtonElement {
+    const button = Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent.trim() === label,
+    );
+    if (!button) {
+      throw new Error(`no "${label}" button`);
+    }
+    return button;
+  }
+
+  function trash(name: string): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`)!;
+  }
+
+  function stepButton(label: string): HTMLButtonElement {
+    const button = Array.from(
+      el().querySelectorAll<HTMLButtonElement>('app-delete-step button'),
+    ).find((b) => b.textContent.trim() === label);
+    if (!button) {
+      throw new Error(`no "${label}" button in the delete step`);
+    }
+    return button;
+  }
+
+  function brews(count: number): MethodBrew[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      name: `Brew ${i + 1}`,
+      beanName: 'AA Kiambu',
+      origin: 'Kenya',
+      brewDate: '2026-10-01',
+    }));
+  }
+
+  // the signal is read through the instance: the member is what these tests add
+  function deletedIds(): number[] {
+    return (fixture.componentInstance as unknown as { deletedIds: () => number[] }).deletedIds();
+  }
+
+  // Kalita Wave (0 brews): its inline panel, "Delete method" clicked
+  async function clickDeleteKalita(): Promise<void> {
+    await loadedWith([...SEEDED, KALITA]);
+    trash('Kalita Wave').click();
+    await settle();
+    buttonNamed('Delete method').click();
+    await settle();
+  }
+
+  // Moka Pot (3 brews): its delete step, "Delete method" clicked
+  async function clickDeleteMokaStep(): Promise<void> {
+    await loadedWith(MOKA_WITH_BREWS);
+    trash('Moka Pot').click();
+    await settle();
+    http.expectOne(GET_BREWS_MOKA).flush(brews(3));
+    await settle();
+    stepButton('Delete method').click();
+    await settle();
+  }
+
+  it('a successful inline delete adds the method id to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+    await settle();
+
+    expect(deletedIds()).toEqual([10]);
+  });
+
+  it('a successful delete step adds the method id to deletedIds (R40)', async () => {
+    await clickDeleteMokaStep();
+
+    http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 3 });
+    await settle();
+
+    expect(deletedIds()).toEqual([5]);
+  });
+
+  it('a 503 on the inline delete adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 400 on the inline delete adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteKalita();
+
+    http
+      .expectOne(DELETE_KALITA)
+      .flush({ code: 'INVALID' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 404 METHOD_NOT_FOUND on the inline delete adds nothing to deletedIds (R38, R40)', async () => {
+    await clickDeleteKalita();
+
+    http
+      .expectOne(DELETE_KALITA)
+      .flush({ code: 'METHOD_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+
+  it('a 503 on the delete step adds nothing to deletedIds (R40)', async () => {
+    await clickDeleteMokaStep();
+
+    http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(deletedIds()).toEqual([]);
+  });
+});
