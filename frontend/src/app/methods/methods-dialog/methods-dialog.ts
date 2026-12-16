@@ -20,6 +20,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { parseApiError } from '../../core/api-error';
 import {
   checkMethodName,
   methodNameMessage,
@@ -33,6 +34,8 @@ import { JournalStore } from '../../journal/journal.store';
 import { MethodIcon } from '../../shared/method-icon/method-icon';
 import { MethodStatus, MethodStore } from '../method.store';
 import { RenameStep } from '../rename-step/rename-step';
+
+const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
 
 @Component({
   selector: 'app-methods-dialog',
@@ -62,6 +65,9 @@ export class MethodsDialog {
   private readonly newMatInput = viewChild('newInput', { read: MatInput });
   private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
   private readonly renameMatInput = viewChild('renameInput', { read: MatInput });
+  private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
+  // R34: set by a successful inline delete; the title takes focus once the list has reloaded
+  private readonly focusTitleAfterLoad = signal(false);
 
   protected readonly addError = signal<string | null>(null);
   protected readonly highlightId = signal<number | null>(null);
@@ -81,6 +87,9 @@ export class MethodsDialog {
   private brewsLoadSub: Subscription | undefined;
   protected readonly renamingId = signal<number | null>(null);
   protected readonly renameError = signal<string | null>(null);
+  // R34: the inline delete panel, one at a time
+  protected readonly confirmingDeleteId = signal<number | null>(null);
+  protected readonly deleteError = signal<string | null>(null);
   protected readonly renameErrorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.renameError() !== null,
   };
@@ -111,6 +120,13 @@ export class MethodsDialog {
     // R56: Esc and the backdrop do nothing while a change is in flight
     effect(() => {
       this.ref.disableClose = this.methodStore.pending() !== null;
+    });
+    // R34: remove's tap() sets status to 'loading' before the flag is set, so the effect first
+    // sees 'loading' and focuses the title on the answer of GET /api/methods
+    effect(() => {
+      if (!this.focusTitleAfterLoad() || this.methodStore.status() === 'loading') return;
+      this.focusTitleAfterLoad.set(false);
+      afterNextRender(() => this.dialogTitle()?.nativeElement.focus(), { injector: this.injector });
     });
     this.listenForStepEscape();
   }
@@ -144,8 +160,47 @@ export class MethodsDialog {
     });
   }
 
+  // R34: a trash opens the inline panel; a row with brews does nothing until its step view (BREW-74)
+  protected openDelete(method: BrewMethod): void {
+    if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.renamingId.set(null);
+    this.renameError.set(null);
+    if (method.brewCount > 0) return;
+    this.deleteError.set(null);
+    this.confirmingDeleteId.set(method.id);
+  }
+
+  // R34, R56: a blocked Keep returns before any focus move
+  protected keepDelete(): void {
+    if (this.methodStore.pending()) return;
+    const id = this.confirmingDeleteId();
+    this.deleteError.set(null);
+    this.confirmingDeleteId.set(null);
+    if (id !== null) this.focusTrash(id);
+  }
+
+  // R34: "Delete method" of a method without brews; the toast says only that it was deleted
+  protected confirmDelete(method: BrewMethod): void {
+    if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.methodStore.remove(method.id, [], 'inline-delete').subscribe({
+      next: () => {
+        this.confirmingDeleteId.set(null);
+        this.deleteError.set(null);
+        this.toaster.show(`“${method.name}” deleted`);
+        this.focusTitleAfterLoad.set(true);
+      },
+      error: (error: unknown) => {
+        // a method that is already gone does nothing here (R38 is BREW-75)
+        const parsed = parseApiError(error);
+        if (parsed.kind === 'notFound' && parsed.code === 'METHOD_NOT_FOUND') return;
+        this.deleteError.set(DELETE_FAILED);
+      },
+    });
+  }
+
   protected startRename(id: number): void {
     if (this.methodStore.pending() || this.brewsLoad()) return;
+    this.confirmingDeleteId.set(null);
     this.renameError.set(null);
     this.renamingId.set(id);
     this.focusRenameInput();
@@ -312,6 +367,17 @@ export class MethodsDialog {
       () =>
         this.host.nativeElement
           .querySelector<HTMLButtonElement>(`button[data-rename-id="${id}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  // R34: the row's trash, found by id as focusPencil finds the pencil
+  private focusTrash(id: number): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>(`button[data-delete-id="${id}"]`)
           ?.focus(),
       { injector: this.injector },
     );

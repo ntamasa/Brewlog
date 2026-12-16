@@ -1,5 +1,7 @@
 package com.brewlog.controller;
 
+import com.brewlog.dto.DeleteMethodRequest;
+import com.brewlog.dto.DeleteMethodResponse;
 import com.brewlog.dto.MethodBrewResponse;
 import com.brewlog.dto.MethodRequest;
 import com.brewlog.dto.MethodResponse;
@@ -42,5 +44,10 @@ public class BrewMethodController {
     @PutMapping("/{id}")
     public MethodResponse rename(@PathVariable long id, @RequestBody MethodRequest request) {
         return brewMethodService.rename(id, request.name());
+    }
+
+    @PostMapping("/{id}/delete")
+    public DeleteMethodResponse delete(@PathVariable long id, @RequestBody DeleteMethodRequest request) {
+        return brewMethodService.delete(id, request);
     }
 }

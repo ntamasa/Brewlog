@@ -228,6 +228,9 @@ describe('MethodsDialog', () => {
       expect(rowFor('Pour Over').textContent).toContain('14 brews');
       expect(rowFor('chemex').textContent).toContain('0 brews · added by you');
       expect(rowFor('Other').textContent).toContain('PROTECTED');
+      expect(
+        rowFor('Other').querySelector('.locked mat-icon')?.getAttribute('data-mat-icon-name'),
+      ).toBe('lock');
       expect(rowFor('Other').querySelectorAll('button')).toHaveLength(0);
     });
 
@@ -1387,6 +1390,633 @@ describe('MethodsDialog', () => {
         });
       });
     });
+
+    describe('one open row action (R64, B32)', () => {
+      const KALITA_ROW: BrewMethod = {
+        id: 10,
+        name: 'Kalita Wave',
+        iconKey: 'cup',
+        predefined: false,
+        protected: false,
+        position: null,
+        brewCount: 0,
+      };
+      const METHODS: BrewMethod[] = [
+        ...SEEDED.map((m) => (m.id === 5 ? { ...m, brewCount: 3 } : m)),
+        KALITA_ROW,
+      ];
+      const PANEL_TEXT = 'Delete “Kalita Wave”? No brews use it. This can’t be undone.';
+      const SAVE_FAILED = 'Couldn’t delete the method. Try again.';
+      const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+      const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+      const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+
+      afterEach(() => {
+        http.verify();
+      });
+
+      function trash(name: string): HTMLButtonElement | null {
+        return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+      }
+
+      function deleteMethodButton(): HTMLButtonElement | undefined {
+        return Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.textContent.trim() === 'Delete method',
+        );
+      }
+
+      function panelShown(): boolean {
+        return el().textContent.includes(PANEL_TEXT);
+      }
+
+      function rowText(name: string): string {
+        return rowFor(name).textContent;
+      }
+
+      async function openKalitaPanel(): Promise<void> {
+        await loadedWith(METHODS);
+        trash('Kalita Wave')!.click();
+        await settle();
+      }
+
+      it('the Espresso pencil closes the Kalita Wave panel and starts its rename (R64)', async () => {
+        await openKalitaPanel();
+        expect(panelShown()).toBe(true);
+
+        pencil('Espresso')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(false);
+        expect(renameInput()!.value).toBe('Espresso');
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(renameInput());
+      });
+
+      it('after a failed delete, the Kalita Wave pencil closes the panel and its failure text (R64)', async () => {
+        await openKalitaPanel();
+        deleteMethodButton()!.click();
+        await settle();
+        http.expectOne(DELETE_KALITA).flush({}, { status: 503, statusText: 'Service Unavailable' });
+        await settle();
+        expect(el().textContent).toContain(SAVE_FAILED);
+
+        pencil('Kalita Wave')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(false);
+        expect(el().textContent).not.toContain(SAVE_FAILED);
+        expect(renameInput()!.value).toBe('Kalita Wave');
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(renameInput());
+        http.expectNone((req) => req.method !== 'GET');
+      });
+
+      it('the Kalita Wave trash ends the Pour Over rename with its typed text dropped and opens the panel (R64, R34)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        await settle();
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(renameInput()).toBeNull();
+        expect(pencil('Pour Over')).not.toBeNull();
+        expect(trash('Pour Over')).not.toBeNull();
+        expect(rowText('Pour Over')).not.toContain('V60');
+        expect(panelShown()).toBe(true);
+        http.expectNone(PUT_POUR_OVER);
+        http.expectNone(GET_BREWS_POUR_OVER);
+      });
+
+      it('the Kalita Wave trash ends an empty Pour Over rename with its error dropped, and the next rename starts clean (B32)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('');
+        renameButton('Save').click();
+        await settle();
+        expect(await renameErrors()).toEqual(['Enter a method name']);
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(el().textContent).not.toContain('Enter a method name');
+        expect(renameInput()).toBeNull();
+        expect(panelShown()).toBe(true);
+
+        pencil('Pour Over')!.click();
+        await settle();
+
+        expect(renameInput()!.value).toBe('Pour Over');
+        expect(await renameErrors()).toEqual([]);
+      });
+
+      it('the Moka Pot trash ends the Pour Over rename and opens no panel, sending no brews request for Pour Over (R64, R34)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        await settle();
+
+        trash('Moka Pot')!.click();
+        await settle();
+
+        expect(renameInput()).toBeNull();
+        expect(rowText('Pour Over')).not.toContain('V60');
+        expect(el().textContent).not.toContain('Delete “Moka Pot”? No brews use it.');
+        expect(panelShown()).toBe(false);
+        http.expectNone(PUT_POUR_OVER);
+        http.expectNone(GET_BREWS_POUR_OVER);
+        // Moka Pot's brews load is BREW-74's; drain it so this test holds before and after it
+        http.match((r) => r.url === '/api/methods/5/brews');
+      });
+
+      it('while Delete method is in flight, the Espresso pencil does nothing (R64, R48)', async () => {
+        await openKalitaPanel();
+        deleteMethodButton()!.click();
+        await settle();
+
+        pencil('Espresso')!.click();
+        await settle();
+
+        expect(panelShown()).toBe(true);
+        expect(renameInput()).toBeNull();
+        http.expectOne(DELETE_KALITA);
+      });
+
+      it('while the Pour Over brews load, the Kalita Wave trash does nothing and the rename stays (R64, R59)', async () => {
+        await loadedWith(METHODS);
+        pencil('Pour Over')!.click();
+        await settle();
+        typeRename('Pour Over (V60)');
+        pressEnter(renameInput()!);
+        await settle();
+        http.expectOne(GET_BREWS_POUR_OVER);
+
+        trash('Kalita Wave')!.click();
+        await settle();
+
+        expect(renameInput()!.value).toBe('Pour Over (V60)');
+        expect(panelShown()).toBe(false);
+      });
+    });
+  });
+});
+
+describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
+  const KALITA: BrewMethod = {
+    id: 10,
+    name: 'Kalita Wave',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const HARIO: BrewMethod = { ...KALITA, id: 11, name: 'Hario Switch' };
+  const MOKA_WITH_BREWS: BrewMethod[] = SEEDED.map((m) =>
+    m.id === 5 ? { ...m, brewCount: 3 } : m,
+  );
+  const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+  const POST = { method: 'POST', url: '/api/methods' };
+  const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+  const PANEL_TEXT = 'Delete “Kalita Wave”? No brews use it. This can’t be undone.';
+  const SAVE_FAILED = 'Couldn’t delete the method. Try again.';
+
+  let fixture: ComponentFixture<MethodsDialog>;
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MethodsDialog],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+    fixture = TestBed.createComponent(MethodsDialog);
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function loadedWith(methods: BrewMethod[]): Promise<void> {
+    fixture.detectChanges();
+    http.expectOne('/api/methods').flush(methods);
+    await settle();
+  }
+
+  function rowNames(): string[] {
+    return Array.from(el().querySelectorAll('li.m-row strong')).map((s) =>
+      (s.textContent ?? '').trim(),
+    );
+  }
+
+  function trash(name: string): HTMLButtonElement | null {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+  }
+
+  function trashes(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[aria-label^="Delete "]'));
+  }
+
+  function pencils(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[data-rename-id]'));
+  }
+
+  function buttonNamed(label: string): HTMLButtonElement | undefined {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent.trim() === label,
+    );
+  }
+
+  function closeX(): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+  }
+
+  function addButtonEl(): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>('[data-field="add"] button')!;
+  }
+
+  function addInput(): HTMLInputElement {
+    return el().querySelector<HTMLInputElement>('#new-m')!;
+  }
+
+  function panelFor(name: string): boolean {
+    return el().textContent.includes(`Delete “${name}”? No brews use it.`);
+  }
+
+  async function openPanel(name: string): Promise<void> {
+    trash(name)!.click();
+    await settle();
+  }
+
+  async function typeAndAdd(text: string): Promise<void> {
+    addInput().value = text;
+    addInput().dispatchEvent(new Event('input'));
+    addButtonEl().click();
+    await settle();
+  }
+
+  function expectBusyAndBlocked(): void {
+    for (const button of [...pencils(), ...trashes()]) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
+    }
+    expect(addButtonEl().getAttribute('aria-disabled')).toBe('true');
+    expect(addButtonEl().getAttribute('tabindex')).toBe('-1');
+    for (const label of ['Keep', 'Done']) {
+      const button = buttonNamed(label)!;
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
+      expect(button.hasAttribute('aria-busy')).toBe(false);
+    }
+    expect(closeX().getAttribute('aria-disabled')).toBe('true');
+    expect(closeX().getAttribute('tabindex')).toBe('-1');
+  }
+
+  function expectNotBusyOrBlocked(): void {
+    for (const button of [...pencils(), ...trashes()]) {
+      expect(button.getAttribute('aria-disabled')).not.toBe('true');
+    }
+    for (const label of ['Keep', 'Done']) {
+      expect(buttonNamed(label)!.getAttribute('aria-disabled')).not.toBe('true');
+    }
+    expect(closeX().getAttribute('aria-disabled')).not.toBe('true');
+  }
+
+  it('the trash opens the inline panel with its confirm text (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+
+    await openPanel('Kalita Wave');
+
+    expect(el().textContent).toContain(PANEL_TEXT);
+    expect(buttonNamed('Delete method')).toBeDefined();
+    expect(buttonNamed('Keep')).toBeDefined();
+  });
+
+  it('the panel bolds its question and keeps the confirm text (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+
+    await openPanel('Kalita Wave');
+
+    const strongs = el().querySelectorAll('li.delete-confirm p strong');
+    expect(strongs).toHaveLength(1);
+    expect(strongs[0].textContent.trim()).toBe('Delete “Kalita Wave”?');
+    expect(strongs[0].textContent).not.toContain('No brews');
+    const firstParagraph = el().querySelector('li.delete-confirm p')!;
+    expect((firstParagraph.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(PANEL_TEXT);
+  });
+
+  it('Keep is the outlined secondary button and Delete method the danger button (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+
+    const keep = buttonNamed('Keep')!;
+    const del = buttonNamed('Delete method')!;
+    expect(keep.classList).toContain('btn-secondary');
+    expect(keep.classList).toContain('mat-mdc-outlined-button');
+    expect(keep.classList).not.toContain('mat-mdc-button');
+    expect(del.classList).toContain('btn-danger');
+    expect(del.classList).toContain('mat-mdc-unelevated-button');
+  });
+
+  it('Delete method sends one POST with no reassignments, removes the row and toasts it (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+
+    buttonNamed('Delete method')!.click();
+    await settle();
+    const request = http.expectOne(DELETE_KALITA);
+    expect(request.request.body).toEqual({ reassignments: [] });
+    request.flush({ reassignedBrewCount: 0 });
+    await settle();
+    http.expectOne('/api/methods').flush(SEEDED);
+    await settle();
+
+    expect(rowNames()).not.toContain('Kalita Wave');
+    expect(panelFor('Kalita Wave')).toBe(false);
+    expect(toaster.show).toHaveBeenCalledWith('“Kalita Wave” deleted');
+  });
+
+  it('Keep closes the panel and sends no request (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+
+    buttonNamed('Keep')!.click();
+    await settle();
+
+    expect(panelFor('Kalita Wave')).toBe(false);
+    http.expectNone((req) => req.method !== 'GET');
+  });
+
+  it('a 503 shows the failure text in the panel and keeps the row, without a toast (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+    buttonNamed('Delete method')!.click();
+    await settle();
+
+    http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(el().textContent).toContain(SAVE_FAILED);
+    expect(rowNames()).toContain('Kalita Wave');
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a 400 from the delete shows the same failure text, keeps the row and sends no toast (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    await openPanel('Kalita Wave');
+    buttonNamed('Delete method')!.click();
+    await settle();
+
+    http
+      .expectOne(DELETE_KALITA)
+      .flush(
+        { errors: [{ field: 'reassignments', code: 'INVALID' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle();
+
+    expect(el().textContent).toContain(SAVE_FAILED);
+    expect(rowNames()).toContain('Kalita Wave');
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a panel open on one row moves to another row when its trash is clicked (R34)', async () => {
+    await loadedWith([...SEEDED, KALITA, HARIO]);
+    await openPanel('Kalita Wave');
+
+    await openPanel('Hario Switch');
+
+    expect(panelFor('Hario Switch')).toBe(true);
+    expect(panelFor('Kalita Wave')).toBe(false);
+  });
+
+  describe('while the delete is in flight (R48, B26)', () => {
+    async function sendDelete(): Promise<void> {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+    }
+
+    it('Delete method is busy, and every pencil, trash, + Add, Keep, Done and × is blocked', async () => {
+      await sendDelete();
+      const busy = buttonNamed('Delete method')!;
+
+      expect(http.match(DELETE_KALITA)).toHaveLength(1);
+      expect(busy.getAttribute('aria-busy')).toBe('true');
+      expect(busy.getAttribute('aria-disabled')).toBe('true');
+      expect(busy.hasAttribute('disabled')).toBe(false);
+      expect(busy.textContent.trim()).toBe('Delete method');
+      expect(busy.querySelector('span.spinner')).toBeNull();
+      expectBusyAndBlocked();
+    });
+
+    it('a second click on Delete method sends nothing more, and a trash click opens no panel', async () => {
+      await sendDelete();
+
+      buttonNamed('Delete method')!.click();
+      await settle();
+      trash('Espresso')!.click();
+      await settle();
+
+      expect(http.match(DELETE_KALITA)).toHaveLength(1);
+      expect(panelFor('Kalita Wave')).toBe(true);
+      expect(panelFor('Espresso')).toBe(false);
+    });
+
+    it('a 503 ends the busy state and shows the failure text', async () => {
+      await sendDelete();
+
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(el().textContent).toContain(SAVE_FAILED);
+      expect(buttonNamed('Delete method')!.hasAttribute('aria-busy')).toBe(false);
+      expect(buttonNamed('Delete method')!.getAttribute('aria-disabled')).not.toBe('true');
+      expectNotBusyOrBlocked();
+    });
+
+    it('a trash click opens no panel while "+ Add" is in flight', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await typeAndAdd('Chemex');
+      http.expectOne(POST);
+
+      for (const button of trashes()) {
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('tabindex')).toBe('-1');
+      }
+      await openPanel('Kalita Wave');
+
+      expect(panelFor('Kalita Wave')).toBe(false);
+    });
+
+    it('Delete method is blocked while "+ Add" is in flight, and its click sends no delete', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      await typeAndAdd('Chemex');
+      http.expectOne(POST);
+      const blocked = buttonNamed('Delete method')!;
+
+      expect(blocked.getAttribute('aria-disabled')).toBe('true');
+      expect(blocked.getAttribute('tabindex')).toBe('-1');
+      expect(blocked.hasAttribute('aria-busy')).toBe(false);
+      blocked.click();
+      await settle();
+
+      http.expectNone(DELETE_KALITA);
+    });
+  });
+
+  it('a trash on a row with brews renders and opens no panel and sends no request (R34)', async () => {
+    await loadedWith([...MOKA_WITH_BREWS, KALITA]);
+    const mokaTrash = trash('Moka Pot')!;
+    expect(mokaTrash.getAttribute('aria-disabled')).toBeNull();
+
+    mokaTrash.click();
+    await settle();
+
+    expect(panelFor('Moka Pot')).toBe(false);
+    http.expectNone((req) => req.url === '/api/methods/5/delete');
+    http.expectNone((req) => req.url === '/api/methods/5/brews');
+  });
+
+  it("while a method's brews load, every trash is blocked and clicking one opens no panel (R59, R48)", async () => {
+    await loadedWith([...SEEDED, KALITA]);
+    pencils()
+      .find((b) => b.getAttribute('aria-label') === 'Rename Pour Over')!
+      .click();
+    await settle();
+    const input = el().querySelector<HTMLInputElement>('#rename')!;
+    input.value = 'Pour Over (V60)';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    http.expectOne(GET_BREWS_POUR_OVER);
+
+    for (const button of trashes()) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
+    }
+    await openPanel('Kalita Wave');
+
+    expect(panelFor('Kalita Wave')).toBe(false);
+  });
+
+  describe('focus after Keep and a delete (R34, R47)', () => {
+    function title(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('.dialog-head h2');
+    }
+
+    afterEach(() => {
+      http.verify();
+    });
+
+    it('after Keep, focus is on the trash of the row whose panel closed (R34)', async () => {
+      await loadedWith([...SEEDED, HARIO, KALITA]);
+      await openPanel('Kalita Wave');
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).not.toContain(PANEL_TEXT);
+      http.expectNone(DELETE_KALITA);
+      expect(document.activeElement).toBe(trash('Kalita Wave'));
+      expect(document.activeElement).not.toBe(trash('Hario Switch'));
+    });
+
+    it('after Keep with the error shown, focus is on the trash of that row (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+      expect(el().textContent).toContain(SAVE_FAILED);
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).not.toContain(PANEL_TEXT);
+      expect(el().textContent).not.toContain(SAVE_FAILED);
+      expect(document.activeElement).toBe(trash('Kalita Wave'));
+    });
+
+    it('after an inline delete, focus is on the dialog title once the list has reloaded (R34, R47)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+      await settle();
+      http.expectOne('/api/methods').flush([...SEEDED, HARIO]);
+      await settle();
+
+      expect(trash('Kalita Wave')).toBeNull();
+      expect(title()!.textContent.trim()).toBe('Brew methods');
+      expect(title()!.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('after the 200 and before the list has reloaded, focus is not on the title (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush({ reassignedBrewCount: 0 });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+
+      http.expectOne('/api/methods').flush([...SEEDED, HARIO]);
+      await settle();
+    });
+
+    it('a blocked Keep moves no focus (R56)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      buttonNamed('Delete method')!.focus();
+
+      buttonNamed('Keep')!.click();
+      await settle();
+
+      expect(el().textContent).toContain(PANEL_TEXT);
+      expect(document.activeElement).toBe(buttonNamed('Delete method'));
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+    });
+
+    it('a failed inline delete moves no focus and reloads no list (R34)', async () => {
+      await loadedWith([...SEEDED, KALITA]);
+      await openPanel('Kalita Wave');
+      buttonNamed('Delete method')!.click();
+      await settle();
+      http.expectOne(DELETE_KALITA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(el().textContent).toContain(SAVE_FAILED);
+      expect(document.activeElement).not.toBe(title());
+      http.expectNone('/api/methods');
+    });
   });
 });
 
@@ -1601,6 +2231,18 @@ describe('MethodsDialog opened with MatDialog', () => {
     addButton().click();
     await settle();
   }
+
+  it('after opening, focus is on × Close and not on the title (R47)', async () => {
+    await openLoaded();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(document.activeElement).toBe(
+      document.querySelector('mat-dialog-container button[aria-label="Close"]'),
+    );
+    expect(document.activeElement).not.toBe(
+      document.querySelector('mat-dialog-container .dialog-head h2'),
+    );
+  });
 
   describe('closing during a change (R56)', () => {
     it('while an add is in flight, × and Done are blocked: aria-disabled, tabindex -1, no aria-busy', async () => {
@@ -2055,6 +2697,58 @@ describe('MethodsDialog opened with MatDialog', () => {
 
       pressEscape(dialogContainer());
 
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  describe('delete in flight (R56)', () => {
+    const KALITA_DIALOG = {
+      id: 10,
+      name: 'Kalita Wave',
+      iconKey: 'cup',
+      predefined: false,
+      protected: false,
+      position: null,
+      brewCount: 0,
+    };
+    const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+
+    it('while the delete is in flight, Keep, Esc and a backdrop click leave the panel and the dialog open, and Done closes after the 200', async () => {
+      const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
+        width: '560px',
+        autoFocus: '[cdkFocusInitial]',
+      });
+      const closed = vi.fn();
+      ref.afterClosed().subscribe(closed);
+      await settle();
+      http.expectOne({ method: 'GET', url: '/api/methods' }).flush([...SEEDED, KALITA_DIALOG]);
+      await settle();
+      document
+        .querySelector<HTMLButtonElement>(
+          'mat-dialog-container button[aria-label="Delete Kalita Wave"]',
+        )!
+        .click();
+      await settle();
+      buttonNamed('Delete method')!.click();
+      await settle();
+
+      buttonNamed('Keep')!.click();
+      await settle();
+      pressEscape(dialogContainer());
+      document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+      await settle();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(dialogContainer()!.textContent).toContain('No brews use it.');
+      const requests = http.match(DELETE_KALITA);
+      expect(requests).toHaveLength(1);
+      requests[0].flush({ reassignedBrewCount: 0 });
+      await settle();
+      http.expectOne({ method: 'GET', url: '/api/methods' }).flush(SEEDED);
+      await settle();
+      expect(dialogContainer()!.textContent).not.toContain('Kalita Wave');
+
+      buttonNamed('Done')!.click();
       await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     });
   });

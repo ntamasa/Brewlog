@@ -29,6 +29,11 @@
   outline-offset: 2px;
 }
 
+// R34, R38: the title takes focus after a delete or a gone answer, and shows no ring
+h2[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 .lede {
   color: var(--color-on-surface-muted);
   margin-top: var(--spacing-xs);
@@ -201,4 +206,61 @@
   font-size: var(--text-label-md);
   font-weight: var(--font-weight-title-md);
   margin-bottom: var(--spacing-xxs);
+}
+
+.m-row .actions .del:hover {
+  color: var(--color-error);
+}
+
+/* R34: the inline delete panel, under its row (error-soft) */
+.delete-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  margin: 0 calc(-1 * var(--spacing-md));
+  padding: var(--spacing-md);
+  background: var(--color-error-soft);
+  border-bottom: 1px solid var(--color-outline);
+}
+
+.delete-confirm p {
+  margin: 0;
+}
+
+.delete-confirm p strong {
+  font-weight: var(--font-weight-title-md);
+}
+
+.delete-error {
+  display: flex;
+  gap: var(--spacing-xxs);
+  align-items: center;
+  color: var(--color-error);
+}
+
+.delete-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+  justify-content: flex-end;
+}
+
+/* R34 phone: the panel is a full-bleed band; "Keep" and "Delete method" each take half its content width */
+@media (max-width: 767px) {
+  .delete-confirm {
+    margin: 0 calc(-1 * var(--spacing-lg));
+    padding-left: var(--spacing-lg);
+    padding-right: var(--spacing-lg);
+  }
+
+  .delete-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-sm);
+  }
+
+  .delete-actions .mdc-button {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
