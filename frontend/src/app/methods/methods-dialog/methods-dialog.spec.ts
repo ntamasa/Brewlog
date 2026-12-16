@@ -14,6 +14,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { type Mock, vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod, MethodBrew } from '../../core/models';
@@ -1885,7 +1886,7 @@ describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
     });
   });
 
-  it('a trash on a row with brews renders and opens no panel and sends no request (R34)', async () => {
+  it('a trash on a row with brews opens no inline panel and loads its brews (R60)', async () => {
     await loadedWith([...MOKA_WITH_BREWS, KALITA]);
     const mokaTrash = trash('Moka Pot')!;
     expect(mokaTrash.getAttribute('aria-disabled')).toBeNull();
@@ -1895,7 +1896,7 @@ describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
 
     expect(panelFor('Moka Pot')).toBe(false);
     http.expectNone((req) => req.url === '/api/methods/5/delete');
-    http.expectNone((req) => req.url === '/api/methods/5/brews');
+    http.expectOne((req) => req.url === '/api/methods/5/brews');
   });
 
   it("while a method's brews load, every trash is blocked and clicking one opens no panel (R59, R48)", async () => {
@@ -2701,6 +2702,89 @@ describe('MethodsDialog opened with MatDialog', () => {
     });
   });
 
+  describe('delete step Esc (R35, R56)', () => {
+    const DELETE_MOKA_OPEN = { method: 'POST', url: '/api/methods/5/delete' };
+    const GET_BREWS_MOKA_OPEN = { method: 'GET', url: '/api/methods/5/brews' };
+    const MOKA_WITH_BREWS = SEEDED.map((method) =>
+      method.id === 5 ? { ...method, brewCount: 3 } : method,
+    );
+
+    function stepRoot(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('mat-dialog-container app-delete-step');
+    }
+
+    // opens Moka Pot's delete step: its trash clicked, its 3 brews loaded
+    async function openMokaStep(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+      const opened = await openLoaded(MOKA_WITH_BREWS);
+      document
+        .querySelector<HTMLButtonElement>(
+          'mat-dialog-container button[aria-label="Delete Moka Pot"]',
+        )!
+        .click();
+      await settle();
+      http.expectOne(GET_BREWS_MOKA_OPEN).flush(
+        Array.from({ length: 3 }, (_, index) => ({
+          id: index + 1,
+          name: `Brew ${index + 1}`,
+          beanName: 'AA Kiambu',
+          origin: 'Kenya',
+          brewDate: '2026-10-01',
+        })),
+      );
+      await settle();
+      return opened;
+    }
+
+    it('Esc on the dialog container goes back to the list, keeps the dialog open and sends no delete', async () => {
+      const { closed } = await openMokaStep();
+
+      pressEscape(dialogContainer());
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.activeElement).toBe(
+        document.querySelector('mat-dialog-container button[aria-label="Delete Moka Pot"]'),
+      );
+      http.expectNone(DELETE_MOKA_OPEN);
+    });
+
+    it('Esc on the step title goes back to the list, keeps the dialog open and sends no delete', async () => {
+      const { closed } = await openMokaStep();
+
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.activeElement).toBe(
+        document.querySelector('mat-dialog-container button[aria-label="Delete Moka Pot"]'),
+      );
+      http.expectNone(DELETE_MOKA_OPEN);
+    });
+
+    it('while "Deleting…" is shown, Esc on the container and on the title does nothing', async () => {
+      const { closed } = await openMokaStep();
+      buttonNamed('Delete method')!.click();
+      await settle();
+
+      pressEscape(dialogContainer());
+      pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
+      await settle();
+
+      expect(stepRoot()!.textContent).toContain('Deleting…');
+      expect(closed).not.toHaveBeenCalled();
+      const posts = http.match(DELETE_MOKA_OPEN);
+      expect(posts).toHaveLength(1);
+      posts[0].flush({ reassignedBrewCount: 3 });
+      await settle();
+    });
+  });
+
   describe('delete in flight (R56)', () => {
     const KALITA_DIALOG = {
       id: 10,
@@ -2751,5 +2835,737 @@ describe('MethodsDialog opened with MatDialog', () => {
       buttonNamed('Done')!.click();
       await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+const WITH_MOKA_BREWS: BrewMethod[] = [
+  builtIn(1, 'Espresso', 'espresso', 1, 1),
+  builtIn(2, 'Pour Over', 'pour-over', 2, 14),
+  builtIn(3, 'French Press', 'french-press', 3, 0),
+  builtIn(4, 'AeroPress', 'aeropress', 4, 0),
+  builtIn(5, 'Moka Pot', 'moka-pot', 5, 3),
+  {
+    id: 7,
+    name: 'Other',
+    iconKey: 'cup',
+    predefined: true,
+    protected: true,
+    position: 99,
+    brewCount: 0,
+  },
+];
+
+const MOKA_BREWS: MethodBrew[] = [
+  { id: 31, name: 'Sunday Moka', beanName: 'Santos', origin: 'Brazil', brewDate: '2026-11-01' },
+  {
+    id: 30,
+    name: 'Kenyan Morning',
+    beanName: 'AA Kiambu',
+    origin: 'Kenya',
+    brewDate: '2026-10-28',
+  },
+  { id: 29, name: 'Old Morning', beanName: 'Huila', origin: 'Colombia', brewDate: '2026-09-02' },
+];
+
+// the list after Moka Pot's 3 brews moved: Other +2, AeroPress +1
+const AFTER_MOKA_DELETE: BrewMethod[] = [
+  builtIn(1, 'Espresso', 'espresso', 1, 1),
+  builtIn(2, 'Pour Over', 'pour-over', 2, 14),
+  builtIn(3, 'French Press', 'french-press', 3, 0),
+  builtIn(4, 'AeroPress', 'aeropress', 4, 1),
+  {
+    id: 7,
+    name: 'Other',
+    iconKey: 'cup',
+    predefined: true,
+    protected: true,
+    position: 99,
+    brewCount: 2,
+  },
+];
+
+const MOKA_DELETE_BODY = {
+  reassignments: [
+    { brewId: 31, methodId: 7 },
+    { brewId: 30, methodId: 7 },
+    { brewId: 29, methodId: 4 },
+  ],
+};
+
+describe('delete a method with brews: the brews load and the delete step (R35, R60, R48, R56, B14, B23, B26, B30)', () => {
+  const GET_BREWS_MOKA = { method: 'GET', url: '/api/methods/5/brews' };
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const GET_BREWS_ESPRESSO = { method: 'GET', url: '/api/methods/1/brews' };
+  const GET_BREWS_POUR_OVER = { method: 'GET', url: '/api/methods/2/brews' };
+  const PUT_POUR_OVER = { method: 'PUT', url: '/api/methods/2' };
+  const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
+  const GET_METHODS = { method: 'GET', url: '/api/methods' };
+  const KALITA: BrewMethod = {
+    id: 10,
+    name: 'Kalita Wave',
+    iconKey: 'cup',
+    predefined: false,
+    protected: false,
+    position: null,
+    brewCount: 0,
+  };
+  const LOAD_FAILED = 'Couldn’t load the brews of “Moka Pot”. Try again.';
+  const LEDE_TWO =
+    '2 brews use this method. Choose where each one goes; any you leave on “Other” move there. Deleting the method can’t be undone.';
+
+  let fixture: ComponentFixture<MethodsDialog>;
+  let loader: HarnessLoader;
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MethodsDialog],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+    fixture = TestBed.createComponent(MethodsDialog);
+    loader = TestbedHarnessEnvironment.loader(fixture);
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function loadedWith(methods: BrewMethod[]): Promise<void> {
+    fixture.detectChanges();
+    http.expectOne('/api/methods').flush(methods);
+    await settle();
+  }
+
+  function rowNames(): string[] {
+    return Array.from(el().querySelectorAll('li.m-row strong')).map((s) =>
+      (s.textContent ?? '').trim(),
+    );
+  }
+
+  function countOf(name: string): string {
+    const row = Array.from(el().querySelectorAll<HTMLElement>('li.m-row')).find(
+      (li) => li.querySelector('strong')?.textContent.trim() === name,
+    );
+    return row!.querySelector('.name span')!.textContent.trim();
+  }
+
+  function trash(name: string): HTMLButtonElement | null {
+    return el().querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+  }
+
+  function trashes(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[aria-label^="Delete "]'));
+  }
+
+  function pencils(): HTMLButtonElement[] {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button[data-rename-id]'));
+  }
+
+  function buttonNamed(label: string): HTMLButtonElement | undefined {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent.trim() === label,
+    );
+  }
+
+  function closeX(): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>('.dialog-head button[aria-label="Close"]')!;
+  }
+
+  function addButtonEl(): HTMLButtonElement {
+    return el().querySelector<HTMLButtonElement>('[data-field="add"] button')!;
+  }
+
+  function stepRoot(): HTMLElement | null {
+    return el().querySelector<HTMLElement>('app-delete-step');
+  }
+
+  function stepButton(label: string): HTMLButtonElement {
+    const button = Array.from(stepRoot()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+      (b) => b.textContent.trim() === label,
+    );
+    if (!button) {
+      throw new Error(`no "${label}" button in the delete step`);
+    }
+    return button;
+  }
+
+  function stepBack(): HTMLButtonElement {
+    return stepRoot()!.querySelector<HTMLButtonElement>('button[aria-label="Back to methods"]')!;
+  }
+
+  function stepClose(): HTMLButtonElement {
+    return stepRoot()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+  }
+
+  function stepRows(): string[] {
+    return Array.from(stepRoot()!.querySelectorAll('.rb-list > .rb-row .rb-info strong')).map((s) =>
+      (s.textContent ?? '').trim(),
+    );
+  }
+
+  function stepTitle(): string {
+    return stepRoot()!.querySelector('h2')!.textContent.trim();
+  }
+
+  function stepLede(): string {
+    return (stepRoot()!.querySelector('.lede')!.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  function stepSummary(): string {
+    return (stepRoot()!.querySelector('.summary')!.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function selectOldMorningAeroPress(): Promise<void> {
+    const select = await loader.getHarness(
+      MatSelectHarness.with({ selector: '[aria-label="Move “Old Morning” to"]' }),
+    );
+    await select.clickOptions({ text: 'AeroPress' });
+  }
+
+  async function oldMorningSelectDisabled(): Promise<boolean> {
+    const select = await loader.getHarness(
+      MatSelectHarness.with({ selector: '[aria-label="Move “Old Morning” to"]' }),
+    );
+    return select.isDisabled();
+  }
+
+  // Moka Pot's trash clicked, its brews GET not flushed yet
+  async function openMokaBrews(): Promise<void> {
+    await loadedWith(WITH_MOKA_BREWS);
+    trash('Moka Pot')!.click();
+    await settle();
+  }
+
+  // Moka Pot's trash clicked and its brews answered: the delete step is open
+  async function openMokaStep(): Promise<void> {
+    await openMokaBrews();
+    http.expectOne(GET_BREWS_MOKA).flush(MOKA_BREWS);
+    await settle();
+  }
+
+  it('the trash of a method with brews sends GET /api/methods/5/brews and, once it answers, opens the step view with its brews (R60, R35)', async () => {
+    await openMokaBrews();
+
+    http.expectOne(GET_BREWS_MOKA).flush(MOKA_BREWS);
+    await settle();
+
+    expect(stepTitle()).toBe('Delete “Moka Pot”?');
+    expect(stepRows()).toEqual(['Sunday Moka', 'Kenyan Morning', 'Old Morning']);
+  });
+
+  it('Delete method sends one POST with every target, then reloads the list and toasts the reassigned count (R35)', async () => {
+    await openMokaStep();
+    await selectOldMorningAeroPress();
+    await settle();
+
+    stepButton('Delete method').click();
+    await settle();
+    const post = http.expectOne(DELETE_MOKA);
+    expect(post.request.body).toEqual(MOKA_DELETE_BODY);
+    post.flush({ reassignedBrewCount: 3 });
+    await settle();
+    http.expectOne(GET_METHODS).flush(AFTER_MOKA_DELETE);
+    await settle();
+
+    expect(rowNames()).not.toContain('Moka Pot');
+    expect(countOf('Other')).toBe('2 brews');
+    expect(countOf('AeroPress')).toBe('1 brew');
+    expect(toaster.show).toHaveBeenCalledWith('“Moka Pot” deleted · 3 brews reassigned');
+    expect(http.match((req) => req.url.startsWith('/api/brews')).length).toBeGreaterThan(0);
+  });
+
+  it('a single reassigned brew reads "1 brew reassigned" in the toast (R35, B23)', async () => {
+    await loadedWith(WITH_MOKA_BREWS);
+    trash('Moka Pot')!.click();
+    await settle();
+    http.expectOne(GET_BREWS_MOKA).flush([MOKA_BREWS[0]]);
+    await settle();
+
+    stepButton('Delete method').click();
+    await settle();
+    const post = http.expectOne(DELETE_MOKA);
+    expect(post.request.body).toEqual({ reassignments: [{ brewId: 31, methodId: 7 }] });
+    post.flush({ reassignedBrewCount: 1 });
+    await settle();
+    http.expectOne(GET_METHODS).flush(AFTER_MOKA_DELETE);
+    await settle();
+
+    expect(toaster.show).toHaveBeenCalledWith('“Moka Pot” deleted · 1 brew reassigned');
+  });
+
+  it.each([
+    ['Keep method', (): void => stepButton('Keep method').click()],
+    ['back', (): void => stepBack().click()],
+    [
+      'Esc',
+      (): void => {
+        stepRoot()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      },
+    ],
+  ])(
+    '%s leaves the step without sending a delete and the list shows Moka Pot unchanged (R35)',
+    async (_, leave) => {
+      await openMokaStep();
+
+      leave();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(rowNames()).toContain('Moka Pot');
+      expect(countOf('Moka Pot')).toBe('3 brews');
+      http.expectNone((req) => req.method === 'POST');
+    },
+  );
+
+  it('a 503 on the delete shows the banner, keeps the AeroPress choice with the selects enabled, and Delete method sends the same body again (R35, R48)', async () => {
+    await openMokaStep();
+    await selectOldMorningAeroPress();
+    await settle();
+    stepButton('Delete method').click();
+    await settle();
+    http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(stepRoot()!.querySelector('.banner-error strong')!.textContent.trim()).toBe(
+      'Couldn’t delete the method',
+    );
+    expect(stepRoot()!.querySelector('.banner-error')!.textContent).toContain(
+      'Nothing was changed. Try again.',
+    );
+    expect(stepSummary()).toBe('2 to Other · 1 to AeroPress');
+    expect(await oldMorningSelectDisabled()).toBe(false);
+    expect(stepButton('Delete method').hasAttribute('aria-busy')).toBe(false);
+
+    stepButton('Delete method').click();
+    await settle();
+    expect(http.expectOne(DELETE_MOKA).request.body).toEqual(MOKA_DELETE_BODY);
+  });
+
+  it('while the delete is in flight, Deleting… is busy, the selects are disabled, and a second click sends no second POST (R48, R49)', async () => {
+    await openMokaStep();
+    stepButton('Delete method').click();
+    await settle();
+
+    const busy = stepButton('Deleting…');
+    expect(busy.getAttribute('aria-busy')).toBe('true');
+    expect(await oldMorningSelectDisabled()).toBe(true);
+    busy.click();
+    await settle();
+
+    http.expectOne(DELETE_MOKA);
+  });
+
+  it('when the POST answers 503 the step is no longer blocked: Keep method, back and × are enabled, and Keep method returns to the list unchanged (R56)', async () => {
+    await openMokaStep();
+    stepButton('Delete method').click();
+    await settle();
+    http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    for (const button of [stepButton('Keep method'), stepBack(), stepClose()]) {
+      expect(button.getAttribute('aria-disabled')).not.toBe('true');
+    }
+    stepButton('Keep method').click();
+    await settle();
+
+    expect(stepRoot()).toBeNull();
+    expect(rowNames()).toContain('Moka Pot');
+  });
+
+  it('while the brews load, Moka Pot’s trash is busy and every other pencil, trash and "+ Add" is blocked, but Done and × are not (R60, R48)', async () => {
+    await openMokaBrews();
+
+    expect(stepRoot()).toBeNull();
+    const mokaTrash = trash('Moka Pot')!;
+    expect(mokaTrash.getAttribute('aria-busy')).toBe('true');
+    expect(mokaTrash.getAttribute('aria-disabled')).toBe('true');
+    for (const button of [...pencils(), ...trashes().filter((b) => b !== mokaTrash)]) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
+    }
+    expect(addButtonEl().getAttribute('aria-disabled')).toBe('true');
+    expect(addButtonEl().getAttribute('tabindex')).toBe('-1');
+    expect(buttonNamed('Done')!.getAttribute('aria-disabled')).not.toBe('true');
+    expect(closeX().getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('a load that answers 2 brews opens the step view with 2 rows, its lede and the summary "2 to Other" (R60)', async () => {
+    await openMokaBrews();
+
+    http.expectOne(GET_BREWS_MOKA).flush(MOKA_BREWS.slice(0, 2));
+    await settle();
+
+    expect(stepRows()).toEqual(['Sunday Moka', 'Kenyan Morning']);
+    expect(stepLede()).toBe(LEDE_TWO);
+    expect(stepSummary()).toBe('2 to Other');
+  });
+
+  it('a load that answers no brews opens no step view but the inline panel, whose Delete method sends an empty reassignment list (R60, R34)', async () => {
+    await openMokaBrews();
+
+    http.expectOne(GET_BREWS_MOKA).flush([]);
+    await settle();
+
+    expect(stepRoot()).toBeNull();
+    expect(el().textContent).toContain('Delete “Moka Pot”? No brews use it. This can’t be undone.');
+    buttonNamed('Delete method')!.click();
+    await settle();
+    expect(http.expectOne(DELETE_MOKA).request.body).toEqual({ reassignments: [] });
+  });
+
+  it('in the load, a second click on Moka Pot’s trash sends no second GET, and Espresso’s trash and pencil send and open nothing (R60, R48)', async () => {
+    await openMokaBrews();
+    trash('Moka Pot')!.click();
+    await settle();
+    http.expectOne(GET_BREWS_MOKA);
+
+    trash('Espresso')!.click();
+    el().querySelector<HTMLButtonElement>('button[aria-label="Rename Espresso"]')!.click();
+    await settle();
+
+    http.expectNone(GET_BREWS_ESPRESSO);
+    expect(el().querySelector('#rename')).toBeNull();
+    expect(el().textContent).not.toContain('No brews use it.');
+  });
+
+  it.each([
+    [
+      'a 503',
+      (request: TestRequest) =>
+        request.flush(null, { status: 503, statusText: 'Service Unavailable' }),
+    ],
+    ['a network error', (request: TestRequest) => request.error(new ProgressEvent('error'))],
+  ])(
+    'when the brews GET fails with %s, no step view opens, nothing is deleted, the toast shows and the trash is enabled and focused (R60)',
+    async (_, fail) => {
+      await openMokaBrews();
+
+      fail(http.expectOne(GET_BREWS_MOKA));
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      http.expectNone((req) => req.method === 'POST');
+      expect(toaster.show).toHaveBeenCalledWith(LOAD_FAILED, 'alert');
+      const mokaTrash = trash('Moka Pot')!;
+      expect(mokaTrash.hasAttribute('aria-busy')).toBe(false);
+      expect(mokaTrash.getAttribute('aria-disabled')).not.toBe('true');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(mokaTrash);
+
+      mokaTrash.click();
+      await settle();
+      http.expectOne(GET_BREWS_MOKA);
+    },
+  );
+
+  it('a Moka Pot trash click while Pour Over is renamed ends the rename with its typed text dropped, and sends no Pour Over request (R64, R60)', async () => {
+    await loadedWith(WITH_MOKA_BREWS);
+    pencils()
+      .find((b) => b.getAttribute('aria-label') === 'Rename Pour Over')!
+      .click();
+    await settle();
+    const input = el().querySelector<HTMLInputElement>('#rename')!;
+    input.value = 'Pour Over (V60)';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+
+    trash('Moka Pot')!.click();
+    await settle();
+
+    expect(el().querySelector('#rename')).toBeNull();
+    expect(rowNames()).toContain('Pour Over');
+    http.expectNone(PUT_POUR_OVER);
+    http.expectNone(GET_BREWS_POUR_OVER);
+    http.expectOne(GET_BREWS_MOKA).flush(MOKA_BREWS);
+    await settle();
+    stepButton('Keep method').click();
+    await settle();
+
+    expect(el().querySelector('#rename')).toBeNull();
+  });
+
+  it('with Kalita Wave’s panel open, Moka Pot’s trash starts its load and blocks Kalita’s Delete method, whose click sends nothing, while Keep still closes the panel (R59, B30)', async () => {
+    await loadedWith([...WITH_MOKA_BREWS, KALITA]);
+    trash('Kalita Wave')!.click();
+    await settle();
+    trash('Moka Pot')!.click();
+    await settle();
+
+    http.expectOne(GET_BREWS_MOKA);
+    const kalitaDelete = buttonNamed('Delete method')!;
+    expect(kalitaDelete.getAttribute('aria-disabled')).toBe('true');
+    expect(kalitaDelete.getAttribute('tabindex')).toBe('-1');
+    expect(kalitaDelete.hasAttribute('aria-busy')).toBe(false);
+    kalitaDelete.click();
+    await settle();
+    http.expectNone(DELETE_KALITA);
+
+    const keep = buttonNamed('Keep')!;
+    expect(keep.getAttribute('aria-disabled')).not.toBe('true');
+    keep.click();
+    await settle();
+    expect(el().textContent).not.toContain('No brews use it.');
+  });
+
+  describe('focus after the delete step (R35, R47)', () => {
+    function title(): HTMLElement | null {
+      return el().querySelector<HTMLElement>('.dialog-head h2');
+    }
+
+    function pressEscapeOnStep(): void {
+      stepRoot()!
+        .querySelector<HTMLElement>('h2')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }
+
+    it('after Keep method, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      stepButton('Keep method').click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after back, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      stepBack().click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after Esc in the step, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+
+      pressEscapeOnStep();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after Keep method with the failure banner shown, focus is on the trash "Delete Moka Pot" (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+      expect(stepRoot()!.querySelector('.banner-error')).not.toBeNull();
+
+      stepButton('Keep method').click();
+      await settle();
+
+      expect(stepRoot()).toBeNull();
+      expect(document.activeElement).toBe(trash('Moka Pot'));
+    });
+
+    it('after a delete, the dialog title takes focus once GET /api/methods has answered (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 3 });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+
+      http.expectOne(GET_METHODS).flush(AFTER_MOKA_DELETE);
+      await settle();
+
+      expect(rowNames()).not.toContain('Moka Pot');
+      expect(title()!.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('with "Deleting…" focused, a blocked Keep method and back move no focus (R56)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      const deleting = stepButton('Deleting…');
+      deleting.focus();
+
+      stepButton('Keep method').click();
+      stepBack().click();
+      await settle();
+
+      expect(stepRoot()).not.toBeNull();
+      expect(document.activeElement).toBe(deleting);
+      expect(document.activeElement).not.toBe(trash('Moka Pot'));
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+    });
+
+    it('after a failed delete, focus is not on the dialog title and no list is loaded (R35)', async () => {
+      await openMokaStep();
+      stepButton('Delete method').click();
+      await settle();
+      http.expectOne(DELETE_MOKA).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(document.activeElement).not.toBe(title());
+      http.expectNone(GET_METHODS);
+    });
+  });
+});
+
+describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)', () => {
+  let http: HttpTestingController;
+  const GET_METHODS = { method: 'GET', url: '/api/methods' };
+  const GET_BREWS_MOKA = { method: 'GET', url: '/api/methods/5/brews' };
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  function dialogContainer(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-dialog-container');
+  }
+
+  function dialogButton(label: string): HTMLButtonElement {
+    const button = Array.from(
+      dialogContainer()!.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((b) => b.textContent.trim() === label);
+    if (!button) {
+      throw new Error(`no "${label}" button in the dialog`);
+    }
+    return button;
+  }
+
+  function pressEscape(target: HTMLElement | null): void {
+    if (target === null) {
+      throw new Error('no dialog is open');
+    }
+    // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    Object.defineProperty(event, 'keyCode', { value: 27 });
+    target.dispatchEvent(event);
+  }
+
+  // opens the dialog, then Moka Pot's trash: its brews GET is not flushed
+  async function openMokaLoading(): Promise<{
+    closed: ReturnType<typeof vi.fn>;
+    request: TestRequest;
+  }> {
+    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
+      width: '560px',
+      autoFocus: '[cdkFocusInitial]',
+    });
+    const closed = vi.fn();
+    ref.afterClosed().subscribe(closed);
+    await settle();
+    http.expectOne(GET_METHODS).flush(WITH_MOKA_BREWS);
+    await settle();
+
+    document
+      .querySelector<HTMLButtonElement>(
+        'mat-dialog-container button[aria-label="Delete Moka Pot"]',
+      )!
+      .click();
+    await settle();
+
+    return { closed, request: http.expectOne(GET_BREWS_MOKA) };
+  }
+
+  it.each([
+    [
+      'Done',
+      () =>
+        document
+          .querySelector<HTMLButtonElement>('mat-dialog-container .dialog-foot button')!
+          .click(),
+    ],
+    [
+      '×',
+      () =>
+        document
+          .querySelector<HTMLButtonElement>(
+            'mat-dialog-container .dialog-head button[aria-label="Close"]',
+          )!
+          .click(),
+    ],
+    ['Esc', () => pressEscape(dialogContainer())],
+  ])(
+    '%s during the Moka Pot brews load closes the dialog, cancels the GET and sends no delete (R60, R56)',
+    async (_, close) => {
+      const { closed, request } = await openMokaLoading();
+
+      close();
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      expect(request.cancelled).toBe(true);
+      http.expectNone(DELETE_MOKA);
+    },
+  );
+
+  it('while the delete is in flight, Keep method, back and × are blocked, Esc and a backdrop click leave the step open, and Done closes after the 200 (R56, B26)', async () => {
+    const { closed, request } = await openMokaLoading();
+    request.flush(MOKA_BREWS);
+    await settle();
+    dialogButton('Delete method').click();
+    await settle();
+    const post = http.expectOne(DELETE_MOKA);
+
+    const step = dialogContainer()!.querySelector<HTMLElement>('app-delete-step')!;
+    for (const button of [
+      dialogButton('Keep method'),
+      step.querySelector<HTMLButtonElement>('button[aria-label="Back to methods"]')!,
+      step.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!,
+    ]) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('tabindex')).toBe('-1');
+    }
+    pressEscape(dialogContainer());
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+    await settle();
+
+    expect(closed).not.toHaveBeenCalled();
+    expect(dialogContainer()!.textContent).toContain('Deleting…');
+
+    post.flush({ reassignedBrewCount: 3 });
+    await settle();
+    http.expectOne(GET_METHODS).flush(AFTER_MOKA_DELETE);
+    await settle();
+    expect(dialogContainer()!.textContent).not.toContain('Moka Pot');
+
+    dialogButton('Done').click();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
   });
 });

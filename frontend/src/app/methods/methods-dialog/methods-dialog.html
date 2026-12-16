@@ -1,4 +1,15 @@
-@if (view() === 'rename' && renameStep(); as step) {
+@if (view() === 'delete' && deleteStep(); as step) {
+  <app-delete-step
+    [method]="step.method"
+    [brews]="step.brews"
+    [methods]="methodStore.methods()"
+    [deleting]="methodStore.pending() === 'step-delete'"
+    [error]="deleteStepError()"
+    (confirm)="confirmStepDelete($event)"
+    (cancelled)="cancelStepDelete()"
+    (closeDialog)="close()"
+  />
+} @else if (view() === 'rename' && renameStep(); as step) {
   <app-rename-step
     [method]="step.method"
     [newName]="step.newName"
@@ -177,7 +188,13 @@
                   [attr.data-delete-id]="method.id"
                   [disabled]="methodStore.pending() !== null || brewsLoad() !== null"
                   disabledInteractive
-                  [tabIndex]="methodStore.pending() !== null || brewsLoad() !== null ? -1 : 0"
+                  [attr.aria-busy]="trashLoading(method.id) ? 'true' : null"
+                  [tabIndex]="
+                    methodStore.pending() !== null ||
+                    (brewsLoad() !== null && !trashLoading(method.id))
+                      ? -1
+                      : 0
+                  "
                   (click)="openDelete(method)"
                 >
                   <mat-icon svgIcon="trash" class="icon" aria-hidden="true" />

@@ -28,11 +28,12 @@ import {
 } from '../../core/error-messages';
 import { brewCount, methodsDialogOrder } from '../../core/format';
 import { MethodApi } from '../../core/method-api';
-import { BrewMethod, MethodBrew } from '../../core/models';
+import { BrewMethod, MethodBrew, Reassignment } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { JournalStore } from '../../journal/journal.store';
 import { MethodIcon } from '../../shared/method-icon/method-icon';
 import { MethodStatus, MethodStore } from '../method.store';
+import { DeleteStep } from '../delete-step/delete-step';
 import { RenameStep } from '../rename-step/rename-step';
 
 const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
@@ -46,6 +47,7 @@ const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
     MatIconModule,
     MatInputModule,
     MatTooltipModule,
+    DeleteStep,
     MethodIcon,
     RenameStep,
   ],
@@ -75,13 +77,15 @@ export class MethodsDialog {
   protected readonly addErrorMatcher: ErrorStateMatcher = {
     isErrorState: () => this.addError() !== null,
   };
-  protected readonly view = signal<'list' | 'rename'>('list');
+  protected readonly view = signal<'list' | 'rename' | 'delete'>('list');
   protected readonly renameStep = signal<{
     method: BrewMethod;
     newName: string;
     brews: MethodBrew[];
   } | null>(null);
   protected readonly renameStepError = signal(false);
+  protected readonly deleteStep = signal<{ method: BrewMethod; brews: MethodBrew[] } | null>(null);
+  protected readonly deleteStepError = signal(false);
   // R59: the method whose brews are loading (its row's Save or its trash), null when none
   protected readonly brewsLoad = signal<{ id: number; kind: 'rename' | 'delete' } | null>(null);
   private brewsLoadSub: Subscription | undefined;
@@ -160,12 +164,15 @@ export class MethodsDialog {
     });
   }
 
-  // R34: a trash opens the inline panel; a row with brews does nothing until its step view (BREW-74)
+  // R34: a trash opens the inline panel; a row with brews loads its brews first (R60)
   protected openDelete(method: BrewMethod): void {
     if (this.methodStore.pending() || this.brewsLoad()) return;
     this.renamingId.set(null);
     this.renameError.set(null);
-    if (method.brewCount > 0) return;
+    if (method.brewCount > 0) {
+      this.loadDeleteBrews(method);
+      return;
+    }
     this.deleteError.set(null);
     this.confirmingDeleteId.set(method.id);
   }
@@ -223,6 +230,39 @@ export class MethodsDialog {
     this.sendRowRename(id, value);
   }
 
+  // R60: the trash of a method with brews is busy until its brews answer
+  protected trashLoading(id: number): boolean {
+    const load = this.brewsLoad();
+    return load?.kind === 'delete' && load.id === id;
+  }
+
+  protected confirmStepDelete(reassignments: Reassignment[]): void {
+    const step = this.deleteStep();
+    if (!step || this.methodStore.pending()) return;
+    this.deleteStepError.set(false);
+    this.methodStore.remove(step.method.id, reassignments, 'step-delete').subscribe({
+      next: (response) => {
+        this.deleteStep.set(null);
+        this.view.set('list');
+        this.toaster.show(
+          `“${step.method.name}” deleted · ${brewCount(response.reassignedBrewCount)} reassigned`,
+        );
+        this.journalStore.reload();
+        // R35: the title takes focus once the list has reloaded
+        this.focusTitleAfterLoad.set(true);
+      },
+      error: () => this.deleteStepError.set(true),
+    });
+  }
+
+  // R35: Keep method, back and Esc focus the method's trash once the list is back
+  protected cancelStepDelete(): void {
+    const id = this.deleteStep()?.method.id;
+    this.deleteStep.set(null);
+    this.view.set('list');
+    if (id !== undefined) this.focusTrash(id);
+  }
+
   protected confirmStepRename(): void {
     const step = this.renameStep();
     if (!step || this.methodStore.pending()) return;
@@ -260,6 +300,7 @@ export class MethodsDialog {
 
   private cancelStep(): void {
     if (this.view() === 'rename') this.cancelStepRename();
+    else if (this.view() === 'delete') this.cancelStepDelete();
   }
 
   // R33: Esc in the rename step is its Cancel. Inside the step, RenameStep's host handler
@@ -304,6 +345,31 @@ export class MethodsDialog {
           this.brewsLoad.set(null);
           this.renameError.set(methodNameMessage('NETWORK', null, 'dialog'));
           this.focusRenameInput();
+        },
+      });
+  }
+
+  // R60: the brews of a method with brews load before its delete step view opens
+  private loadDeleteBrews(method: BrewMethod): void {
+    this.brewsLoad.set({ id: method.id, kind: 'delete' });
+    this.brewsLoadSub = this.methodApi
+      .brewsOf(method.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (brews) => {
+          this.brewsLoad.set(null);
+          if (brews.length === 0) {
+            this.confirmingDeleteId.set(method.id);
+            return;
+          }
+          this.deleteStepError.set(false);
+          this.deleteStep.set({ method, brews });
+          this.view.set('delete');
+        },
+        error: () => {
+          this.brewsLoad.set(null);
+          this.toaster.show(`Couldn’t load the brews of “${method.name}”. Try again.`, 'alert');
+          this.focusTrash(method.id);
         },
       });
   }

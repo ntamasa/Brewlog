@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import {
   createMethodWithBrews,
   ensureLongNameMethod,
@@ -511,6 +511,62 @@ test.describe("brew methods", () => {
       });
       expect(removed.status()).toBe(200);
     }
+  });
+
+  test("deleting a method with brews lists them in a step view, then moves them to the chosen methods", async ({
+    page,
+  }) => {
+    const name = uniqueName("Siphon");
+    const brewNames = [uniqueName("Siphon first"), uniqueName("Siphon second")];
+    await createMethodWithBrews(page, name, [
+      {
+        name: brewNames[0],
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-10-28",
+      },
+      {
+        name: brewNames[1],
+        beanName: "Kochere",
+        origin: "Ethiopia",
+        brewDate: "2026-11-01",
+      },
+    ]);
+
+    const { dialog, host } = await openMethodsDialog(page);
+    await dialog
+      .getByRole("button", { name: `Delete ${name}`, exact: true })
+      .click();
+    const step = host.locator("app-delete-step");
+    await expect(step.locator(".rb-row")).toHaveCount(2);
+    await step
+      .getByRole("combobox", { name: `Move “${brewNames[1]}” to` })
+      .click();
+    await page.getByRole("option", { name: "AeroPress", exact: true }).click();
+    await step
+      .getByRole("button", { name: "Delete method", exact: true })
+      .click();
+
+    await expect(
+      page.getByText(`“${name}” deleted · 2 brews reassigned`),
+    ).toBeVisible();
+    await expect(host.locator("li.m-row", { hasText: name })).toHaveCount(0);
+
+    const search = page.getByPlaceholder("Search brew names");
+    await search.fill(brewNames[0]);
+    await expect(
+      page
+        .locator("app-brew-card")
+        .filter({ hasText: brewNames[0] })
+        .filter({ hasText: "Other" }),
+    ).toBeVisible();
+    await search.fill(brewNames[1]);
+    await expect(
+      page
+        .locator("app-brew-card")
+        .filter({ hasText: brewNames[1] })
+        .filter({ hasText: "AeroPress" }),
+    ).toBeVisible();
   });
 
   test("after Keep the trash takes focus, after an inline delete the title takes focus without a ring", async ({
@@ -1134,21 +1190,33 @@ test.describe("brew methods", () => {
     await expect(host.locator("#rename")).toHaveValue(`${m} V2`);
   });
 
-  test("long names wrap in the method step views", async ({ page }) => {
+  test("long names wrap in the method step views", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    await ensureLongNameMethod(page);
     const run = Date.now().toString(36);
     const oldName = ("LongStep" + run).padEnd(50, "x");
     const newName = ("LongNew" + run).padEnd(50, "x");
     const brewName = ("LongStep" + run).padEnd(100, "x");
-    const { brewIds } = await createMethodWithBrews(page, oldName, [
-      {
-        name: brewName,
-        beanName: "Kiambu AA",
-        origin: "Kenya",
-        brewDate: "2026-11-01",
-      },
-    ]);
+    const { id: methodId, brewIds } = await createMethodWithBrews(
+      page,
+      oldName,
+      [
+        {
+          name: brewName,
+          beanName: "Kiambu AA",
+          origin: "Kenya",
+          brewDate: "2026-11-01",
+        },
+      ],
+    );
     try {
-      const { dialog, step } = await openRenameStep(page, oldName, newName);
+      const { dialog, host, step } = await openRenameStep(
+        page,
+        oldName,
+        newName,
+      );
       const title = step.locator("h2");
       const close = step.getByRole("button", { name: "Close" });
       const row = step.locator(".rb-row").first();
@@ -1195,9 +1263,227 @@ test.describe("brew methods", () => {
 
       await step.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(step).toHaveCount(0);
+
+      // the same method in the delete step (R61): its brew moved to the long method name
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await dialog
+        .getByRole("button", { name: `Delete ${oldName}`, exact: true })
+        .click();
+      const deleteStep = host.locator("app-delete-step");
+      await expect(deleteStep).toBeVisible();
+      const deleteTitle = deleteStep.locator("h2");
+      const deleteClose = deleteStep.getByRole("button", { name: "Close" });
+      const deleteRow = deleteStep.locator(".rb-row").first();
+      const deleteName = deleteRow.locator(".rb-info strong");
+      const deleteLine = deleteRow.locator(".rb-info span");
+      const pick = deleteRow.locator(".rb-pick");
+      const summary = deleteStep.locator(".summary");
+      await deleteStep
+        .getByRole("combobox", { name: `Move “${brewName}” to` })
+        .click();
+      await page.getByRole("option", { name: LONG_NAME, exact: true }).click();
+
+      await expect(deleteTitle).toHaveText(`Delete “${oldName}”?`);
+      await expect(deleteName).toHaveText(brewName);
+      await expect(deleteLine).toHaveText("Kiambu AA · Kenya · 1 Nov 2026");
+      await expect(summary).toHaveText(`1 to ${LONG_NAME}`);
+
+      await expect
+        .poll(async () => {
+          const titleBox = await deleteTitle.boundingBox();
+          const closeBox = await deleteClose.boundingBox();
+          const nameBox = await deleteName.boundingBox();
+          if (!titleBox || !closeBox || !nameBox) return false;
+          const titleLineHeight = await deleteTitle.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          const nameLineHeight = await deleteName.evaluate((el) =>
+            parseFloat(getComputedStyle(el).lineHeight),
+          );
+          return (
+            titleBox.height >= 2 * titleLineHeight &&
+            titleBox.x + titleBox.width <= closeBox.x &&
+            nameBox.height >= 2 * nameLineHeight
+          );
+        })
+        .toBe(true);
+
+      for (const locator of [deleteTitle, deleteName, deleteLine, summary]) {
+        expect(
+          await locator.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      }
+      if (phone) {
+        const infoBox = await deleteRow.locator(".rb-info").boundingBox();
+        const pickBox = await pick.boundingBox();
+        const rowBox = await deleteRow.boundingBox();
+        expect(pickBox!.y).toBeGreaterThanOrEqual(infoBox!.y + infoBox!.height);
+        expect(Math.abs(pickBox!.width - rowBox!.width)).toBeLessThanOrEqual(1);
+      } else {
+        const pickBox = await pick.boundingBox();
+        expect(Math.abs(pickBox!.width - 210)).toBeLessThanOrEqual(1);
+      }
+      expect(
+        await deleteStep
+          .locator(".rb-list")
+          .evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+      expect(
+        await surface.evaluate((el) => el.scrollWidth === el.clientWidth),
+      ).toBe(true);
+
+      await deleteStep
+        .getByRole("button", { name: "Keep method", exact: true })
+        .click();
+      await expect(deleteStep).toHaveCount(0);
     } finally {
       const deleted = await page.request.delete(`/api/brews/${brewIds[0]}`);
       expect(deleted.status()).toBe(204);
+      const removed = await page.request.post(
+        `/api/methods/${methodId}/delete`,
+        { data: { reassignments: [] } },
+      );
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("the delete step's actions stack with Delete method on top on phone, and its title takes focus without a ring", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const m = uniqueName("Siphon step");
+    const { id, brewIds } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Siphon step brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    try {
+      const { dialog, host } = await openMethodsDialog(page);
+      await expect(
+        dialog.getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await dialog
+        .getByRole("button", { name: `Delete ${m}`, exact: true })
+        .focus();
+      await page.keyboard.press("Enter");
+      const step = host.locator("app-delete-step");
+      await expect(step).toBeVisible();
+      const title = step.locator("h2");
+      const keep = step.getByRole("button", {
+        name: "Keep method",
+        exact: true,
+      });
+      const remove = step.getByRole("button", {
+        name: "Delete method",
+        exact: true,
+      });
+
+      if (phone) {
+        await expect(title).toBeFocused();
+        expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
+          true,
+        );
+        await expect(title).toHaveCSS("outline-style", "none");
+        const removeBox = await remove.boundingBox();
+        const keepBox = await keep.boundingBox();
+        const actionsBox = await step.locator(".dialog-actions").boundingBox();
+        expect(removeBox!.y + removeBox!.height).toBeLessThanOrEqual(
+          keepBox!.y,
+        );
+        expect(
+          Math.abs(removeBox!.width - actionsBox!.width),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(keepBox!.width - actionsBox!.width),
+        ).toBeLessThanOrEqual(1);
+      } else {
+        const keepBox = await keep.boundingBox();
+        const removeBox = await remove.boundingBox();
+        expect(Math.abs(keepBox!.y - removeBox!.y)).toBeLessThanOrEqual(1);
+        expect(keepBox!.x).toBeLessThan(removeBox!.x);
+      }
+    } finally {
+      for (const brewId of brewIds) {
+        const deleted = await page.request.delete(`/api/brews/${brewId}`);
+        expect(deleted.status()).toBe(204);
+      }
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("the delete step's error banner has the banner-error look", async ({
+    page,
+  }) => {
+    const m = uniqueName("Vacuum step");
+    const { id, brewIds } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Vacuum step brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const failDelete = async (route: Route) => {
+      if (route.request().method() === "POST") {
+        await route.fulfill({ status: 503, body: "" });
+      } else {
+        await route.continue();
+      }
+    };
+    try {
+      await page.route(`**/api/methods/${id}/delete`, failDelete);
+      const { dialog, host } = await openMethodsDialog(page);
+      await dialog
+        .getByRole("button", { name: `Delete ${m}`, exact: true })
+        .click();
+      const step = host.locator("app-delete-step");
+      await expect(step).toBeVisible();
+      const banner = step.locator(".banner-error");
+      await expect(banner).toHaveCount(0);
+
+      await step
+        .getByRole("button", { name: "Delete method", exact: true })
+        .click();
+
+      await expect(banner).toBeVisible();
+      await expect(banner).toHaveCSS("color", "rgb(163, 48, 42)");
+      await expect(banner).toHaveCSS("background-color", "rgb(247, 227, 223)");
+      await expect(banner).toHaveCSS("font-size", "13px");
+      await expect(banner).toHaveCSS("border-top-left-radius", "2px");
+      await expect(banner).toHaveCSS("border-bottom-right-radius", "2px");
+      await expect(banner).toHaveCSS("border-left-width", "2px");
+      await expect(banner).toHaveCSS("border-left-style", "solid");
+      await expect(banner).toHaveCSS("border-left-color", "rgb(163, 48, 42)");
+      await expect(banner).toHaveCSS("border-top-width", "0px");
+      await expect(banner).toHaveCSS("margin-top", "16px");
+      await expect(banner.locator("strong")).toHaveCSS("display", "block");
+      await expect(banner.locator("strong")).toHaveText(
+        "Couldn’t delete the method",
+      );
+      const icon = await banner.locator("mat-icon").boundingBox();
+      expect(icon?.width).toBe(16);
+      expect(icon?.height).toBe(16);
+
+      await page.unroute(`**/api/methods/${id}/delete`, failDelete);
+      await step
+        .getByRole("button", { name: "Keep method", exact: true })
+        .click();
+      await expect(step).toHaveCount(0);
+    } finally {
+      for (const brewId of brewIds) {
+        const deleted = await page.request.delete(`/api/brews/${brewId}`);
+        expect(deleted.status()).toBe(204);
+      }
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
     }
   });
 });
