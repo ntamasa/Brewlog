@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-77; BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: BREW-223; Overlay hosting: BREW-80; Re-host on crossing: BREW-223; Frontend, current version: BREW-84 (BREW-57 and other stories pointing to BREW-80 for it: read BREW-84); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -4606,21 +4606,14 @@
         },
         {
           "from": "spec.md",
-          "heading": "Frontend"
+          "heading": "Overlay hosting"
         },
         {
           "from": "spec.md",
           "heading": "Overlay focus"
         },
         {
-          "from": "spec.md",
-          "heading": "Brew form focus return"
-        },
-        {
-          "text": "Technical design → E2E stability: in story BREW-49 (`jira.mjs read BREW-49`). It doesn't fit this description."
-        },
-        {
-          "text": "Technical design → Conventions: in story BREW-49 (`jira.mjs read BREW-49`). It doesn't fit this description."
+          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220. E2E stability and Conventions: in story BREW-49. They don’t fit this description."
         }
       ],
       "blockedBy": [
@@ -4655,18 +4648,48 @@
       "blockedBy": []
     },
     {
+      "id": "S22.5",
+      "type": "subtask",
+      "key": "BREW-218",
+      "parent": "S22",
+      "summary": "SheetOrDialog and OverlayOutlet",
+      "description": [
+        {
+          "file": "tickets/S22.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.1"
+      ]
+    },
+    {
+      "id": "S22.7",
+      "type": "subtask",
+      "key": "BREW-219",
+      "parent": "S22",
+      "summary": "Journal page hosts the brew form and the methods dialog",
+      "description": [
+        {
+          "file": "tickets/S22.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.5"
+      ]
+    },
+    {
       "id": "S22.2",
       "type": "subtask",
       "key": "BREW-82",
       "parent": "S22",
-      "summary": "Bottom sheets for form, detail and methods on phones",
+      "summary": "Bottom sheets for the brew form and detail on phones",
       "description": [
         {
           "file": "tickets/S22.2.md"
         }
       ],
       "blockedBy": [
-        "S22.1"
+        "S22.7"
       ]
     },
     {
@@ -4756,6 +4779,187 @@
         }
       ],
       "blockedBy": []
+    },
+    {
+      "id": "S29",
+      "type": "story",
+      "key": "BREW-220",
+      "summary": "Manage methods from the brew form on a phone",
+      "storyPoints": 2,
+      "description": [
+        {
+          "file": "tickets/S29.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R65"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B14"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Methods dialog close"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Closing blocked during a change"
+        },
+        {
+          "text": "Technical design → Overlay hosting and Overlay focus: in story BREW-80 (`jira.mjs read BREW-80`). Frontend: in story BREW-84. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S22"
+      ],
+      "attachments": [
+        "design/screenshots/methods.default.mobile.png",
+        "design/screenshots/brew-form.create.mobile.png"
+      ]
+    },
+    {
+      "id": "S29.1",
+      "type": "subtask",
+      "key": "BREW-221",
+      "parent": "S29",
+      "summary": "Methods over the phone form sheet",
+      "description": [
+        {
+          "file": "tickets/S29.1.md"
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "id": "S29.2",
+      "type": "subtask",
+      "key": "BREW-222",
+      "parent": "S29",
+      "summary": "E2E: the methods over the phone form sheet look like the methods sheet",
+      "description": [
+        {
+          "file": "tickets/S29.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S29.1"
+      ]
+    },
+    {
+      "id": "S28",
+      "type": "story",
+      "key": "BREW-223",
+      "summary": "Keep open overlays when the screen width changes",
+      "storyPoints": 3,
+      "description": [
+        {
+          "file": "tickets/S28.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R66"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B33"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Re-host on crossing"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Brew form focus return"
+        },
+        {
+          "text": "Technical design → Overlay hosting and Overlay focus: in story BREW-80 (`jira.mjs read BREW-80`). Frontend: in story BREW-84. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S29"
+      ],
+      "attachments": [
+        "design/screenshots/brew-form.edit.desktop.png",
+        "design/screenshots/brew-form.edit.mobile.png",
+        "design/screenshots/brew-form.saving.desktop.png",
+        "design/screenshots/brew-form.saving.mobile.png",
+        "design/screenshots/methods.delete-reassign.desktop.png",
+        "design/screenshots/methods.delete-reassign.mobile.png",
+        "design/screenshots/brew-detail.default.desktop.png",
+        "design/screenshots/brew-detail.default.mobile.png",
+        "design/screenshots/brews.filters-sheet.desktop.png",
+        "design/screenshots/brews.filters-sheet.mobile.png"
+      ]
+    },
+    {
+      "id": "S28.1",
+      "type": "subtask",
+      "key": "BREW-224",
+      "parent": "S28",
+      "summary": "Move the brew form and the methods dialog on a 768 px crossing",
+      "description": [
+        {
+          "file": "tickets/S28.1.md"
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "id": "S28.2",
+      "type": "subtask",
+      "key": "BREW-225",
+      "parent": "S28",
+      "summary": "Reopen the detail, close Filter & sort, and return focus to the counterpart after a move",
+      "description": [
+        {
+          "file": "tickets/S28.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.1"
+      ]
+    },
+    {
+      "id": "S28.3",
+      "type": "subtask",
+      "key": "BREW-226",
+      "parent": "S28",
+      "summary": "E2E: the edit form keeps its value when the window narrows",
+      "description": [
+        {
+          "file": "tickets/S28.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.2"
+      ]
     },
     {
       "id": "S24",
