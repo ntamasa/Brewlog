@@ -4678,6 +4678,21 @@
       ]
     },
     {
+      "id": "S22.6",
+      "type": "subtask",
+      "key": "BREW-227",
+      "parent": "S22",
+      "summary": "Open the methods over the brew form as a sheet-styled dialog on phones",
+      "description": [
+        {
+          "file": "tickets/S22.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.7"
+      ]
+    },
+    {
       "id": "S22.2",
       "type": "subtask",
       "key": "BREW-82",
@@ -4689,7 +4704,7 @@
         }
       ],
       "blockedBy": [
-        "S22.7"
+        "S22.6"
       ]
     },
     {
@@ -4785,7 +4800,7 @@
       "type": "story",
       "key": "BREW-220",
       "summary": "Manage methods from the brew form on a phone",
-      "storyPoints": 2,
+      "storyPoints": 1,
       "description": [
         {
           "file": "tickets/S29.md"
@@ -4836,7 +4851,7 @@
       "type": "subtask",
       "key": "BREW-221",
       "parent": "S29",
-      "summary": "Methods over the phone form sheet",
+      "summary": "Prove the methods over the phone form sheet (R65)",
       "description": [
         {
           "file": "tickets/S29.1.md"
