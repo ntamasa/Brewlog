@@ -4613,7 +4613,7 @@
           "heading": "Overlay focus"
         },
         {
-          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220. E2E stability and Conventions: in story BREW-49. They don’t fit this description."
+          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220. E2E stability, current version: in subtask BREW-83 (story BREW-49 holds an older copy). Conventions: in story BREW-49. They don’t fit this description."
         }
       ],
       "blockedBy": [
@@ -4731,6 +4731,13 @@
       "description": [
         {
           "file": "tickets/S22.3.md"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "E2E stability"
         }
       ],
       "blockedBy": [
