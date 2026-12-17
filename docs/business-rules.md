@@ -7,6 +7,7 @@
 - **Toasts:** every toast shows for 4 seconds.
 - **Changes made elsewhere:** if a brew was deleted elsewhere, saving its edit offers "Save as new brew" and deleting it closes the confirmation with a toast saying the brew no longer exists; if a brew's chosen method was deleted, the brew can't be saved until another method is chosen; a method deleted elsewhere is removed from the methods dialog with a toast. The list refreshes in every case.
 - **One change at a time:** while a change is being sent (saving or deleting a brew, or adding, renaming or deleting a method), its button can't send it again. Every other button of the same window, closing, cancelling, keeping and going back included, is blocked until the server answers, and Esc and a click outside the window do nothing. While data is only being loaded, closing stays possible.
+- **Overlays follow the screen width:** when the screen width crosses 768 px while the brew form, the methods dialog or the brew detail is open, it moves to the new width's container (drawer or dialog from 768 px, bottom sheet below) and keeps everything entered, shown and in flight; "Filter & sort", which exists only below 768 px, closes, and its filters stay applied.
 
 ## Journal
 - **Search:** finds brews whose name contains the trimmed search text, ignoring case; % and _ match literally; an empty search means no search.
