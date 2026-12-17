@@ -4613,7 +4613,7 @@
           "heading": "Overlay focus"
         },
         {
-          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220 and in `spec.md` (repo root); BREW-219 builds their `MethodsDialog` part, before BREW-220. E2E stability, current version: in subtask BREW-83 (story BREW-49 holds an older copy). Conventions: in story BREW-49. They don’t fit this description."
+          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220 and in `spec.md` (repo root); BREW-219 builds their `MethodsDialog` part and “Esc on the container itself”, before BREW-220. E2E stability, current version: in subtask BREW-83 (story BREW-49 holds an older copy). Conventions: in story BREW-49. They don’t fit this description."
         }
       ],
       "blockedBy": [
@@ -4665,6 +4665,21 @@
       "done": true
     },
     {
+      "id": "S22.8",
+      "type": "subtask",
+      "key": "BREW-228",
+      "parent": "S22",
+      "summary": "Brew form reads the methods from MethodStore",
+      "description": [
+        {
+          "file": "tickets/S22.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.5"
+      ]
+    },
+    {
       "id": "S22.7",
       "type": "subtask",
       "key": "BREW-219",
@@ -4676,7 +4691,7 @@
         }
       ],
       "blockedBy": [
-        "S22.5"
+        "S22.8"
       ]
     },
     {
