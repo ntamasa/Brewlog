@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: BREW-223; Overlay hosting: BREW-80; Re-host on crossing: BREW-223; Frontend, current version: BREW-84 (BREW-57 and other stories pointing to BREW-80 for it: read BREW-84); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\"), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: BREW-223; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing: BREW-223; Frontend, current version: BREW-84 (BREW-57 and other stories pointing to BREW-80 for it: read BREW-84); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -4588,48 +4588,25 @@
       "id": "S22",
       "type": "story",
       "key": "BREW-80",
-      "summary": "Use Brewlog on a phone",
+      "summary": "Overlay hosting foundation",
       "storyPoints": 3,
       "description": [
         {
           "file": "tickets/S22.md"
         },
         {
-          "text": "## Acceptance criteria"
+          "text": "## Acceptance criteria\n\nNo requirement of its own: R42 is accepted in story BREW-229. Built here: R42’s phone pagination (BREW-81) and, below 768 px, the header’s methods bottom sheet (BREW-231). From 768 px every existing test still passes: R21, R40, R47, R53, R55 and R56 (their stories are Done)."
         },
         {
-          "from": "spec.md",
-          "heading": "R42"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Overlay hosting"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Overlay focus"
-        },
-        {
-          "text": "Technical design → Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Brew form focus return: in story BREW-223. Closing blocked during a change and Methods dialog close: in story BREW-220 and in `spec.md` (repo root); BREW-219 builds their `MethodsDialog` part and “Esc on the container itself”, before BREW-220. E2E stability, current version: in subtask BREW-83 (story BREW-49 holds an older copy). Conventions: in story BREW-49. They don’t fit this description."
+          "text": "## Technical design\n\nRead in `spec.md` (repo root) → Technical design, by heading (they don’t fit this description): Overlay hosting, Overlay focus, Brew form focus return, Closing blocked during a change, Methods dialog close, E2E stability. Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
         "S21"
       ],
       "attachments": [
-        "design/screenshots/landing.default.desktop.png",
-        "design/screenshots/landing.default.mobile.png",
-        "design/screenshots/brews.default.desktop.png",
-        "design/screenshots/brews.default.mobile.png",
-        "design/screenshots/brews.filters-sheet.desktop.png",
-        "design/screenshots/brews.filters-sheet.mobile.png",
         "design/screenshots/brew-form.create.desktop.png",
         "design/screenshots/brew-form.create.mobile.png",
-        "design/screenshots/brew-detail.default.desktop.png",
-        "design/screenshots/brew-detail.default.mobile.png",
         "design/screenshots/methods.default.desktop.png",
         "design/screenshots/methods.default.mobile.png"
       ]
@@ -4684,7 +4661,7 @@
       "type": "subtask",
       "key": "BREW-219",
       "parent": "S22",
-      "summary": "Journal page hosts the brew form and the methods dialog",
+      "summary": "Journal page hosts the brew form in the drawer",
       "description": [
         {
           "file": "tickets/S22.7.md"
@@ -4695,14 +4672,14 @@
       ]
     },
     {
-      "id": "S22.6",
+      "id": "S22.9",
       "type": "subtask",
-      "key": "BREW-227",
+      "key": "BREW-231",
       "parent": "S22",
-      "summary": "Open the methods over the brew form as a sheet-styled dialog on phones",
+      "summary": "Journal page hosts the methods dialog, which closes through OVERLAY_HANDLE",
       "description": [
         {
-          "file": "tickets/S22.6.md"
+          "file": "tickets/S22.9.md"
         }
       ],
       "blockedBy": [
@@ -4710,11 +4687,63 @@
       ]
     },
     {
+      "id": "S30",
+      "type": "story",
+      "key": "BREW-229",
+      "summary": "Use Brewlog on a phone",
+      "storyPoints": 3,
+      "description": [
+        {
+          "file": "tickets/S30.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R42"
+        },
+        {
+          "text": "R42’s phone pagination and its header methods sheet were built in story BREW-80; this story completes R42. R65’s open part (the methods over the form sheet) is built here by BREW-227; R65 is accepted in story BREW-220."
+        },
+        {
+          "text": "## Technical design\n\nRead in `spec.md` (repo root) → Technical design, by heading (they don’t fit this description): Overlay hosting, Overlay focus, Brew form focus return, Closing blocked during a change; UI implementation → “Sheet-styled dialog (R65)” and “Brew detail phone padding”; E2E stability. Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S22"
+      ],
+      "attachments": [
+        "design/screenshots/brew-form.create.desktop.png",
+        "design/screenshots/brew-form.create.mobile.png",
+        "design/screenshots/brew-detail.default.desktop.png",
+        "design/screenshots/brew-detail.default.mobile.png",
+        "design/screenshots/methods.default.desktop.png",
+        "design/screenshots/methods.default.mobile.png"
+      ]
+    },
+    {
+      "id": "S22.6",
+      "type": "subtask",
+      "key": "BREW-227",
+      "parent": "S30",
+      "summary": "Open the methods over the brew form as a sheet-styled dialog on phones",
+      "description": [
+        {
+          "file": "tickets/S22.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.7",
+        "S22.9"
+      ]
+    },
+    {
       "id": "S22.2",
       "type": "subtask",
       "key": "BREW-82",
-      "parent": "S22",
-      "summary": "Bottom sheets for the brew form and detail on phones",
+      "parent": "S30",
+      "summary": "Bottom sheet for the brew form on phones",
       "description": [
         {
           "file": "tickets/S22.2.md"
@@ -4728,8 +4757,8 @@
       "id": "S22.4",
       "type": "subtask",
       "key": "BREW-156",
-      "parent": "S22",
-      "summary": "Brew detail sheet handle row and 8 px top padding on phones",
+      "parent": "S30",
+      "summary": "Brew detail bottom sheet on phones, with its handle row and 8 px top",
       "description": [
         {
           "file": "tickets/S22.4.md"
@@ -4740,21 +4769,54 @@
       ]
     },
     {
+      "id": "S31",
+      "type": "story",
+      "key": "BREW-230",
+      "summary": "Responsive layouts are checked end to end",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S31.md"
+        },
+        {
+          "text": "## Acceptance criteria\n\nR42 below, built in stories BREW-80 and BREW-229, passes end to end in `e2e/tests/responsive.spec.ts` on both projects."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R42"
+        },
+        {
+          "text": "## Technical design\n\nE2E stability: in `spec.md` (repo root) → Technical design, by heading. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S22",
+        "S30"
+      ],
+      "attachments": [
+        "design/screenshots/landing.default.desktop.png",
+        "design/screenshots/landing.default.mobile.png",
+        "design/screenshots/brews.default.desktop.png",
+        "design/screenshots/brews.default.mobile.png",
+        "design/screenshots/brews.filters-sheet.desktop.png",
+        "design/screenshots/brews.filters-sheet.mobile.png",
+        "design/screenshots/brew-form.create.desktop.png",
+        "design/screenshots/brew-form.create.mobile.png",
+        "design/screenshots/brew-detail.default.desktop.png",
+        "design/screenshots/brew-detail.default.mobile.png",
+        "design/screenshots/methods.default.desktop.png",
+        "design/screenshots/methods.default.mobile.png"
+      ]
+    },
+    {
       "id": "S22.3",
       "type": "subtask",
       "key": "BREW-83",
-      "parent": "S22",
+      "parent": "S31",
       "summary": "E2E checks of phone, tablet and desktop layouts",
       "description": [
         {
           "file": "tickets/S22.3.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "E2E stability"
         }
       ],
       "blockedBy": [
@@ -4799,7 +4861,8 @@
         }
       ],
       "blockedBy": [
-        "S22"
+        "S22",
+        "S31"
       ],
       "attachments": [
         "design/screenshots/brews.many-pages.desktop.png",
@@ -4859,11 +4922,13 @@
           "heading": "Closing blocked during a change"
         },
         {
-          "text": "Technical design → Overlay hosting and Overlay focus: in story BREW-80 (`jira.mjs read BREW-80`). Frontend: in story BREW-84. Conventions: in story BREW-49."
+          "text": "Technical design → Overlay hosting and Overlay focus: in `spec.md` (repo root), by heading. Frontend: in story BREW-84. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
-        "S22"
+        "S22",
+        "S30",
+        "S31"
       ],
       "attachments": [
         "design/screenshots/methods.default.mobile.png",
@@ -4938,7 +5003,7 @@
           "heading": "Brew form focus return"
         },
         {
-          "text": "Technical design → Overlay hosting and Overlay focus: in story BREW-80 (`jira.mjs read BREW-80`). Frontend: in story BREW-84. Conventions: in story BREW-49."
+          "text": "Technical design → Overlay hosting and Overlay focus: in `spec.md` (repo root), by heading. Frontend: in story BREW-84. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
