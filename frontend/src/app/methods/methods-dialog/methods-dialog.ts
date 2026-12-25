@@ -434,6 +434,16 @@ export class MethodsDialog {
     this.focusPencil(id);
   }
 
+  // R56: the backdrop, routed by JournalPage: nothing while a change is in flight
+  requestClose(): void {
+    throw new Error('BREW-231: not implemented: requestClose()');
+  }
+
+  // Esc on the host and on the container itself, routed by JournalPage
+  onEscape(event: Event): void {
+    throw new Error(`BREW-231: not implemented: onEscape(${event.type})`);
+  }
+
   // R56: × and "Done" do nothing while a change is in flight
   protected close(): void {
     if (this.methodStore.pending() !== null) return;
