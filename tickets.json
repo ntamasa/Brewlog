@@ -4867,10 +4867,14 @@
           "heading": "R42"
         },
         {
+          "from": "spec.md",
+          "heading": "R68"
+        },
+        {
           "text": "R42’s phone pagination and its header methods sheet were built in story BREW-80; this story completes R42. R65’s open part (the methods over the form sheet) is built here by BREW-227; R65 is accepted in story BREW-220."
         },
         {
-          "text": "## Technical design\n\nRead in `spec.md` (repo root) → Technical design, by heading (they don’t fit this description): Overlay hosting, Overlay focus, Brew form focus return, Closing blocked during a change; UI implementation → “Sheet-styled dialog (R65)” and “Brew detail phone padding”; E2E stability. Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Conventions: in story BREW-49."
+          "text": "## Technical design\n\nRead in `spec.md` (repo root) → Technical design, by heading (they don’t fit this description): Overlay hosting, Overlay focus, Brew form focus return, Closing blocked during a change; UI implementation → “Sheet-styled dialog (R65)”, “Brew detail phone padding” and “Stacked phone actions (R68)”; Seams and tests → the E2E row, item (11); E2E stability. Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
@@ -4882,7 +4886,21 @@
         "design/screenshots/brew-detail.default.desktop.png",
         "design/screenshots/brew-detail.default.mobile.png",
         "design/screenshots/methods.default.desktop.png",
-        "design/screenshots/methods.default.mobile.png"
+        "design/screenshots/methods.default.mobile.png",
+        "design/screenshots/brew-form.edit.desktop.png",
+        "design/screenshots/brew-form.edit.mobile.png",
+        "design/screenshots/brew-form.saving.desktop.png",
+        "design/screenshots/brew-form.saving.mobile.png",
+        "design/screenshots/brew-form.brew-gone.desktop.png",
+        "design/screenshots/brew-form.brew-gone.mobile.png",
+        "design/screenshots/brew-form.discard.desktop.png",
+        "design/screenshots/brew-form.discard.mobile.png",
+        "design/screenshots/brew-form.discard.desktop_deprecated.png",
+        "design/screenshots/brew-form.discard.mobile_deprecated.png",
+        "design/screenshots/brews.filters-sheet.desktop.png",
+        "design/screenshots/brews.filters-sheet.mobile.png",
+        "design/screenshots/brews.filters-sheet-any.desktop.png",
+        "design/screenshots/brews.filters-sheet-any.mobile.png"
       ]
     },
     {
@@ -4915,7 +4933,8 @@
       ],
       "blockedBy": [
         "S22.6"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.4",
@@ -4930,6 +4949,97 @@
       ],
       "blockedBy": [
         "S22.2"
+      ],
+      "done": true
+    },
+    {
+      "id": "S30.1",
+      "type": "subtask",
+      "key": "BREW-241",
+      "parent": "S30",
+      "summary": "Fix: One helper for the dialogs SheetOrDialog opens",
+      "description": [
+        {
+          "file": "tickets/S30.1.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.4"
+      ]
+    },
+    {
+      "id": "S30.2",
+      "type": "subtask",
+      "key": "BREW-242",
+      "parent": "S30",
+      "summary": "Fix: Backdrop, shadow and accessible name of the phone form and detail sheets",
+      "description": [
+        {
+          "file": "tickets/S30.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.1"
+      ]
+    },
+    {
+      "id": "S30.3",
+      "type": "subtask",
+      "key": "BREW-243",
+      "parent": "S30",
+      "summary": "Fix: Only the body of the phone form sheet scrolls, with the design's paddings",
+      "description": [
+        {
+          "file": "tickets/S30.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.2"
+      ]
+    },
+    {
+      "id": "S30.4",
+      "type": "subtask",
+      "key": "BREW-244",
+      "parent": "S30",
+      "summary": "Fix: Stack the phone actions of the form, the detail and Filter & sort",
+      "description": [
+        {
+          "file": "tickets/S30.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.3"
+      ]
+    },
+    {
+      "id": "S30.5",
+      "type": "subtask",
+      "key": "BREW-245",
+      "parent": "S30",
+      "summary": "Fix: Handle at the top of the phone methods sheet",
+      "description": [
+        {
+          "file": "tickets/S30.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.4"
+      ]
+    },
+    {
+      "id": "S30.6",
+      "type": "subtask",
+      "key": "BREW-246",
+      "parent": "S30",
+      "summary": "Fix: Phone tests for Edit brew and Delete from the detail sheet",
+      "description": [
+        {
+          "file": "tickets/S30.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.5"
       ]
     },
     {
