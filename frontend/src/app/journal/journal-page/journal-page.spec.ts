@@ -3230,7 +3230,7 @@ describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R
     escapeOn(document.querySelector<HTMLElement>('app-methods-dialog')!);
     await harness.fixture.whenStable();
     escapeOn(dialogEl()!);
-    await harness.fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(dialogEl()).not.toBeNull();
     expect(element.querySelector('app-brew-form')).not.toBeNull();
@@ -3322,7 +3322,7 @@ describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R
     await harness.fixture.whenStable();
 
     escapeOnBody();
-    await harness.fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(dialogEl()).not.toBeNull();
 
     post.flush(
@@ -3490,7 +3490,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
     must(document.body, '.cdk-overlay-dark-backdrop').click();
     escapeOn(sheetEl()!.querySelector<HTMLElement>('app-methods-dialog')!);
     escapeOn(sheetEl()!);
-    await new Promise((resolve) => setTimeout(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sheetEl()).not.toBeNull();
 
     post.flush(
@@ -3561,7 +3561,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
     await harness.fixture.whenStable();
 
     escapeOnBody();
-    await harness.fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sheetEl()).not.toBeNull();
 
     post.flush(
