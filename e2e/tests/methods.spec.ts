@@ -201,6 +201,126 @@ test.describe("brew methods", () => {
     await expect(host.locator(".hint")).toHaveCSS("line-height", "20.8px");
   });
 
+  test("phone: Done spans the methods sheet and × sits in its corner", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, title } = await openMethodsDialog(page);
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 14,
+        closeAboveTitle: 10,
+        doneWidth: 342,
+        doneRightGap: 24,
+      });
+  });
+
+  test("phone: Done spans the sheet when the methods fail to load", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.route("**/api/methods", (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      return route.fulfill({ status: 503, body: "" });
+    });
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).click();
+    const dialog = methodsContainer(page);
+    await expect(dialog.locator(".banner-error")).toBeVisible();
+    await waitForSheetSettled(page);
+    const title = dialog.getByRole("heading", { name: "Brew methods" });
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 14,
+        closeAboveTitle: 10,
+        doneWidth: 342,
+        doneRightGap: 24,
+      });
+  });
+
+  test("desktop: Done and × keep their place in the methods dialog", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, title } = await openMethodsDialog(page);
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 32,
+        closeAboveTitle: 0,
+        doneWidth: 84,
+        doneRightGap: 32,
+      });
+  });
+
   test("the phone inset does not leak to desktop and the desktop inset not to phone", async ({
     page,
   }, testInfo) => {
