@@ -42,3 +42,14 @@
 .sheet-foot button {
   flex: 1;
 }
+
+@media (max-width: 767px) {
+  .sheet-foot {
+    flex-direction: column-reverse;
+  }
+
+  .sheet-foot button {
+    flex: none;
+    width: 100%;
+  }
+}

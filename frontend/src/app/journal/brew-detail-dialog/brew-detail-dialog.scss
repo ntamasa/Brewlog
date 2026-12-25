@@ -132,8 +132,8 @@
   }
 
   .actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    flex-direction: column-reverse;
+    align-items: stretch;
     gap: var(--spacing-sm);
   }
 
