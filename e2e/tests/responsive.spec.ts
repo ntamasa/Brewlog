@@ -53,7 +53,7 @@ test.describe("journal pagination on phone", () => {
       await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
       await expect(
         page
-          .locator("mat-sidenav")
+          .locator("mat-bottom-sheet-container")
           .getByRole("button", { name: "Add to journal" }),
       ).toBeVisible();
     } finally {

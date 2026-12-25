@@ -268,8 +268,35 @@ h2[tabindex='-1']:focus-visible {
   }
 
   .delete-actions .mdc-button {
-    min-width: 0;
+    // At 320 px "Delete method" is wider than half: its column grows, "Keep" takes the rest
+    min-width: max-content;
     width: 100%;
     box-sizing: border-box;
+  }
+}
+
+// the sheet handle (R65): shown below 768 px, where the dialog is a bottom sheet
+.handle-host {
+  display: none;
+}
+
+.sheet-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-outline-strong);
+  margin: var(--spacing-sm) auto 0;
+}
+
+@media (max-width: 767px) {
+  .handle-host {
+    display: flow-root;
+    height: var(--spacing-lg);
+    margin-top: calc(-1 * var(--spacing-lg));
+  }
+
+  .handle-host .sheet-handle {
+    display: block;
   }
 }

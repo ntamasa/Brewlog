@@ -1,7 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { injectOverlayData, injectOverlayRef } from '../../core/sheet-or-dialog';
 import { formatDate, ROAST_LABELS } from '../../core/format';
 import { Brew } from '../../core/models';
 import { BeanRating } from '../../shared/bean-rating/bean-rating';
@@ -16,9 +16,8 @@ export type BrewDetailResult = 'edit' | 'delete';
   styleUrl: './brew-detail-dialog.scss',
 })
 export class BrewDetailDialog {
-  private readonly ref =
-    inject<MatDialogRef<BrewDetailDialog, BrewDetailResult | undefined>>(MatDialogRef);
-  protected readonly brew = inject<{ brew: Brew }>(MAT_DIALOG_DATA).brew;
+  private readonly ref = injectOverlayRef<BrewDetailResult>();
+  protected readonly brew = injectOverlayData<{ brew: Brew }>().brew;
   protected readonly roast = ROAST_LABELS[this.brew.roast];
   protected readonly date = formatDate(this.brew.brewDate);
 

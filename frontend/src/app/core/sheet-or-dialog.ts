@@ -4,7 +4,12 @@ import {
   MatBottomSheet,
   MatBottomSheetRef,
 } from '@angular/material/bottom-sheet';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogConfig,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { Viewport } from './viewport';
 
@@ -13,6 +18,16 @@ export interface SheetOrDialogRef<T, R> {
   afterClosed(): Observable<R | undefined>;
   backdropClick(): Observable<MouseEvent>;
   close(result?: R): void;
+}
+
+type SharedConfig = Omit<SheetOrDialogConfig, 'width' | 'maxWidth' | 'maxHeight'>;
+
+function openDefaults(config: SharedConfig) {
+  return {
+    autoFocus: config.autoFocus ?? '[cdkFocusInitial]',
+    disableClose: config.disableClose ?? false,
+    restoreFocus: config.restoreFocus ?? true,
+  };
 }
 
 export interface SheetOrDialogConfig {
@@ -35,16 +50,13 @@ export class SheetOrDialog {
   private readonly dialog = inject(MatDialog);
 
   open<T, R>(component: Type<T>, config: SheetOrDialogConfig): SheetOrDialogRef<T, R> {
-    const autoFocus = config.autoFocus ?? '[cdkFocusInitial]';
-    const disableClose = config.disableClose ?? false;
-    const restoreFocus = config.restoreFocus ?? true;
     if (this.viewport.isPhone()) {
       const ref = this.bottomSheet.open<T, unknown, R>(component, {
         data: config.data,
         ariaLabel: config.ariaLabel,
-        autoFocus,
-        disableClose,
-        restoreFocus,
+        ...openDefaults(config),
+        ariaModal: true,
+        backdropClass: 'brewlog-backdrop',
         panelClass: config.panelClass ? ['brewlog-sheet', config.panelClass] : ['brewlog-sheet'],
       });
       return {
@@ -54,16 +66,39 @@ export class SheetOrDialog {
         close: (result) => ref.dismiss(result),
       };
     }
-    const ref = this.dialog.open<T, unknown, R>(component, {
-      data: config.data,
-      ariaLabel: config.ariaLabel,
+    return this.openDialog<T, R>(component, config, {
       width: config.width,
       maxWidth: config.maxWidth,
       maxHeight: config.maxHeight,
-      autoFocus,
-      disableClose,
-      restoreFocus,
       panelClass: config.panelClass,
+    });
+  }
+
+  openOverSheet<T, R>(
+    component: Type<T>,
+    config: Omit<SheetOrDialogConfig, 'width' | 'maxWidth' | 'maxHeight'>,
+  ): SheetOrDialogRef<T, R> {
+    // always a MatDialog, so it can sit over an open bottom sheet (Material allows only one)
+    return this.openDialog<T, R>(component, config, {
+      width: '100vw',
+      maxWidth: '100vw',
+      maxHeight: '90vh',
+      position: { bottom: '0' },
+      ariaModal: true,
+      panelClass: 'brewlog-sheet-dialog',
+    });
+  }
+
+  private openDialog<T, R>(
+    component: Type<T>,
+    config: SharedConfig,
+    extras: MatDialogConfig,
+  ): SheetOrDialogRef<T, R> {
+    const ref = this.dialog.open<T, unknown, R>(component, {
+      data: config.data,
+      ariaLabel: config.ariaLabel,
+      ...openDefaults(config),
+      ...extras,
     });
     return {
       componentInstance: ref.componentInstance as T,

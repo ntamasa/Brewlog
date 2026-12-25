@@ -32,6 +32,7 @@ import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
 import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
 import { SheetOrDialog, SheetOrDialogRef } from '../../core/sheet-or-dialog';
+import { Viewport } from '../../core/viewport';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
@@ -77,12 +78,14 @@ export class JournalPage implements OnInit {
   // the brew form is created here and its live view is shown in the drawer (Overlay hosting)
   private formRef: ComponentRef<BrewForm> | null = null;
   private formSheet: MatBottomSheetRef<OverlayOutlet> | null = null;
+  private formEscOff: (() => void) | null = null;
   // the methods dialog, hosted the same way (Overlay hosting)
   private methodsRef: ComponentRef<MethodsDialog> | null = null;
   private methodsFrom: 'header' | 'form' = 'header';
   private methodsHost: SheetOrDialogRef<OverlayOutlet, void> | null = null;
   private methodsEscOff: (() => void) | null = null;
   private readonly sheetOrDialog = inject(SheetOrDialog);
+  private readonly viewport = inject(Viewport);
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   // the form's close animation is running: a new form may replace it
@@ -181,6 +184,7 @@ export class JournalPage implements OnInit {
     this.formSlot().detach();
     this.formRef?.destroy();
     this.formRef = null;
+    this.formSheet = null;
     this.formClosing = false;
   }
 
@@ -198,10 +202,31 @@ export class JournalPage implements OnInit {
     form.manageMethods.subscribe(() => this.openMethods());
   }
 
-  // from 768 px the form's live view goes into the drawer
+  // below 768 px the form's live view goes into a bottom sheet, from 768 px into the drawer
   private hostForm(): void {
-    if (!this.formRef) return;
-    this.formSlot().insert(this.formRef.hostView);
+    const ref = this.formRef;
+    if (!ref) return;
+    if (this.viewport.isPhone()) {
+      const sheet = this.bottomSheet.open(OverlayOutlet, {
+        data: { view: ref.hostView },
+        ariaLabel: ref.instance.mode() === 'edit' ? 'Edit brew' : 'Log a brew',
+        ariaModal: true,
+        backdropClass: 'brewlog-backdrop',
+        autoFocus: '[cdkFocusInitial]',
+        disableClose: true,
+        restoreFocus: false,
+        panelClass: ['brewlog-sheet', 'brew-form-sheet'],
+      });
+      this.formSheet = sheet;
+      sheet.backdropClick().subscribe(() => ref.instance.requestClose());
+      // closeForm() and Back/Forward both end here; a sheet that is no longer current does nothing
+      sheet.afterDismissed().subscribe(() => {
+        if (sheet === this.formSheet) this.formClosed();
+      });
+      this.formEscOff = this.listenContainerEscape(ref, 'form');
+      return;
+    }
+    this.formSlot().insert(ref.hostView);
     void this.sidenav().open();
   }
 
@@ -222,6 +247,7 @@ export class JournalPage implements OnInit {
       .open<BrewDeleteDialog, { brew: Brew }, BrewDeleteResult | false>(BrewDeleteDialog, {
         data: { brew },
         width: '480px',
+        maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
         role: 'alertdialog',
         ariaModal: true,
@@ -255,14 +281,25 @@ export class JournalPage implements OnInit {
     const ref = this.formRef;
     if (!ref || this.formClosing) return;
     this.formClosing = true;
+    const sheet = this.formSheet;
+    if (sheet) {
+      this.formEscOff?.(); // before release(): the listener sits on this sheet's container
+      this.formEscOff = null;
+      sheet.instance.release(); // first, or the closing sheet destroys the form's view
+      sheet.dismiss(); // hostForm()'s afterDismissed() handler does the rest
+      return;
+    }
     // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
     void this.sidenav()
       .close()
       .then(() => {
-        if (ref !== this.formRef) return; // another form was opened meanwhile
-        this.dropForm();
-        this.focusPending.set(true);
+        if (ref === this.formRef) this.formClosed();
       });
+  }
+
+  private formClosed(): void {
+    this.dropForm();
+    this.focusPending.set(true);
   }
 
   // Esc on the container itself (no focused control inside it) reaches the container's handler
@@ -303,13 +340,15 @@ export class JournalPage implements OnInit {
   }
 
   protected openDetail(brew: Brew): void {
-    this.dialog
-      .open<BrewDetailDialog, { brew: Brew }, BrewDetailResult | undefined>(BrewDetailDialog, {
+    this.sheetOrDialog
+      .open<BrewDetailDialog, BrewDetailResult | undefined>(BrewDetailDialog, {
         data: { brew },
+        ariaLabel: brew.name,
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
+        panelClass: 'brew-detail-panel',
       })
       .afterClosed()
       .subscribe((result) => {
@@ -331,6 +370,8 @@ export class JournalPage implements OnInit {
 
   protected openMethods(): void {
     if (this.methodsRef) return;
+    // a form that is closing counts as closed: the methods never go over it
+    if (this.formClosing) this.dropForm();
     this.methodsRef = createComponent(MethodsDialog, {
       environmentInjector: this.environmentInjector,
       elementInjector: Injector.create({
@@ -338,19 +379,28 @@ export class JournalPage implements OnInit {
         parent: this.injector,
       }),
     });
+    this.methodsFrom = this.formRef ? 'form' : 'header';
     this.hostMethods();
   }
 
   private hostMethods(): void {
     const ref = this.methodsRef;
     if (!ref) return;
-    const host = this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
-      data: { view: ref.hostView },
-      ariaLabel: 'Brew methods',
-      width: '560px',
-      maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-      disableClose: true,
-    });
+    // below 768 px over an open form sheet: a sheet-styled dialog, as Material allows one sheet
+    const host =
+      this.viewport.isPhone() && this.formRef !== null
+        ? this.sheetOrDialog.openOverSheet<OverlayOutlet, void>(OverlayOutlet, {
+            data: { view: ref.hostView },
+            ariaLabel: 'Brew methods',
+            disableClose: true,
+          })
+        : this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
+            data: { view: ref.hostView },
+            ariaLabel: 'Brew methods',
+            width: '560px',
+            maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
+            disableClose: true,
+          });
     this.methodsHost = host;
     host.backdropClick().subscribe(() => ref.instance.requestClose());
     this.methodsEscOff = this.listenContainerEscape(ref, 'methods');
@@ -395,8 +445,11 @@ export class JournalPage implements OnInit {
 
   protected openFilters(): void {
     this.bottomSheet.open(FiltersSheet, {
+      ariaLabel: 'Filter & sort',
+      ariaModal: true,
+      backdropClass: 'brewlog-backdrop',
       autoFocus: '[cdkFocusInitial]',
-      panelClass: 'filters-sheet-panel',
+      panelClass: 'brewlog-sheet',
     });
   }
 }

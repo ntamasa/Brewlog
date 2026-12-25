@@ -3,6 +3,19 @@
   padding: var(--spacing-2xl);
 }
 
+.sheet-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-outline-strong);
+  margin: var(--spacing-sm) auto 0;
+}
+
+.handle-host {
+  display: none;
+}
+
 .kicker {
   display: flex;
   align-items: center;
@@ -102,7 +115,16 @@
 
 @media (max-width: 767px) {
   :host {
-    padding: var(--spacing-lg);
+    padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg);
+  }
+
+  .handle-host {
+    display: block;
+    margin-bottom: var(--spacing-md);
+  }
+
+  .handle-host .sheet-handle {
+    display: block;
   }
 
   .name {
@@ -110,8 +132,8 @@
   }
 
   .actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    flex-direction: column-reverse;
+    align-items: stretch;
     gap: var(--spacing-sm);
   }
 

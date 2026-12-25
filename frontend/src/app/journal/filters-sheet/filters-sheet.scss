@@ -1,3 +1,16 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh; // the container's own limit, so the body scrolls and not the sheet
+}
+
+// without it the 4 px handle shrinks when the body has to scroll
+.sheet-handle,
+.sheet-head,
+.sheet-foot {
+  flex: none;
+}
+
 .sheet-handle {
   display: block;
   width: 36px;
@@ -20,6 +33,8 @@
 
 .sheet-body {
   overflow: auto;
+  // the beans' sr-only texts are absolutely positioned; they must scroll with the body and not stretch the sheet
+  position: relative;
   padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg);
   display: grid;
   gap: var(--spacing-lg);
@@ -41,4 +56,15 @@
 
 .sheet-foot button {
   flex: 1;
+}
+
+@media (max-width: 767px) {
+  .sheet-foot {
+    flex-direction: column-reverse;
+  }
+
+  .sheet-foot button {
+    flex: none;
+    width: 100%;
+  }
 }

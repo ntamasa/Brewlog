@@ -2,6 +2,7 @@ import { expect, test, type Route } from "@playwright/test";
 import {
   createMethodWithBrews,
   ensureLongNameMethod,
+  expectOneLine,
   LONG_NAME,
   openMethodsDialog,
   methodsContainer,
@@ -73,6 +74,112 @@ test.describe("brew methods", () => {
         return (
           Math.abs(titleBox.x - box.x - 32) <= 1 && titleBox.y - box.y >= 32
         );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the methods handle sits 8 px below the sheet's top, 12 px above the title", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, title } = await openMethodsDialog(page);
+    const handle = dialog.locator(".sheet-handle");
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const handleBox = await handle.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !handleBox || !titleBox) return false;
+        return (
+          Math.abs(handleBox.width - 36) <= 0.5 &&
+          Math.abs(handleBox.height - 4) <= 0.5 &&
+          Math.abs(
+            handleBox.x + handleBox.width / 2 - (box.x + box.width / 2),
+          ) <= 1 &&
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(titleBox.y - box.y - 24) <= 1 &&
+          Math.abs(titleBox.y - (handleBox.y + handleBox.height) - 12) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the methods over the form have the handle 8 px below their top and the title 24 px", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.goto("/journal");
+    await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+    await waitForSheetSettled(page);
+    await page.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Manage methods…" }).click();
+
+    const over = page.locator(".brewlog-sheet-dialog mat-dialog-container");
+    const title = over.getByRole("heading", { name: "Brew methods" });
+    await expect(title).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await over.boundingBox();
+        const handleBox = await over.locator(".sheet-handle").boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !handleBox || !titleBox) return false;
+        return (
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(titleBox.y - box.y - 24) <= 1
+        );
+      })
+      .toBe(true);
+
+    await over.getByRole("button", { name: "Done", exact: true }).click();
+    await page
+      .locator("mat-bottom-sheet-container")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+  });
+
+  test("phone: a rename step starts 24 px below the sheet's top, under the handle", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const m = uniqueName("Handle step");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Handle step brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, step } = await openRenameStep(page, m, m + " V2");
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const handleBox = await dialog.locator(".sheet-handle").boundingBox();
+        const stepBox = await step.boundingBox();
+        if (!box || !handleBox || !stepBox) return false;
+        return (
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(stepBox.y - box.y - 24) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("desktop: the methods dialog has no handle and its title 32 px below the top", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, title } = await openMethodsDialog(page);
+
+    await expect(dialog.locator(".handle-host")).toBeHidden();
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !titleBox) return false;
+        return Math.abs(titleBox.y - box.y - 32) <= 1;
       })
       .toBe(true);
   });
@@ -631,6 +738,7 @@ test.describe("brew methods", () => {
     const { dialog } = await openMethodsDialog(page);
     const close = dialog.getByRole("button", { name: "Close" });
 
+    await expect(close).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(close).not.toBeFocused();
     await expect(close).toHaveCSS("outline-style", "none");
@@ -757,6 +865,61 @@ test.describe("brew methods", () => {
       expect(
         await surface.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("phone: at 320 px the inline delete panel keeps Keep and Delete method side by side, each on one line", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("Kalita 320");
+    const created = await page.request.post("/api/methods", {
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      await page.setViewportSize({ width: 320, height: 844 });
+      const { dialog, scroller } = await openMethodsDialog(page);
+      await dialog
+        .getByRole("button", { name: "Delete " + name, exact: true })
+        .click();
+      const panel = dialog.locator("li.delete-confirm");
+      const keep = panel.getByRole("button", { name: "Keep", exact: true });
+      const del = panel.getByRole("button", {
+        name: "Delete method",
+        exact: true,
+      });
+      const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+      await expect
+        .poll(async () => {
+          const [p, k, d] = await Promise.all([
+            panel.boundingBox(),
+            keep.boundingBox(),
+            del.boundingBox(),
+          ]);
+          if (!p || !k || !d) return false;
+          return (
+            near(k.y, d.y) &&
+            near(k.height, 44) &&
+            near(d.height, 44) &&
+            near(k.x, p.x + 24) &&
+            near(d.x, k.x + k.width + 8) &&
+            near(d.x + d.width, p.x + p.width - 24)
+          );
+        })
+        .toBe(true);
+      await expectOneLine(keep.locator(".mdc-button__label"));
+      await expectOneLine(del.locator(".mdc-button__label"));
+      expect(
+        await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
     } finally {
       const removed = await page.request.post(`/api/methods/${id}/delete`, {
         data: { reassignments: [] },

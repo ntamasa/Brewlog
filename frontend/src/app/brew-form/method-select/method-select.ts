@@ -116,6 +116,8 @@ export class MethodSelect implements ControlValueAccessor {
     if (id === MANAGE_VALUE) {
       // the select shows the method it had before, and only the manage output is sent
       this.restoreSelect();
+      // a pointer pick leaves the focus on the listbox, which goes away: the methods return it here
+      this.matSelect()?.focus();
       this.manage.emit();
       return;
     }
