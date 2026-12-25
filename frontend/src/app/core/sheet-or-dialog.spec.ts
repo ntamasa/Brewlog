@@ -217,6 +217,19 @@ describe('SheetOrDialog on phone', () => {
     ref.close('done');
   });
 
+  it('marks the bottom sheet aria-modal and gives its backdrop the class brewlog-backdrop (R47, R42)', async () => {
+    const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
+      data: { n: 1 },
+      width: '560px',
+    });
+    await vi.waitFor(() => expect(sheetContainer()).not.toBeNull());
+    const container = sheetContainer()!;
+    await vi.waitFor(() => expect(container.getAttribute('aria-modal')).toBe('true'));
+    expect(container.getAttribute('role')).toBe('dialog');
+    expect(backdrop().classList).toContain('brewlog-backdrop');
+    ref.close('done');
+  });
+
   it('has no aria-label on the bottom sheet when ariaLabel is not given', async () => {
     const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
       data: { n: 1 },
@@ -255,6 +268,7 @@ describe.each([
         autoFocus: '[cdkFocusInitial]',
       }),
     );
+    await vi.waitFor(() => expect(dialogContainer()!.getAttribute('aria-modal')).toBe('true'));
     expect(ref.componentInstance).toBeInstanceOf(Probe);
     expect(ref.componentInstance.data.n).toBe(1);
     ref.close('done');

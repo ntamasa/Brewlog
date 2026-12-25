@@ -566,6 +566,27 @@ test.describe("brew form", () => {
     await expect(next).toHaveCSS("opacity", "1");
     await expect(next).toHaveCSS("color", grey);
   });
+  test("gives the phone form sheet the design's backdrop and shadow, named Log a brew", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const { fab } = addBrewTriggers(page);
+    await page.goto("/journal");
+    await fab.click();
+    await expectFormOpen(page, true);
+
+    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
+      "background-color",
+      "rgba(43, 29, 22, 0.5)",
+    );
+    await expect(formPanel(page, true)).toHaveCSS(
+      "box-shadow",
+      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
+    );
+    await expect(
+      page.getByRole("dialog", { name: "Log a brew" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("brew form duplicate name", () => {

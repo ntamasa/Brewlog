@@ -3458,7 +3458,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
     await harness.fixture.whenStable();
     await vi.waitFor(() => expect(sheetEl()).not.toBeNull());
 
-    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    must(document.body, '.cdk-overlay-backdrop').click();
     await vi.waitFor(() => expect(sheetEl()).toBeNull());
     expect(http.match((request) => request.url === '/api/methods')).toHaveLength(2);
   });
@@ -3488,7 +3488,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
         .getAttribute('aria-disabled'),
     ).toBe('true');
 
-    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    must(document.body, '.cdk-overlay-backdrop').click();
     escapeOn(sheetEl()!.querySelector<HTMLElement>('app-methods-dialog')!);
     escapeOn(sheetEl()!);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -3629,6 +3629,22 @@ describe('JournalPage on phone', () => {
   // the bottom sheet's container is in the document body, not in the page
   const sheetClose = (): HTMLElement | null =>
     document.querySelector<HTMLElement>('mat-bottom-sheet-container [aria-label="Close filters"]');
+
+  it('gives the Filter & sort sheet no brewlog-backdrop (it is not part of the sheet fix)', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+    expect(document.querySelector('.cdk-overlay-backdrop')!.classList).not.toContain(
+      'brewlog-backdrop',
+    );
+    sheetClose()!.click();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
 
   it('opens Filter & sort from Filters with focus on × Close filters, and × closes it', async () => {
     const harness = await openPhoneJournal();
@@ -4533,6 +4549,34 @@ describe('JournalPage: the brew form in a bottom sheet on phone (R42, R47, R53, 
     expect(document.querySelector('mat-sidenav app-brew-form')).toBeNull();
   });
 
+  it('names the form sheet "Log a brew" and marks it aria-modal, with a brewlog-backdrop backdrop (R42, R47)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(sheetOf()).not.toBeNull());
+    await vi.waitFor(() => expect(sheetOf()!.getAttribute('aria-label')).toBe('Log a brew'));
+    expect(sheetOf()!.getAttribute('aria-modal')).toBe('true');
+    expect(document.querySelector('.cdk-overlay-backdrop')!.classList).toContain(
+      'brewlog-backdrop',
+    );
+  });
+
+  it('names the edit form sheet "Edit brew", and a new form after Cancel is named "Log a brew" again (R42, R47)', async () => {
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditSheet(harness);
+    await vi.waitFor(() => expect(sheetOf()!.getAttribute('aria-label')).toBe('Edit brew'));
+    expect(sheetOf()!.getAttribute('aria-modal')).toBe('true');
+
+    buttonWithText(document.body, 'Cancel').click();
+    await sheetClosed();
+
+    fabOf(harness.fixture.nativeElement).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetOf()!.getAttribute('aria-label')).toBe('Log a brew'));
+  });
+
   it('a valid brew saved in the form sheet closes it, leaves no form and shows the toast (R42)', async () => {
     const { harness, element } = await openJournalPage(http, threeBrews());
     fabOf(element).click();
@@ -5004,6 +5048,21 @@ describe('JournalPage: the brew detail in a bottom sheet on phone (R42, R47, R26
     expect(document.querySelector('mat-dialog-container')).toBeNull();
   });
 
+  it('names the detail sheet with the brew name, marks it aria-modal and gives it a brewlog-backdrop backdrop (R26, R47)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+
+    buttonWithText(element, 'Kenyan Morning').click();
+
+    await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(detailSheet()!.getAttribute('aria-label')).toBe('Kenyan Morning'),
+    );
+    expect(detailSheet()!.getAttribute('aria-modal')).toBe('true');
+    expect(document.querySelector('.cdk-overlay-backdrop')!.classList).toContain(
+      'brewlog-backdrop',
+    );
+  });
+
   it('the detail sheet opens with focus on × Close, and × closes it with focus back on the card name button (R47, R26)', async () => {
     const { element } = await openJournalPage(http, listWithSaved());
     const name = buttonWithText(element, 'Kenyan Morning');
@@ -5056,5 +5115,17 @@ describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', 
     const pane = container.closest<HTMLElement>('.cdk-overlay-pane')!;
     expect(pane.style.width).toBe('640px');
     expect(pane.style.maxWidth).toBe('100vw');
+  });
+
+  it('names the detail dialog with the brew name (R26)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    buttonWithText(element, 'Kenyan Morning').click();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-dialog-container')!.getAttribute('aria-label')).toBe(
+        'Kenyan Morning',
+      ),
+    );
   });
 });

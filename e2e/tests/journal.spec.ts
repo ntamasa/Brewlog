@@ -1362,6 +1362,28 @@ test.describe("journal brew detail", () => {
     expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
   });
 
+  test("gives the phone detail sheet the design's backdrop and shadow, named by the brew", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Sheet`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, true);
+
+    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
+      "background-color",
+      "rgba(43, 29, 22, 0.5)",
+    );
+    await expect(page.locator("mat-bottom-sheet-container")).toHaveCSS(
+      "box-shadow",
+      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
+    );
+    await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
+  });
+
   test("keeps Delete left and Edit brew right at their own widths on desktop", async ({
     page,
   }, testInfo) => {
