@@ -72,6 +72,8 @@ export class MethodsDialog {
   private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
   // R34: set by a successful inline delete; the title takes focus once the list has reloaded
   private readonly focusTitleAfterLoad = signal(false);
+  // R39: set by "Try again"; the title takes focus on a successful answer if focus fell to <body>
+  private readonly focusTitleAfterRetry = signal(false);
   // R40: the ids of the methods deleted in this dialog, read by JournalPage when it closes
   readonly deletedIds = signal<number[]>([]);
 
@@ -131,6 +133,19 @@ export class MethodsDialog {
       if (!this.focusTitleAfterLoad() || this.methodStore.status() === 'loading') return;
       this.focusTitleAfterLoad.set(false);
       afterNextRender(() => this.dialogTitle()?.nativeElement.focus(), { injector: this.injector });
+    });
+    // R39: the removed "Try again" leaves focus on <body>; the check runs after the render
+    effect(() => {
+      if (!this.focusTitleAfterRetry() || this.methodStore.status() === 'loading') return;
+      this.focusTitleAfterRetry.set(false);
+      if (this.methodStore.status() !== 'ready') return;
+      afterNextRender(
+        () => {
+          // anywhere else the user has moved focus to, and it stays
+          if (document.activeElement === document.body) this.dialogTitle()?.nativeElement.focus();
+        },
+        { injector: this.injector },
+      );
     });
   }
 
@@ -438,6 +453,7 @@ export class MethodsDialog {
   protected retry(): void {
     if (this.methodStore.status() === 'loading') return;
     this.methodStore.load();
+    this.focusTitleAfterRetry.set(true);
   }
 
   // R30: a second add cancels the earlier timer, so its row keeps the full 1200 ms

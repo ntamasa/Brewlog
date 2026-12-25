@@ -52,6 +52,7 @@ type FocusReturn =
 
 @Component({
   selector: 'app-journal-page',
+  host: { '(document:keydown.escape)': 'onBodyEscape($event)' },
   imports: [
     RouterLink,
     MatButtonModule,
@@ -269,6 +270,14 @@ export class JournalPage implements OnInit {
     if (event.target !== event.currentTarget) return;
     if (overlay === 'form') this.formRef?.instance.requestClose();
     else this.methodsRef?.instance.onEscape(event);
+  }
+
+  // R67: Esc with focus on <body>. CDK's listener on <body> runs first: a select panel, menu or
+  // other overlay that handled the Esc has called preventDefault(), so it is not handled twice.
+  protected onBodyEscape(event: Event): void {
+    if (event.target !== document.body || event.defaultPrevented) return;
+    if (this.methodsRef !== null) this.methodsRef.instance.onEscape(event);
+    else this.formRef?.instance.requestClose();
   }
 
   private returnFocus(): void {
