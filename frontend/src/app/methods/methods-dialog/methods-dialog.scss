@@ -290,7 +290,9 @@ h2[tabindex='-1']:focus-visible {
 
 @media (max-width: 767px) {
   .handle-host {
-    display: block;
+    display: flow-root;
+    height: var(--spacing-lg);
+    margin-top: calc(-1 * var(--spacing-lg));
   }
 
   .handle-host .sheet-handle {
