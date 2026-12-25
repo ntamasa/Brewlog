@@ -788,6 +788,55 @@ test.describe("brew form", () => {
     await panel.getByRole("button", { name: "Discard", exact: true }).click();
     await expectFormClosed(page, false);
   });
+  test("keeps the focus in the form after the methods picked by pointer close, and Tab stays in the form", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const name = uniqueName("Focus");
+    const panel = await openFormFromJournal(page, phone);
+    await panel.getByLabel("Brew name", { exact: true }).fill(name);
+    const select = panel.locator("#method-btn");
+    const methods = page.locator("mat-dialog-container");
+    const closeX = methods.getByRole("button", { name: "Close", exact: true });
+    const closers: [string, () => Promise<void>][] = [
+      [
+        "Done",
+        () =>
+          methods.getByRole("button", { name: "Done", exact: true }).click(),
+      ],
+      ["Close", () => closeX.click()],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ];
+
+    for (const [, close] of closers) {
+      await panel.getByRole("combobox").click();
+      const manage = page.getByRole("option", {
+        name: "Manage methods…",
+        exact: true,
+      });
+      if (phone) await manage.tap();
+      else await manage.click();
+      await expect(methods).toBeVisible();
+      await expect(closeX).toBeFocused();
+
+      await close();
+
+      await expect(methods).toHaveCount(0);
+      await expect(select).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(panel.locator(":focus")).toHaveCount(1);
+      await expectFormOpen(page, phone);
+      await expect(panel.getByLabel("Brew name", { exact: true })).toHaveValue(
+        name,
+      );
+    }
+
+    const response = await page.request.get(
+      `/api/brews?q=${encodeURIComponent(name)}`,
+    );
+    expect(response.status()).toBe(200);
+    expect((await response.json()).matchingCount).toBe(0);
+  });
 });
 
 test.describe("brew form duplicate name", () => {

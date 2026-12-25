@@ -4302,6 +4302,24 @@ async function chooseManageMethods(
   await harness.fixture.whenStable();
 }
 
+// "Manage methods…" picked with a pointer: the select's listbox keeps the focus, as a tap does
+async function pickManageMethodsByPointer(
+  http: HttpTestingController,
+  harness: RouterTestingHarness,
+): Promise<void> {
+  const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+  const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+  await select.open();
+  must(document.body, '.mat-mdc-select-panel').focus(); // what a pointer press on an option does
+  await select.clickOptions({ text: 'Manage methods…' });
+  http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+  await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(must(methodsContainer()!, 'button[aria-label="Close"]')),
+  );
+  await harness.fixture.whenStable();
+}
+
 async function methodValue(harness: RouterTestingHarness): Promise<string> {
   const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
   return (
@@ -4398,6 +4416,47 @@ describe('JournalPage: the methods over the brew form on phone (R65, R47, R56)',
     await vi.waitFor(() => expect(methodsContainer()).toBeNull());
   });
 
+  it.each([
+    ['"Done"', (container: HTMLElement) => buttonWithText(container, 'Done').click()],
+    [
+      '× "Close"',
+      (container: HTMLElement) => must(container, 'button[aria-label="Close"]').click(),
+    ],
+    ['Esc', (container: HTMLElement) => escapeOn(must(container, 'button[aria-label="Close"]'))],
+  ])(
+    'closing the methods picked by pointer with %s on phone returns the focus to the Brew method select (R47, R65)',
+    async (_label, close) => {
+      const harness = await openJournalForm(http, true);
+      await pickManageMethodsByPointer(http, harness);
+
+      close(methodsContainer()!);
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(document.querySelector('#method-btn')),
+      );
+      expect(brewFormName()).toBe('Sunday Moka');
+    },
+  );
+
+  it('a keyboard pick of "Manage methods…" and its "Done" return the focus to the Brew method select on phone (R47, R65)', async () => {
+    const harness = await openJournalForm(http, true);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(document.querySelector('#method-btn')),
+    );
+
+    await chooseManageMethods(http, harness);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(methodsContainer()!, 'button[aria-label="Close"]')),
+    );
+
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(document.querySelector('#method-btn')),
+    );
+  });
+
   it('the header "Manage methods" with no form open opens the methods in a mat-bottom-sheet-container, and no overlay pane has brewlog-sheet-dialog (R42, R65)', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);
@@ -4434,6 +4493,29 @@ describe('JournalPage: the methods over the brew form on desktop (R65)', () => {
     expect(pane.classList).not.toContain('brewlog-sheet-dialog');
     expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
   });
+
+  it.each([
+    ['"Done"', (container: HTMLElement) => buttonWithText(container, 'Done').click()],
+    [
+      '× "Close"',
+      (container: HTMLElement) => must(container, 'button[aria-label="Close"]').click(),
+    ],
+    ['Esc', (container: HTMLElement) => escapeOn(must(container, 'button[aria-label="Close"]'))],
+  ])(
+    'closing the methods picked by pointer with %s on desktop returns the focus to the Brew method select (R47, R65)',
+    async (_label, close) => {
+      const harness = await openJournalForm(http, false);
+      await pickManageMethodsByPointer(http, harness);
+
+      close(methodsContainer()!);
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(document.querySelector('#method-btn')),
+      );
+      expect(brewFormName()).toBe('Sunday Moka');
+    },
+  );
 });
 
 // the brew form in a bottom sheet below 768 px (BREW-82): its container is in the overlay container
