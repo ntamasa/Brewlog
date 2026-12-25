@@ -1279,7 +1279,7 @@ describe('MethodsDialog', () => {
         expect(refMock().close).toHaveBeenCalledTimes(1);
       });
 
-      it('while the step rename PUT is open, requestClose() and Esc on the host close nothing; after the 200, requestClose() closes once (R56)', async () => {
+      it('while the step rename PUT is open, requestClose() and Esc on the host close nothing and keep the step; after the 200, requestClose() closes once (R56)', async () => {
         await openConfirm();
         stepPrimary().click();
         await settle();
@@ -1291,6 +1291,8 @@ describe('MethodsDialog', () => {
         );
         await settle();
         expect(refMock().close).not.toHaveBeenCalled();
+        expect(stepRoot()).not.toBeNull();
+        expect(stepPrimary().textContent?.trim()).toBe('Renaming…');
 
         put.flush(POUR_OVER_V60);
         await settle();
@@ -2775,7 +2777,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       http.expectNone(PUT_POUR_OVER);
     }
 
-    it('Esc on the dialog container goes back to the rename row, keeps the dialog open and sends no PUT', async () => {
+    it('Esc on the dialog host goes back to the rename row, keeps the dialog open and sends no PUT', async () => {
       const { closed } = await openPourOverStep();
 
       pressEscape(dialogHost());
@@ -2793,7 +2795,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       await expectBackToRow(closed);
     });
 
-    it('while "Renaming…" is shown, Esc on the container and on the title does nothing', async () => {
+    it('while "Renaming…" is shown, Esc on the dialog host and on the title does nothing', async () => {
       const { closed } = await openPourOverStep();
       buttonNamed('Rename for all 14 brews')!.click();
       await settle();
@@ -2817,7 +2819,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       expect(rows().some((row) => row.textContent?.includes('Pour Over (V60)'))).toBe(true);
     });
 
-    it('Esc on the container in the list view closes the dialog', async () => {
+    it('Esc on the dialog host in the list view closes the dialog', async () => {
       const { closed } = await openLoaded();
 
       pressEscape(dialogHost());
@@ -2859,7 +2861,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       return opened;
     }
 
-    it('Esc on the dialog container goes back to the list, keeps the dialog open and sends no delete', async () => {
+    it('Esc on the dialog host goes back to the list, keeps the dialog open and sends no delete', async () => {
       const { closed } = await openMokaStep();
 
       pressEscape(dialogHost());
@@ -2891,7 +2893,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       http.expectNone(DELETE_MOKA_OPEN);
     });
 
-    it('while "Deleting…" is shown, Esc on the container and on the title does nothing', async () => {
+    it('while "Deleting…" is shown, Esc on the dialog host and on the title does nothing', async () => {
       const { closed } = await openMokaStep();
       buttonNamed('Delete method')!.click();
       await settle();

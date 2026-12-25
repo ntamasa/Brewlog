@@ -3100,7 +3100,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
 
   it('the header "Manage methods" opens the host in the sheet with focus on × Close and exactly one initial focus target (R42, R47)', async () => {
     const harness = await openJournal();
-    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    must(harness.fixture.nativeElement, 'button[aria-label="Manage methods"]').click();
     http.expectOne('/api/methods').flush(HOSTED_LIST);
     await harness.fixture.whenStable();
 
@@ -3115,7 +3115,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
 
   it('a backdrop tap closes the sheet and sends both GETs, two of /api/methods open (R56)', async () => {
     const harness = await openJournal();
-    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    must(harness.fixture.nativeElement, 'button[aria-label="Manage methods"]').click();
     await harness.fixture.whenStable();
     await vi.waitFor(() => expect(sheetEl()).not.toBeNull());
 
@@ -3126,7 +3126,7 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
 
   it('while the add POST is in flight, × and Done are aria-disabled, a backdrop tap and Esc on the host and the sheet keep it open, and after the 201 Esc on the sheet closes it (R56)', async () => {
     const harness = await openJournal();
-    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    must(harness.fixture.nativeElement, 'button[aria-label="Manage methods"]').click();
     http.expectOne('/api/methods').flush(HOSTED_LIST);
     await vi.waitFor(() => expect(sheetEl()?.querySelector('app-methods-dialog')).not.toBeNull());
 
