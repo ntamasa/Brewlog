@@ -30,7 +30,8 @@ import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
-import { OverlayOutlet } from '../../core/overlay-outlet';
+import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
+import { SheetOrDialog, SheetOrDialogRef } from '../../core/sheet-or-dialog';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
@@ -75,6 +76,12 @@ export class JournalPage implements OnInit {
   // the brew form is created here and its live view is shown in the drawer (Overlay hosting)
   private formRef: ComponentRef<BrewForm> | null = null;
   private formSheet: MatBottomSheetRef<OverlayOutlet> | null = null;
+  // the methods dialog, hosted the same way (Overlay hosting)
+  private methodsRef: ComponentRef<MethodsDialog> | null = null;
+  private methodsFrom: 'header' | 'form' = 'header';
+  private methodsHost: SheetOrDialogRef<OverlayOutlet, void> | null = null;
+  private methodsEscOff: (() => void) | null = null;
+  private readonly sheetOrDialog = inject(SheetOrDialog);
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   private readonly focusPending = signal(false);
@@ -245,6 +252,7 @@ export class JournalPage implements OnInit {
   protected onContainerEscape(event: Event, overlay: 'form' | 'methods'): void {
     if (event.target !== event.currentTarget) return;
     if (overlay === 'form') this.formRef?.instance.requestClose();
+    else this.methodsRef?.instance.onEscape(event);
   }
 
   private returnFocus(): void {
@@ -297,18 +305,65 @@ export class JournalPage implements OnInit {
   }
 
   protected openMethods(): void {
-    const ref = this.dialog.open(MethodsDialog, {
+    this.methodsRef = createComponent(MethodsDialog, {
+      environmentInjector: this.environmentInjector,
+      elementInjector: Injector.create({
+        providers: [{ provide: OVERLAY_HANDLE, useValue: { close: () => this.closeMethods() } }],
+        parent: this.injector,
+      }),
+    });
+    this.hostMethods();
+  }
+
+  private hostMethods(): void {
+    const ref = this.methodsRef;
+    if (!ref) return;
+    const host = this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
+      data: { view: ref.hostView },
       width: '560px',
       maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-      autoFocus: '[cdkFocusInitial]',
+      disableClose: true,
     });
-    // read now: Material clears componentInstance once afterClosed() has emitted
-    const methodsDialog = ref.componentInstance;
-    ref.afterClosed().subscribe(() => {
-      this.methodStore.load();
-      this.store.reload();
-      this.formRef?.instance.methodsDeleted(methodsDialog.deletedIds());
+    this.methodsHost = host;
+    host.backdropClick().subscribe(() => ref.instance.requestClose());
+    this.methodsEscOff = this.listenContainerEscape(ref, 'methods');
+    host.afterClosed().subscribe(() => {
+      if (host === this.methodsHost) this.closeMethods(true);
     });
+  }
+
+  // closed: the container closed itself (Back, Forward), so Material has destroyed the view
+  private closeMethods(closed = false): void {
+    const ref = this.methodsRef;
+    const host = this.methodsHost;
+    if (!ref || !host) return;
+    this.methodsHost = null;
+    this.methodsEscOff?.(); // before release(): the listener sits on the old container
+    this.methodsEscOff = null;
+    if (!closed) {
+      host.componentInstance.release(); // first, or the closing container destroys the view
+      host.close();
+    }
+    this.methodStore.load();
+    this.store.reload();
+    this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
+    ref.destroy();
+    this.methodsRef = null;
+  }
+
+  // Esc on a container itself: the host handler of the component inside never sees it
+  private listenContainerEscape(
+    ref: ComponentRef<unknown>,
+    overlay: 'form' | 'methods',
+  ): () => void {
+    const container: Element | null = ref.location.nativeElement.closest(
+      'mat-bottom-sheet-container, mat-dialog-container',
+    );
+    const onKeydown = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Escape') this.onContainerEscape(event, overlay);
+    };
+    container?.addEventListener('keydown', onKeydown);
+    return () => container?.removeEventListener('keydown', onKeydown);
   }
 
   protected openFilters(): void {

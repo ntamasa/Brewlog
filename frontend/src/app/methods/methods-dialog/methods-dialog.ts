@@ -15,7 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInput, MatInputModule } from '@angular/material/input';
@@ -27,6 +27,7 @@ import {
   methodSaveErrorMessage,
 } from '../../core/error-messages';
 import { brewCount, methodsDialogOrder } from '../../core/format';
+import { OVERLAY_HANDLE } from '../../core/overlay-outlet';
 import { MethodApi } from '../../core/method-api';
 import { BrewMethod, MethodBrew, Reassignment } from '../../core/models';
 import { Toaster } from '../../core/toast';
@@ -40,6 +41,7 @@ const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
 
 @Component({
   selector: 'app-methods-dialog',
+  host: { '(keydown.escape)': 'onEscape($event)' },
   imports: [
     MatButtonModule,
     MatDialogModule,
@@ -56,7 +58,7 @@ const DELETE_FAILED = 'Couldn’t delete the method. Try again.';
 })
 export class MethodsDialog {
   protected readonly methodStore = inject(MethodStore);
-  private readonly ref = inject(MatDialogRef);
+  private readonly overlay = inject(OVERLAY_HANDLE);
   private readonly toaster = inject(Toaster);
   private readonly journalStore = inject(JournalStore);
   private readonly methodApi = inject(MethodApi);
@@ -123,10 +125,6 @@ export class MethodsDialog {
       this.renameError();
       this.renameMatInput()?.updateErrorState();
     });
-    // R56: Esc and the backdrop do nothing while a change is in flight
-    effect(() => {
-      this.ref.disableClose = this.methodStore.pending() !== null;
-    });
     // R34: remove's tap() sets status to 'loading' before the flag is set, so the effect first
     // sees 'loading' and focuses the title on the answer of GET /api/methods
     effect(() => {
@@ -134,7 +132,6 @@ export class MethodsDialog {
       this.focusTitleAfterLoad.set(false);
       afterNextRender(() => this.dialogTitle()?.nativeElement.focus(), { injector: this.injector });
     });
-    this.listenForStepEscape();
   }
 
   protected countText(method: BrewMethod): string {
@@ -311,27 +308,6 @@ export class MethodsDialog {
     else if (this.view() === 'delete') this.cancelStepDelete();
   }
 
-  // R33: Esc in the rename step is its Cancel. Inside the step, RenameStep's host handler
-  // stops it; this catches the Esc that starts on the dialog container itself.
-  private listenForStepEscape(): void {
-    afterNextRender(
-      () => {
-        const container = this.host.nativeElement.closest('mat-dialog-container');
-        if (!container) return; // created without MatDialog
-        const onKeydown = (event: Event) => {
-          if ((event as KeyboardEvent).key !== 'Escape' || this.view() === 'list') return;
-          event.stopPropagation(); // MatDialog must not close the dialog
-          event.preventDefault();
-          if (this.methodStore.pending()) return; // R56: Esc does nothing while "Renaming…"
-          this.cancelStep();
-        };
-        container.addEventListener('keydown', onKeydown);
-        this.destroyRef.onDestroy(() => container.removeEventListener('keydown', onKeydown));
-      },
-      { injector: this.injector },
-    );
-  }
-
   // R33, R59: the brews of a method with brews load before its confirm step opens
   private loadRenameBrews(method: BrewMethod, newName: string): void {
     this.brewsLoad.set({ id: method.id, kind: 'rename' });
@@ -436,18 +412,27 @@ export class MethodsDialog {
 
   // R56: the backdrop, routed by JournalPage: nothing while a change is in flight
   requestClose(): void {
-    throw new Error('BREW-231: not implemented: requestClose()');
+    if (this.methodStore.pending() !== null) return;
+    this.close();
   }
 
-  // Esc on the host and on the container itself, routed by JournalPage
+  // R33, R35: Esc in a step view is its Cancel; in the list it closes. Routed here by the host
+  // and by JournalPage for an Esc on the container itself. Nothing while a change is in flight.
   onEscape(event: Event): void {
-    throw new Error(`BREW-231: not implemented: onEscape(${event.type})`);
+    if (this.methodStore.pending() !== null) return;
+    if (this.view() !== 'list') {
+      event.stopPropagation();
+      event.preventDefault();
+      this.cancelStep();
+      return;
+    }
+    this.requestClose();
   }
 
   // R56: × and "Done" do nothing while a change is in flight
   protected close(): void {
     if (this.methodStore.pending() !== null) return;
-    this.ref.close();
+    this.overlay.close();
   }
 
   protected retry(): void {

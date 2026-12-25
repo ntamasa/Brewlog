@@ -359,6 +359,11 @@ html {
   padding: 0;
 }
 
+.brewlog-sheet .mat-bottom-sheet-container {
+  padding: 0;
+  max-height: 90vh;
+}
+
 .chips-row .mat-mdc-button {
   @include mat.button-overrides(
     (
