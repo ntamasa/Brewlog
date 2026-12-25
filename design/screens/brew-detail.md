@@ -9,7 +9,7 @@
 2. Brew name `headline-lg` (phone `headline-md`) and "Bean · Origin" muted.
 3. Facts grid 2×2 with hairlines (`dl`): RATING (beans + "5 of 5"), ROAST (swatch + word), METHOD, BREWED ON (date). Labels `label-caps` muted.
 4. "TASTING NOTES" eyebrow (terracotta) + notes in `body-lg`, line-height 1.7, preserving line breaks. Empty: muted italic "No tasting notes yet. Edit this brew to add some."
-5. Actions row above a hairline: ghost "Delete" in error color with trash icon (left), `button-primary` "Edit brew" with pencil icon (right). Phone: same row, equal width.
+5. Actions row above a hairline: ghost "Delete" in error color with trash icon (left), `button-primary` "Edit brew" with pencil icon (right). Phone: stacked, full width, "Edit brew" above "Delete".
 
 ## Data shown
 | Field | Source/type | Notes |

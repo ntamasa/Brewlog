@@ -256,6 +256,8 @@ h1, h2, h3 { text-wrap: balance; }
   .dialog { padding: var(--spacing-lg); }
   .dialog-actions { flex-direction: column-reverse; }
   .dialog-actions .btn { width: 100%; }
+  .sheet-foot { flex-direction: column-reverse; }
+  .sheet-foot .btn { flex: none; width: 100%; }
   .desktop-only { display: none !important; }
   .toast { bottom: calc(56px + var(--spacing-xl) + var(--spacing-sm)); }
 }
