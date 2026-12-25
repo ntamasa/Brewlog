@@ -41,6 +41,18 @@ async function expectFormClosed(page: Page, phone: boolean): Promise<void> {
   else await expect(panel).not.toHaveClass(/mat-drawer-opened/);
 }
 
+// the create form, opened from the journal: the FAB on phone, "+ Add brew" on desktop
+async function openFormFromJournal(
+  page: Page,
+  phone: boolean,
+): Promise<Locator> {
+  const { header, fab } = addBrewTriggers(page);
+  await page.goto("/journal");
+  await (phone ? fab : header).click();
+  await expectFormOpen(page, phone);
+  return formPanel(page, phone);
+}
+
 test.describe("brew form", () => {
   test("logs a brew from the journal and keeps it after a backend restart", async ({
     page,
@@ -586,6 +598,101 @@ test.describe("brew form", () => {
     await expect(
       page.getByRole("dialog", { name: "Log a brew" }),
     ).toBeVisible();
+  });
+  test("scrolls only the body of the form, and the head and foot stay on screen", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const panel = await openFormFromJournal(page, phone);
+    const head = panel.locator(".head");
+    const body = panel.locator(".body");
+    const foot = panel.locator(".foot");
+    const headBefore = await head.boundingBox();
+    expect(headBefore).not.toBeNull();
+
+    await panel.getByRole("button", { name: "Add to journal" }).click();
+    await panel
+      .locator(".banner-error a", {
+        hasText: "Choose a rating from 1 to 5 beans",
+      })
+      .click();
+
+    await expect(panel.locator('[data-field="rating"]')).toBeInViewport();
+    expect(await panel.evaluate((el) => el.scrollTop)).toBe(0);
+    expect(
+      await panel.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(1);
+    expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const headAfter = await head.boundingBox();
+    expect(Math.abs(headAfter!.y - headBefore!.y)).toBeLessThanOrEqual(1);
+    const footBox = await foot.boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(
+      Math.abs(footBox!.y + footBox!.height - viewport.height),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("gives the phone form its head, body and foot paddings, with the title and field 24 px in", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const panel = await openFormFromJournal(page, true);
+
+    await expect(panel.locator(".head")).toHaveCSS(
+      "padding",
+      "8px 16px 16px 24px",
+    );
+    await expect(panel.locator(".body")).toHaveCSS("padding", "24px");
+    await expect(panel.locator(".foot")).toHaveCSS("padding", "16px 24px 24px");
+
+    const sheet = (await panel.boundingBox())!;
+    const title = (await panel
+      .getByRole("heading", { name: "Log a brew" })
+      .boundingBox())!;
+    const field = (await panel
+      .locator("mat-form-field")
+      .first()
+      .boundingBox())!;
+    const close = (await panel
+      .getByRole("button", { name: "Close without saving" })
+      .boundingBox())!;
+    expect(Math.abs(title.x - sheet.x - 24)).toBeLessThanOrEqual(1);
+    expect(Math.abs(field.x - sheet.x - 24)).toBeLessThanOrEqual(1);
+    expect(Math.abs(field.width - 342)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(sheet.x + sheet.width - (close.x + close.width) - 16),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("makes the phone form sheet 90% of the viewport high, also on a tall viewport", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const panel = await openFormFromJournal(page, true);
+
+    const sheet = (await panel.boundingBox())!;
+    expect(Math.abs(sheet.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheet.width - 390)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheet.height - 759.6)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheet.y + sheet.height - 844)).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 2000 });
+    await expect
+      .poll(async () => Math.abs((await panel.boundingBox())!.height - 1800))
+      .toBeLessThanOrEqual(1);
+    const tall = (await panel.boundingBox())!;
+    expect(Math.abs(tall.y + tall.height - 2000)).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the desktop form's head, body and foot paddings", async ({
+    page,
+  }, testInfo) => {
+    test.skip(isPhone(testInfo.project.name));
+    const panel = await openFormFromJournal(page, false);
+
+    await expect(panel.locator(".head")).toHaveCSS("padding", "24px 32px");
+    await expect(panel.locator(".body")).toHaveCSS("padding", "32px");
+    await expect(panel.locator(".foot")).toHaveCSS("padding", "16px 32px");
   });
 });
 
