@@ -117,6 +117,32 @@ describe('SheetOrDialog on desktop', () => {
     expect(closed).toEqual([]);
     await vi.waitFor(() => expect(clicks).toHaveLength(1));
   });
+
+  it('names the dialog with ariaLabel, and it has role dialog', async () => {
+    const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
+      data: { n: 1 },
+      width: '560px',
+      ariaLabel: 'Probe name',
+    });
+    await vi.waitFor(() => expect(dialogContainer()).not.toBeNull());
+    const container = dialogContainer()!;
+    await vi.waitFor(() => expect(container.getAttribute('aria-label')).toBe('Probe name'));
+    expect(container.getAttribute('role')).toBe('dialog');
+    ref.close('done');
+  });
+
+  it('has no aria-label on the dialog when ariaLabel is not given', async () => {
+    const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
+      data: { n: 1 },
+      width: '560px',
+    });
+    await vi.waitFor(() => expect(dialogContainer()).not.toBeNull());
+    const container = dialogContainer()!;
+    const close = container.querySelector<HTMLElement>('button');
+    await vi.waitFor(() => expect(document.activeElement).toBe(close));
+    expect(container.hasAttribute('aria-label')).toBe(false);
+    ref.close('done');
+  });
 });
 
 describe('SheetOrDialog on phone', () => {
@@ -175,5 +201,31 @@ describe('SheetOrDialog on phone', () => {
     expect(sheetContainer()).not.toBeNull();
     expect(closed).toEqual([]);
     await vi.waitFor(() => expect(clicks).toHaveLength(1));
+  });
+
+  it('names the bottom sheet with ariaLabel, and it has role dialog', async () => {
+    const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
+      data: { n: 1 },
+      width: '560px',
+      ariaLabel: 'Probe name',
+    });
+    await vi.waitFor(() => expect(sheetContainer()).not.toBeNull());
+    const container = sheetContainer()!;
+    await vi.waitFor(() => expect(container.getAttribute('aria-label')).toBe('Probe name'));
+    expect(container.getAttribute('role')).toBe('dialog');
+    ref.close('done');
+  });
+
+  it('has no aria-label on the bottom sheet when ariaLabel is not given', async () => {
+    const ref = TestBed.inject(SheetOrDialog).open<Probe, string>(Probe, {
+      data: { n: 1 },
+      width: '560px',
+    });
+    await vi.waitFor(() => expect(sheetContainer()).not.toBeNull());
+    const container = sheetContainer()!;
+    const close = container.querySelector<HTMLElement>('button');
+    await vi.waitFor(() => expect(document.activeElement).toBe(close));
+    expect(container.hasAttribute('aria-label')).toBe(false);
+    ref.close('done');
   });
 });

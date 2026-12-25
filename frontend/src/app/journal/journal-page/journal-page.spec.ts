@@ -3136,6 +3136,15 @@ describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R
     sent.brews[0].flush(threeBrews());
   });
 
+  it('names the dialog "Brew methods", also in the delete step (R42)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+    await vi.waitFor(() => expect(dialogEl()!.getAttribute('aria-label')).toBe('Brew methods'));
+
+    await openMokaStep(harness);
+    expect(dialogEl()!.getAttribute('aria-label')).toBe('Brew methods');
+  });
+
   it('a backdrop click in the step "Delete “Moka Pot”?" closes the dialog and sends both GETs (R40)', async () => {
     const harness = await openJournal();
     await openFromHeader(harness);
@@ -3430,6 +3439,16 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(sheetEl()!.querySelector('button[aria-label="Close"]')),
     );
+  });
+
+  it('names the sheet "Brew methods" (R42)', async () => {
+    const harness = await openJournal();
+    must(harness.fixture.nativeElement, 'button[aria-label="Manage methods"]').click();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(sheetEl()?.querySelector('app-methods-dialog')).not.toBeNull());
+    await vi.waitFor(() => expect(sheetEl()!.getAttribute('aria-label')).toBe('Brew methods'));
   });
 
   it('a backdrop tap closes the sheet and sends both GETs, two of /api/methods open (R56)', async () => {
