@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { uniqueName, waitForSheetSettled } from "./support";
+import { expectStacked, uniqueName, waitForSheetSettled } from "./support";
 
 async function createBrew(
   page: Page,
@@ -1094,6 +1094,23 @@ test.describe("journal filter sheet on phone", () => {
     expect(titleBox!.y).toBeGreaterThan(handleBox!.y + 4);
   });
 
+  test("stacks Show brews above Clear all at full width on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await createBrew(page, uniqueName(`Stack ${testInfo.project.name}`));
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    const show = () => sheet.getByRole("button", { name: /^Show \d+ brews?$/ });
+    const clearAll = () => sheet.getByRole("button", { name: "Clear all" });
+
+    await expectStacked(page, [show(), clearAll()]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expectStacked(page, [show(), clearAll()]);
+  });
+
   test("pads the sheet's head, body and foot 24 px from the sheet's edges", async ({
     page,
   }, testInfo) => {
@@ -1330,7 +1347,7 @@ test.describe("journal brew detail", () => {
     );
   });
 
-  test("puts Delete and Edit brew in one row at equal width on phone", async ({
+  test("stacks Edit brew above Delete at full width on phone", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -1339,27 +1356,16 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await detailOpened(page, testInfo.project.name === "phone");
+    await detailOpened(page, true);
 
-    const detail = page.locator("app-brew-detail-dialog");
-    const actions = await detail.locator(".actions").boundingBox();
-    const del = await detail
-      .getByRole("button", { name: "Delete", exact: true })
-      .boundingBox();
-    const edit = await detail
-      .getByRole("button", { name: "Edit brew", exact: true })
-      .boundingBox();
-    expect(actions).not.toBeNull();
-    expect(del).not.toBeNull();
-    expect(edit).not.toBeNull();
-    const a = actions!;
-    const d = del!;
-    const e = edit!;
-    expect(Math.abs(d.y - e.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(e.x - (d.x + d.width) - 8)).toBeLessThanOrEqual(1);
-    expect(Math.abs(d.width - e.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(d.x - a.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(e.x + e.width - (a.x + a.width))).toBeLessThanOrEqual(1);
+    const sheet = page.locator("mat-bottom-sheet-container");
+    const edit = () =>
+      sheet.getByRole("button", { name: "Edit brew", exact: true });
+    const del = () =>
+      sheet.getByRole("button", { name: "Delete", exact: true });
+    await expectStacked(page, [edit(), del()]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expectStacked(page, [edit(), del()]);
   });
 
   test("gives the phone detail sheet the design's backdrop and shadow, named by the brew", async ({

@@ -1,7 +1,12 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { uniqueName, waitForSheetSettled } from "./support";
+import {
+  expectOneLine,
+  expectStacked,
+  uniqueName,
+  waitForSheetSettled,
+} from "./support";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 
@@ -693,6 +698,95 @@ test.describe("brew form", () => {
     await expect(panel.locator(".head")).toHaveCSS("padding", "24px 32px");
     await expect(panel.locator(".body")).toHaveCSS("padding", "32px");
     await expect(panel.locator(".foot")).toHaveCSS("padding", "16px 32px");
+  });
+  test("stacks Add to journal above Cancel at full width on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const panel = await openFormFromJournal(page, true);
+    const add = () => panel.getByRole("button", { name: "Add to journal" });
+    const cancel = () =>
+      panel.getByRole("button", { name: "Cancel", exact: true });
+
+    await expectStacked(page, [add(), cancel()]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expectStacked(page, [add(), cancel()]);
+  });
+
+  test("stacks the discard prompt on phone: question on its own row, Discard above Keep editing, then Discard closes", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const name = uniqueName("Discard");
+    const panel = await openFormFromJournal(page, true);
+    await panel.getByLabel("Brew name", { exact: true }).fill(name);
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    const discard = () =>
+      panel.getByRole("button", { name: "Discard", exact: true });
+    const keep = () =>
+      panel.getByRole("button", { name: "Keep editing", exact: true });
+    const question = panel.locator(".discard-text");
+    const checkLayout = async () => {
+      await expectStacked(page, [discard(), keep()]);
+      await expectOneLine(question);
+      const sheet = (await panel.boundingBox())!;
+      const questionBox = (await question.boundingBox())!;
+      const discardBox = (await discard().boundingBox())!;
+      expect(Math.abs(questionBox.x - (sheet.x + 24))).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(questionBox.y + questionBox.height + 8 - discardBox.y),
+      ).toBeLessThanOrEqual(1);
+    };
+
+    await checkLayout();
+    await page.setViewportSize({ width: 320, height: 844 });
+    await checkLayout();
+
+    await discard().click();
+    await expectFormClosed(page, true);
+    const response = await page.request.get(
+      `/api/brews?q=${encodeURIComponent(name)}`,
+    );
+    expect(response.status()).toBe(200);
+    expect((await response.json()).matchingCount).toBe(0);
+  });
+
+  test("keeps the discard prompt on one row on desktop, with Keep editing then Discard at the right", async ({
+    page,
+  }, testInfo) => {
+    test.skip(isPhone(testInfo.project.name));
+    const name = uniqueName("Discard");
+    const panel = await openFormFromJournal(page, false);
+    await panel.getByLabel("Brew name", { exact: true }).fill(name);
+    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    const question = (await panel.locator(".discard-text").boundingBox())!;
+    const keep = (await panel
+      .getByRole("button", { name: "Keep editing", exact: true })
+      .boundingBox())!;
+    const discard = (await panel
+      .getByRole("button", { name: "Discard", exact: true })
+      .boundingBox())!;
+    const foot = (await panel.locator(".foot").boundingBox())!;
+    const style = await panel
+      .locator(".foot")
+      .evaluate((el) => getComputedStyle(el));
+    const padLeft = parseFloat(style.paddingLeft);
+    const padRight = parseFloat(style.paddingRight);
+
+    const centre = (box: { y: number; height: number }) =>
+      box.y + box.height / 2;
+    expect(Math.abs(centre(question) - centre(keep))).toBeLessThanOrEqual(1);
+    expect(Math.abs(centre(question) - centre(discard))).toBeLessThanOrEqual(1);
+    expect(Math.abs(question.x - (foot.x + padLeft))).toBeLessThanOrEqual(1);
+    expect(keep.x).toBeLessThan(discard.x);
+    expect(
+      Math.abs(discard.x + discard.width - (foot.x + foot.width - padRight)),
+    ).toBeLessThanOrEqual(1);
+
+    await panel.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectFormClosed(page, false);
   });
 });
 

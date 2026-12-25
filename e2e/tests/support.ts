@@ -129,3 +129,51 @@ export async function ensureLongNameMethod(page: Page): Promise<number> {
   const body = (await created.json()) as { id: number };
   return body.id;
 }
+
+// the buttons, given top to bottom, are one per row, 8 px apart, each as wide as the bottom sheet
+// minus 24 px on both sides, with every label on one line (R68)
+export async function expectStacked(
+  page: Page,
+  buttons: Locator[],
+): Promise<void> {
+  const sheet = page.locator("mat-bottom-sheet-container");
+  let above: Locator | null = null;
+  for (const button of buttons) {
+    await expect
+      .poll(async () => {
+        const box = await button.boundingBox();
+        const sheetBox = await sheet.boundingBox();
+        if (!box || !sheetBox) return false;
+        return (
+          Math.abs(box.x - (sheetBox.x + 24)) <= 1 &&
+          Math.abs(box.width - (sheetBox.width - 48)) <= 1
+        );
+      })
+      .toBe(true);
+    if (above) {
+      await expect
+        .poll(async () => {
+          const upper = await above!.boundingBox();
+          const lower = await button.boundingBox();
+          if (!upper || !lower) return false;
+          return Math.abs(upper.y + upper.height + 8 - lower.y) <= 1;
+        })
+        .toBe(true);
+    }
+    await expectOneLine(button.locator(".mdc-button__label"));
+    above = button;
+  }
+}
+
+// every line of the element's text starts at the same top
+export async function expectOneLine(locator: Locator): Promise<void> {
+  const tops = await locator.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return Array.from(range.getClientRects()).map((rect) =>
+      Math.round(rect.top),
+    );
+  });
+  expect(tops.length).toBeGreaterThan(0);
+  expect(new Set(tops).size).toBe(1);
+}
