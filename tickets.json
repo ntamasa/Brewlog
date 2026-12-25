@@ -4829,6 +4829,22 @@
       ],
       "blockedBy": [
         "S22.16"
+      ],
+      "done": true
+    },
+    {
+      "id": "S22.18",
+      "type": "subtask",
+      "key": "BREW-240",
+      "parent": "S22",
+      "summary": "Fix: \"stays open\" tests of the methods wait out the closing animation, so they fail without the in-flight guards",
+      "description": [
+        {
+          "file": "tickets/S22.18.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.17"
       ]
     },
     {
