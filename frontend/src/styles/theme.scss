@@ -350,13 +350,11 @@ html {
 .mat-button-toggle-group.segmented .mat-button-toggle + .mat-button-toggle {
   border-left: 0;
 }
+.mat-button-toggle-group.segmented .mat-button-toggle .mat-button-toggle-label-content {
+  padding: 0;
+}
 .mat-button-toggle-group.segmented .swatch {
   margin-right: var(--spacing-sm);
-}
-
-// Material pads every bottom sheet 8px 16px; this sheet pads its own parts
-.filters-sheet-panel .mat-bottom-sheet-container {
-  padding: 0;
 }
 
 // the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet

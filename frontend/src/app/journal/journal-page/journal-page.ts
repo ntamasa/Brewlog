@@ -444,8 +444,11 @@ export class JournalPage implements OnInit {
 
   protected openFilters(): void {
     this.bottomSheet.open(FiltersSheet, {
+      ariaLabel: 'Filter & sort',
+      ariaModal: true,
+      backdropClass: 'brewlog-backdrop',
       autoFocus: '[cdkFocusInitial]',
-      panelClass: 'filters-sheet-panel',
+      panelClass: 'brewlog-sheet',
     });
   }
 }
