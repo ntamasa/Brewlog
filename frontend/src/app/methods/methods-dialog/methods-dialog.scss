@@ -85,6 +85,14 @@ h2[tabindex='-1']:focus-visible {
     padding: var(--spacing-lg);
   }
 
+  .dialog-head .close {
+    margin: -10px -10px 0 0;
+  }
+
+  .dialog-foot .mat-mdc-button-base {
+    width: 100%;
+  }
+
   .m-row.highlight {
     margin: 0 calc(-1 * var(--spacing-lg));
     padding-left: var(--spacing-lg);
