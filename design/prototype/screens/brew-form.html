@@ -49,9 +49,9 @@
     .form-panel .drawer-head { padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md) var(--spacing-lg); }
     .form-panel .drawer-body { padding: var(--spacing-lg); }
     .form-panel .drawer-foot { padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg); }
-    .form-panel .drawer-foot { flex-wrap: wrap; }
-    .form-panel .drawer-foot .btn { flex: 1; }
-    .discard-q { flex-basis: 100%; margin-right: 0; }
+    .form-panel .drawer-foot { flex-direction: column-reverse; }
+    .form-panel .drawer-foot .btn { width: 100%; }
+    .discard-q { order: 1; align-self: flex-start; margin-right: 0; }
     .drawer-foot .left { display: none; }
     .row-2 { grid-template-columns: 1fr; gap: var(--spacing-lg); }
   }

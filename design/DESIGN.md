@@ -303,7 +303,7 @@ Tailored, near-sharp corners: `sm` 2px for buttons, inputs, chips' inner element
 - **Bean rating:** five fine-line coffee-bean glyphs, filled terracotta for the score, outlined for the rest. Display 16–18px; input 32px glyphs with 44px hit areas as a radio group ("4 of 5 beans"). Min-rating filter uses the same glyphs as a "≥ n" select.
 - **Brew card:** white surface, 1px outline, 4px radius, 24px padding. Top row: 40px fine-line method icon (terracotta) + method name, ⋮ menu at the right. Brew name (`headline-sm`), "Bean · Origin" (`body-sm` muted), hairline, bean rating + roast tag (swatch dot + LIGHT/MEDIUM/DARK), date, notes clamped to 3 lines in italic-free `body-md`. Whole card is a button that opens the detail.
 - **Filter chip:** terracotta-soft pill with label and × button, 32px tall (44px hit area via padding).
-- **Dialog / drawer / bottom sheet:** surface, title in `headline-md`, close icon button top-right, actions bottom-right (sticky bar on drawer/sheet). Sheets have a 36×4 grab handle.
+- **Dialog / drawer / bottom sheet:** surface, title in `headline-md`, close icon button top-right, actions bottom-right (sticky bar on drawer/sheet); on phones the actions of a sheet or dialog stack, each full width, main action on top. Sheets have a 36×4 grab handle.
 - **Error banner:** error-soft fill, error text, icon, `role="alert"`, lists linked field errors or the server message.
 - **Toast:** espresso pill-ish (2px radius) bar, bottom-center, ivory text, no undo; auto-dismiss 4s; `role="status"`.
 - **Skeleton:** sunken blocks matching the card layout, gentle 1.6s shimmer (disabled under reduced motion).
