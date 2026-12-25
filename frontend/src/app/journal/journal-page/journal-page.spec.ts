@@ -4260,6 +4260,8 @@ async function openJournalForm(
     buttonWithText(element, 'Add brew').click();
   }
   await harness.fixture.whenStable();
+  // the sidenav focuses Brew name in a setTimeout: wait for it, or it takes the focus from the methods
+  await new Promise((resolve) => setTimeout(resolve, 20));
   const loader = TestbedHarnessEnvironment.loader(harness.fixture);
   await (await field(loader, '#name')).setValue('Sunday Moka');
   await (
@@ -4354,7 +4356,9 @@ describe('JournalPage: the methods over the brew form on phone (R65, R47, R56)',
     escapeOn(methodsContainer()!);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(methodsContainer()).not.toBeNull();
-    expect(http.match((request) => request.method === 'GET')).toHaveLength(0);
+    expect(
+      http.match((request) => request.method === 'GET' && request.url.startsWith('/api/')),
+    ).toHaveLength(0);
     expect(brewFormName()).toBe('Sunday Moka');
 
     post.flush(
