@@ -4624,7 +4624,8 @@
         "design/screenshots/brew-form.create.mobile.png",
         "design/screenshots/methods.default.desktop.png",
         "design/screenshots/methods.default.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.1",
@@ -4845,7 +4846,8 @@
       ],
       "blockedBy": [
         "S22.17"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30",
