@@ -2,10 +2,15 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { HarnessLoader, TestKey } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { provideAppInitializer } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MATERIAL_ANIMATIONS, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
@@ -22,7 +27,7 @@ import { routes } from '../../app.routes';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { registerIcons } from '../../core/icons';
-import { Brew, BrewMethod, BrewPage, DEFAULT_QUERY } from '../../core/models';
+import { Brew, BrewMethod, BrewPage, DEFAULT_QUERY, MethodBrew } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { JournalStore } from '../journal.store';
 import { JournalPage } from './journal-page';
@@ -140,6 +145,13 @@ function must(element: HTMLElement, selector: string): HTMLElement {
     throw new Error(`no element "${selector}"`);
   }
   return found;
+}
+
+// a key press Esc on `target` itself, cancelable so that preventDefault() shows
+function escapeOn(target: HTMLElement): void {
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+  );
 }
 
 function buttonWithText(element: HTMLElement, text: string): HTMLButtonElement {
@@ -2745,11 +2757,6 @@ describe('JournalPage: the brew form in the drawer (R47, R53, R56)', () => {
     return { harness, element, loader, trigger };
   }
 
-  // the Escape that a key press on the drawer itself sends
-  function escapeOn(target: HTMLElement): void {
-    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  }
-
   it('"+ Add brew" opens the form in the drawer with focus on Brew name and the store methods, and Cancel closes it with focus on "+ Add brew" (R47, R53)', async () => {
     const { element, loader, trigger } = await openAddBrew([AERO_PRESS, MOKA_POT]);
     await vi.waitFor(() =>
@@ -2804,6 +2811,365 @@ describe('JournalPage: the brew form in the drawer (R47, R53, R56)', () => {
     post.flush(SAVED, { status: 201, statusText: 'Created' });
     await harness.fixture.whenStable();
     await expectFormClosed(element);
+  });
+});
+
+const OTHER_METHOD: BrewMethod = {
+  id: 99,
+  name: 'Other',
+  iconKey: 'cup',
+  predefined: true,
+  protected: true,
+  position: 99,
+  brewCount: 0,
+};
+const HOSTED_LIST: BrewMethod[] = [
+  {
+    id: 1,
+    name: 'Espresso',
+    iconKey: 'espresso',
+    predefined: true,
+    protected: false,
+    position: 1,
+    brewCount: 1,
+  },
+  {
+    id: 2,
+    name: 'Pour Over',
+    iconKey: 'pour-over',
+    predefined: true,
+    protected: false,
+    position: 2,
+    brewCount: 0,
+  },
+  {
+    id: 4,
+    name: 'AeroPress',
+    iconKey: 'aeropress',
+    predefined: true,
+    protected: false,
+    position: 4,
+    brewCount: 0,
+  },
+  {
+    id: 6,
+    name: 'Cold Brew',
+    iconKey: 'cold-brew',
+    predefined: true,
+    protected: false,
+    position: 6,
+    brewCount: 0,
+  },
+  OTHER_METHOD,
+];
+const HOSTED_MOKA: BrewMethod = {
+  id: 5,
+  name: 'Moka Pot',
+  iconKey: 'moka-pot',
+  predefined: true,
+  protected: false,
+  position: 5,
+  brewCount: 1,
+};
+const MOKA_BREW: MethodBrew = {
+  id: 31,
+  name: 'Sunday Moka',
+  beanName: 'Santos',
+  origin: 'Brazil',
+  brewDate: '2026-11-01',
+};
+
+describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R56)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openJournal(): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  // the header's "Manage methods" and the dialog's own GET answered with `methods`
+  async function openFromHeader(
+    harness: RouterTestingHarness,
+    methods = [...HOSTED_LIST, HOSTED_MOKA],
+  ): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(methods);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogEl()?.textContent).toContain('Brew methods'));
+  }
+
+  function dialogEl(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-dialog-container');
+  }
+
+  function trashOf(name: string): HTMLButtonElement {
+    const found = document.querySelector<HTMLButtonElement>(`button[aria-label="Delete ${name}"]`);
+    if (!found) throw new Error(`no trash for ${name}`);
+    return found;
+  }
+
+  // Moka Pot's trash clicked and its brews answered: the delete step is open
+  async function openMokaStep(harness: RouterTestingHarness): Promise<void> {
+    trashOf('Moka Pot').click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush([MOKA_BREW]);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogEl()?.textContent).toContain('Delete “Moka Pot”?'));
+  }
+
+  // the GETs a close sends: the method list and the journal's brews
+  function closeRequests(): { methods: TestRequest[]; brews: TestRequest[] } {
+    return {
+      methods: http.match((request) => request.method === 'GET' && request.url === '/api/methods'),
+      brews: http.match(
+        (request) => request.method === 'GET' && request.url.startsWith('/api/brews'),
+      ),
+    };
+  }
+
+  it('the header "Manage methods" opens the dialog in an outlet, with focus on × Close; Done closes it and sends both GETs (R47, R40)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+
+    const container = dialogEl()!;
+    expect(container.querySelector('app-overlay-outlet + app-methods-dialog')).not.toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector('button[aria-label="Close"]')),
+    );
+
+    Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent.trim() === 'Done')!
+      .click();
+    await vi.waitFor(() => expect(dialogEl()).toBeNull());
+    expect(document.querySelector('app-methods-dialog')).toBeNull();
+    const sent = closeRequests();
+    expect(sent.methods).toHaveLength(1);
+    expect(sent.brews).toHaveLength(1);
+    sent.methods[0].flush(HOSTED_LIST);
+    sent.brews[0].flush(threeBrews());
+  });
+
+  it('a backdrop click in the step "Delete “Moka Pot”?" closes the dialog and sends both GETs (R40)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+    await openMokaStep(harness);
+
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    await vi.waitFor(() => expect(dialogEl()).toBeNull());
+    const sent = closeRequests();
+    expect(sent.methods).toHaveLength(1);
+    expect(sent.brews).toHaveLength(1);
+    sent.methods[0].flush(HOSTED_LIST);
+    sent.brews[0].flush(threeBrews());
+  });
+
+  it('closeAll() as Back sends both GETs once, leaves no host and no error (R40)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+
+    TestBed.inject(MatDialog).closeAll();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogEl()).toBeNull());
+    expect(document.querySelector('app-methods-dialog')).toBeNull();
+    const sent = closeRequests();
+    expect(sent.methods).toHaveLength(1);
+    expect(sent.brews).toHaveLength(1);
+    sent.methods[0].flush(HOSTED_LIST);
+    sent.brews[0].flush(threeBrews());
+  });
+
+  it('Esc on the dialog container in the delete step goes back to the list with focus on the trash, and a second one closes the dialog with both GETs; a reopened Esc on the host goes back once and keeps it open (R35, R40)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+    await openMokaStep(harness);
+
+    escapeOn(dialogEl()!);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(trashOf('Moka Pot')));
+    expect(closeRequests()).toEqual({ methods: [], brews: [] });
+
+    escapeOn(dialogEl()!);
+    await vi.waitFor(() => expect(dialogEl()).toBeNull());
+    const sent = closeRequests();
+    expect(sent.methods).toHaveLength(1);
+    expect(sent.brews).toHaveLength(1);
+    sent.methods[0].flush(HOSTED_LIST);
+    sent.brews[0].flush(threeBrews());
+    await harness.fixture.whenStable();
+
+    await openFromHeader(harness);
+    await openMokaStep(harness);
+    escapeOn(document.querySelector<HTMLElement>('app-methods-dialog')!);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(trashOf('Moka Pot')));
+    expect(dialogEl()).not.toBeNull();
+    expect(closeRequests()).toEqual({ methods: [], brews: [] });
+  });
+
+  it('with the form open, a Cold Brew rename in flight: a backdrop click and Esc on the host and on the dialog container keep the dialog open, the form stays, and no "Discard changes?" appears (R56)', async () => {
+    const harness = await openJournal();
+    const element: HTMLElement = harness.fixture.nativeElement;
+    const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+    buttonWithText(element, 'Add brew').click();
+    await harness.fixture.whenStable();
+    await (await field(loader, '#name')).setValue('Sunday Moka');
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+    ).clickOptions({ text: 'Manage methods…' });
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    await vi.waitFor(() => expect(dialogEl()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+
+    dialogEl()!.querySelector<HTMLButtonElement>('button[aria-label="Rename Cold Brew"]')!.click();
+    await harness.fixture.whenStable();
+    const input = dialogEl()!.querySelector<HTMLInputElement>('#rename')!;
+    input.value = 'Cold Brew 2';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await harness.fixture.whenStable();
+    const put = http.expectOne({ method: 'PUT', url: '/api/methods/6' });
+
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    await harness.fixture.whenStable();
+    escapeOn(document.querySelector<HTMLElement>('app-methods-dialog')!);
+    await harness.fixture.whenStable();
+    escapeOn(dialogEl()!);
+    await harness.fixture.whenStable();
+
+    expect(dialogEl()).not.toBeNull();
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.textContent).not.toContain('Discard changes?');
+    put.flush({ ...HOSTED_LIST[3], name: 'Cold Brew 2' });
+  });
+});
+
+describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R47, R56)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: phoneBreakpoints },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  async function openJournal(): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  function sheetEl(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('mat-bottom-sheet-container');
+  }
+
+  it('the header "Manage methods" opens the host in the sheet with focus on × Close and exactly one initial focus target (R42, R47)', async () => {
+    const harness = await openJournal();
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(sheetEl()?.querySelector('app-methods-dialog')).not.toBeNull());
+    expect(document.querySelectorAll('mat-bottom-sheet-container [cdkFocusInitial]')).toHaveLength(
+      1,
+    );
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(sheetEl()!.querySelector('button[aria-label="Close"]')),
+    );
+  });
+
+  it('a backdrop tap closes the sheet and sends both GETs, two of /api/methods open (R56)', async () => {
+    const harness = await openJournal();
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetEl()).not.toBeNull());
+
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    await vi.waitFor(() => expect(sheetEl()).toBeNull());
+    expect(http.match((request) => request.url === '/api/methods')).toHaveLength(2);
+  });
+
+  it('while the add POST is in flight, × and Done are aria-disabled, a backdrop tap and Esc on the host and the sheet keep it open, and after the 201 Esc on the sheet closes it (R56)', async () => {
+    const harness = await openJournal();
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    await vi.waitFor(() => expect(sheetEl()?.querySelector('app-methods-dialog')).not.toBeNull());
+
+    const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+    await (
+      await loader.getHarness(MatInputHarness.with({ selector: '#new-m' }))
+    ).setValue('Chemex');
+    document
+      .querySelector<HTMLButtonElement>('mat-bottom-sheet-container [data-field="add"] button')!
+      .click();
+    const post = http.expectOne({ method: 'POST', url: '/api/methods' });
+    await harness.fixture.whenStable();
+
+    expect(
+      sheetEl()!.querySelector('button[aria-label="Close"]')!.getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(
+      Array.from(sheetEl()!.querySelectorAll('button'))
+        .find((b) => b.textContent.trim() === 'Done')!
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+
+    must(document.body, '.cdk-overlay-dark-backdrop').click();
+    escapeOn(sheetEl()!.querySelector<HTMLElement>('app-methods-dialog')!);
+    escapeOn(sheetEl()!);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(sheetEl()).not.toBeNull();
+
+    post.flush(
+      {
+        id: 9,
+        name: 'Chemex',
+        iconKey: 'cup',
+        predefined: false,
+        protected: false,
+        position: null,
+        brewCount: 0,
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    await harness.fixture.whenStable();
+    escapeOn(sheetEl()!);
+    await vi.waitFor(() => expect(sheetEl()).toBeNull());
   });
 });
 

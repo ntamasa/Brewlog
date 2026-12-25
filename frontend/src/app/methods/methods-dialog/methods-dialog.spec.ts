@@ -6,7 +6,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, EnvironmentInjector, Injector, createComponent } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -19,6 +19,7 @@ import { type Mock, vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod, MethodBrew } from '../../core/models';
 import { Toaster } from '../../core/toast';
+import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
 import { MethodsDialog } from './methods-dialog';
 
 function builtIn(
@@ -111,6 +112,46 @@ const CAFE: BrewMethod = {
 
 const POST = { method: 'POST', url: '/api/methods' };
 
+// the dialog as JournalPage hosts it: an OverlayOutlet in a MatDialog, closed through OVERLAY_HANDLE
+function openHosted(): { closed: Mock } {
+  const dialog = TestBed.inject(MatDialog);
+  const hosted: { ref?: MatDialogRef<OverlayOutlet, void> } = {};
+  const view = createComponent(MethodsDialog, {
+    environmentInjector: TestBed.inject(EnvironmentInjector),
+    elementInjector: Injector.create({
+      providers: [
+        {
+          provide: OVERLAY_HANDLE,
+          useValue: {
+            close: () => {
+              hosted.ref?.componentInstance?.release();
+              hosted.ref?.close();
+              view.destroy();
+            },
+          },
+        },
+      ],
+      parent: TestBed.inject(Injector),
+    }),
+  });
+  const host = dialog.open(OverlayOutlet, {
+    data: { view: view.hostView },
+    width: '560px',
+    autoFocus: '[cdkFocusInitial]',
+    disableClose: true,
+  });
+  hosted.ref = host;
+  const closed = vi.fn();
+  host.afterClosed().subscribe(closed);
+  host.backdropClick().subscribe(() => view.instance.requestClose());
+  return { closed };
+}
+
+// the host element: where an Esc from the dialog's own controls and its container arrives
+function dialogHost(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('app-methods-dialog');
+}
+
 describe('MethodsDialog', () => {
   let fixture: ComponentFixture<MethodsDialog>;
   let loader: HarnessLoader;
@@ -125,7 +166,7 @@ describe('MethodsDialog', () => {
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+        { provide: OVERLAY_HANDLE, useValue: { close: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -209,6 +250,30 @@ describe('MethodsDialog', () => {
     await (await input()).setValue(text);
     await (await addButton()).click();
   }
+
+  describe('close through OVERLAY_HANDLE (R56)', () => {
+    function overlayClose(): Mock {
+      return (TestBed.inject(OVERLAY_HANDLE) as unknown as { close: Mock }).close;
+    }
+
+    it('in the list view, requestClose() calls close once, and Esc on the host calls it once', async () => {
+      await loadedWith(SEEDED);
+
+      fixture.componentInstance.requestClose();
+      expect(overlayClose()).toHaveBeenCalledTimes(1);
+
+      el().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      expect(overlayClose()).toHaveBeenCalledTimes(2);
+    });
+
+    it('while GET /api/methods is open, requestClose() calls close once', () => {
+      fixture.componentInstance.requestClose();
+      expect(overlayClose()).toHaveBeenCalledTimes(1);
+      http.expectOne({ method: 'GET', url: '/api/methods' }).flush(SEEDED);
+    });
+  });
 
   describe('list and add', () => {
     it('lists the methods in order with their counts, and Other is protected', async () => {
@@ -362,6 +427,27 @@ describe('MethodsDialog', () => {
     beforeEach(async () => {
       await loadedWith(SEEDED);
       await typeAndAdd('Chemex');
+    });
+
+    it('while the POST is in flight, requestClose() and Esc on the host close nothing and change nothing; after the 201, requestClose() closes once (R56)', async () => {
+      const close = (TestBed.inject(OVERLAY_HANDLE) as unknown as { close: Mock }).close;
+
+      fixture.componentInstance.requestClose();
+      el().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(addButtonEl().getAttribute('aria-busy')).toBe('true');
+      expect(addInput().value).toBe('Chemex');
+
+      http.expectOne(POST).flush(ADDED, { status: 201, statusText: 'Created' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      fixture.componentInstance.requestClose();
+      expect(close).toHaveBeenCalledTimes(1);
     });
 
     it('"+ Add" is busy and the input is disabled and keeps its value', () => {
@@ -949,8 +1035,8 @@ describe('MethodsDialog', () => {
         }));
       }
 
-      function refMock(): { close: Mock; disableClose: boolean } {
-        return TestBed.inject(MatDialogRef) as unknown as { close: Mock; disableClose: boolean };
+      function refMock(): { close: Mock } {
+        return TestBed.inject(OVERLAY_HANDLE) as unknown as { close: Mock };
       }
 
       function stepRoot(): HTMLElement | null {
@@ -1081,7 +1167,7 @@ describe('MethodsDialog', () => {
 
           if (how === 'Escape') {
             stepRoot()!.dispatchEvent(
-              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
             );
           } else if (how === 'Cancel') {
             stepButton('Cancel').click();
@@ -1170,6 +1256,48 @@ describe('MethodsDialog', () => {
         }
       });
 
+      it('Esc on the host in the rename step goes back to the rename row, closes nothing and is handled (R33, R56)', async () => {
+        await openConfirm();
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        });
+        el().dispatchEvent(event);
+        await settle();
+
+        expect(stepRoot()).toBeNull();
+        expect(renameInput()!.value).toBe('Pour Over (V60)');
+        expect(refMock().close).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
+      });
+
+      it('requestClose() in the rename step calls close once (R56)', async () => {
+        await openConfirm();
+
+        fixture.componentInstance.requestClose();
+        expect(refMock().close).toHaveBeenCalledTimes(1);
+      });
+
+      it('while the step rename PUT is open, requestClose() and Esc on the host close nothing; after the 200, requestClose() closes once (R56)', async () => {
+        await openConfirm();
+        stepPrimary().click();
+        await settle();
+        const put = http.expectOne(PUT_POUR_OVER);
+
+        fixture.componentInstance.requestClose();
+        el().dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+        await settle();
+        expect(refMock().close).not.toHaveBeenCalled();
+
+        put.flush(POUR_OVER_V60);
+        await settle();
+        fixture.componentInstance.requestClose();
+        expect(refMock().close).toHaveBeenCalledTimes(1);
+      });
+
       it('while the PUT is open, Cancel, back, × and Escape change nothing: the step stays, the dialog stays open, and the PUT still answers 200', async () => {
         await openConfirm();
         stepPrimary().click();
@@ -1179,7 +1307,9 @@ describe('MethodsDialog', () => {
         stepButton('Cancel').click();
         stepBack().click();
         stepClose().click();
-        stepRoot()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        stepRoot()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
         await settle();
 
         expect(stepPrimary().textContent.trim()).toBe('Renaming…');
@@ -1598,7 +1728,7 @@ describe('delete a method without brews (R34, R37, R48, R56, B26)', () => {
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+        { provide: OVERLAY_HANDLE, useValue: { close: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -2054,12 +2184,7 @@ describe('MethodsDialog opened with MatDialog rename brews load (R59, R56, B26)'
     closed: ReturnType<typeof vi.fn>;
     request: TestRequest;
   }> {
-    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
-      width: '560px',
-      autoFocus: '[cdkFocusInitial]',
-    });
-    const closed = vi.fn();
-    ref.afterClosed().subscribe(closed);
+    const { closed } = openHosted();
     await settle();
     http.expectOne({ method: 'GET', url: '/api/methods' }).flush(SEEDED);
     await settle();
@@ -2097,9 +2222,13 @@ describe('MethodsDialog opened with MatDialog rename brews load (R59, R56, B26)'
     [
       'Esc',
       () => {
-        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        });
         Object.defineProperty(event, 'keyCode', { value: 27 });
-        document.querySelector<HTMLElement>('mat-dialog-container')!.dispatchEvent(event);
+        document.querySelector<HTMLElement>('app-methods-dialog')!.dispatchEvent(event);
       },
     ],
   ])(
@@ -2141,12 +2270,7 @@ describe('MethodsDialog opened with MatDialog', () => {
 
   // Opens the dialog the way JournalPage does and records how it closes.
   function openDialog(): { closed: ReturnType<typeof vi.fn> } {
-    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
-      width: '560px',
-      autoFocus: '[cdkFocusInitial]',
-    });
-    const closed = vi.fn();
-    ref.afterClosed().subscribe(closed);
+    const { closed } = openHosted();
     return { closed };
   }
 
@@ -2181,12 +2305,12 @@ describe('MethodsDialog opened with MatDialog', () => {
     )!;
   }
 
-  function pressEscape(target: HTMLElement | null = dialogContainer()): void {
+  function pressEscape(target: HTMLElement | null = dialogHost()): void {
     if (target === null) {
       throw new Error('no dialog is open');
     }
     // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     Object.defineProperty(event, 'keyCode', { value: 27 });
     target.dispatchEvent(event);
   }
@@ -2654,7 +2778,7 @@ describe('MethodsDialog opened with MatDialog', () => {
     it('Esc on the dialog container goes back to the rename row, keeps the dialog open and sends no PUT', async () => {
       const { closed } = await openPourOverStep();
 
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
       await settle();
 
       await expectBackToRow(closed);
@@ -2674,7 +2798,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       buttonNamed('Rename for all 14 brews')!.click();
       await settle();
 
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
       pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
       await settle();
 
@@ -2696,7 +2820,7 @@ describe('MethodsDialog opened with MatDialog', () => {
     it('Esc on the container in the list view closes the dialog', async () => {
       const { closed } = await openLoaded();
 
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
 
       await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     });
@@ -2738,7 +2862,7 @@ describe('MethodsDialog opened with MatDialog', () => {
     it('Esc on the dialog container goes back to the list, keeps the dialog open and sends no delete', async () => {
       const { closed } = await openMokaStep();
 
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
       await settle();
 
       expect(stepRoot()).toBeNull();
@@ -2772,7 +2896,7 @@ describe('MethodsDialog opened with MatDialog', () => {
       buttonNamed('Delete method')!.click();
       await settle();
 
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
       pressEscape(stepRoot()!.querySelector<HTMLElement>('h2'));
       await settle();
 
@@ -2798,12 +2922,7 @@ describe('MethodsDialog opened with MatDialog', () => {
     const DELETE_KALITA = { method: 'POST', url: '/api/methods/10/delete' };
 
     it('while the delete is in flight, Keep, Esc and a backdrop click leave the panel and the dialog open, and Done closes after the 200', async () => {
-      const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
-        width: '560px',
-        autoFocus: '[cdkFocusInitial]',
-      });
-      const closed = vi.fn();
-      ref.afterClosed().subscribe(closed);
+      const { closed } = openHosted();
       await settle();
       http.expectOne({ method: 'GET', url: '/api/methods' }).flush([...SEEDED, KALITA_DIALOG]);
       await settle();
@@ -2818,7 +2937,7 @@ describe('MethodsDialog opened with MatDialog', () => {
 
       buttonNamed('Keep')!.click();
       await settle();
-      pressEscape(dialogContainer());
+      pressEscape(dialogHost());
       document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
       await settle();
 
@@ -2926,7 +3045,7 @@ describe('delete a method with brews: the brews load and the delete step (R35, R
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+        { provide: OVERLAY_HANDLE, useValue: { close: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -3058,6 +3177,20 @@ describe('delete a method with brews: the brews load and the delete step (R35, R
     await settle();
   }
 
+  it('Esc on the host in the delete step goes back to the list with focus on the trash, and closes nothing (R35, R56)', async () => {
+    const close = (TestBed.inject(OVERLAY_HANDLE) as unknown as { close: Mock }).close;
+    await openMokaStep();
+
+    el().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await settle();
+
+    expect(stepRoot()).toBeNull();
+    expect(document.activeElement).toBe(trash('Moka Pot'));
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('the trash of a method with brews sends GET /api/methods/5/brews and, once it answers, opens the step view with its brews (R60, R35)', async () => {
     await openMokaBrews();
 
@@ -3114,7 +3247,9 @@ describe('delete a method with brews: the brews load and the delete step (R35, R
     [
       'Esc',
       (): void => {
-        stepRoot()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        stepRoot()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
       },
     ],
   ])(
@@ -3330,7 +3465,9 @@ describe('delete a method with brews: the brews load and the delete step (R35, R
     function pressEscapeOnStep(): void {
       stepRoot()!
         .querySelector<HTMLElement>('h2')!
-        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
     }
 
     it('after Keep method, focus is on the trash "Delete Moka Pot" (R35)', async () => {
@@ -3474,7 +3611,7 @@ describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)'
       throw new Error('no dialog is open');
     }
     // CDK's dialog reads keyCode, which the KeyboardEvent constructor doesn't set from key
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     Object.defineProperty(event, 'keyCode', { value: 27 });
     target.dispatchEvent(event);
   }
@@ -3484,12 +3621,7 @@ describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)'
     closed: ReturnType<typeof vi.fn>;
     request: TestRequest;
   }> {
-    const ref = TestBed.inject(MatDialog).open(MethodsDialog, {
-      width: '560px',
-      autoFocus: '[cdkFocusInitial]',
-    });
-    const closed = vi.fn();
-    ref.afterClosed().subscribe(closed);
+    const { closed } = openHosted();
     await settle();
     http.expectOne(GET_METHODS).flush(WITH_MOKA_BREWS);
     await settle();
@@ -3521,7 +3653,7 @@ describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)'
           )!
           .click(),
     ],
-    ['Esc', () => pressEscape(dialogContainer())],
+    ['Esc', () => pressEscape(dialogHost())],
   ])(
     '%s during the Moka Pot brews load closes the dialog, cancels the GET and sends no delete (R60, R56)',
     async (_, close) => {
@@ -3552,7 +3684,7 @@ describe('delete a method with brews opened with MatDialog (R60, R35, R56, B26)'
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('tabindex')).toBe('-1');
     }
-    pressEscape(dialogContainer());
+    pressEscape(dialogHost());
     document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
     await settle();
 
@@ -3612,7 +3744,7 @@ describe('method gone in the dialog (R38, R48, R49, R56)', () => {
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+        { provide: OVERLAY_HANDLE, useValue: { close: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -3912,7 +4044,7 @@ describe('deletedIds: the methods deleted in the dialog (R40)', () => {
         provideHttpClientTesting(),
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+        { provide: OVERLAY_HANDLE, useValue: { close: vi.fn() } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

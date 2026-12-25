@@ -4,8 +4,10 @@ import {
   ensureLongNameMethod,
   LONG_NAME,
   openMethodsDialog,
+  methodsContainer,
   openRenameStep,
   uniqueName,
+  waitForSheetSettled,
 } from "./support";
 
 test.describe("brew methods", () => {
@@ -20,7 +22,7 @@ test.describe("brew methods", () => {
       ).toBeVisible();
 
       await page.getByRole("button", { name: "Manage methods" }).click();
-      const dialog = page.locator("mat-dialog-container");
+      const dialog = methodsContainer(page);
       const add = dialog.getByRole("button", { name: "Add", exact: true });
 
       await dialog.locator("#new-m").fill(name);
@@ -302,7 +304,7 @@ test.describe("brew methods", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Manage methods" }).focus();
     await page.keyboard.press("Enter");
-    const dialog = page.locator("mat-dialog-container");
+    const dialog = methodsContainer(page);
     await expect(
       dialog.locator("li.m-row", { hasText: "Other" }),
     ).toBeVisible();
@@ -406,9 +408,9 @@ test.describe("brew methods", () => {
     const siphonId = ((await created.json()) as { id: number }).id;
     try {
       await page.setViewportSize({ width: 1280, height: 700 });
-      const { dialog } = await openMethodsDialog(page);
+      const { dialog, scroller } = await openMethodsDialog(page);
       const host = dialog.locator("app-methods-dialog");
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
       const done = dialog.getByRole("button", { name: "Done" });
 
       await expect
@@ -460,7 +462,7 @@ test.describe("brew methods", () => {
     const id = ((await created.json()) as { id: number }).id;
     try {
       const phone = testInfo.project.name === "phone";
-      const { dialog } = await openMethodsDialog(page);
+      const { dialog, scroller } = await openMethodsDialog(page);
       await dialog
         .getByRole("button", { name: "Delete " + name, exact: true })
         .click();
@@ -471,7 +473,7 @@ test.describe("brew methods", () => {
         name: "Delete method",
         exact: true,
       });
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
       const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 
       async function band(): Promise<boolean> {
@@ -634,9 +636,7 @@ test.describe("brew methods", () => {
       .poll(async () => {
         const box = await dialog.boundingBox();
         if (!box) return false;
-        return (
-          box.height <= 577 && Math.abs(box.y - (640 - box.height) / 2) <= 1
-        );
+        return box.height <= 577 && Math.abs(box.y + box.height - 640) <= 1;
       })
       .toBe(true);
     await expect(host).toHaveCSS("padding-top", "24px");
@@ -660,8 +660,8 @@ test.describe("brew methods", () => {
         json: methods.filter((m) => m.predefined),
       });
     });
-    const { dialog } = await openMethodsDialog(page);
-    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const { dialog, scroller } = await openMethodsDialog(page);
+    const surface = scroller;
 
     expect(
       await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
@@ -866,8 +866,8 @@ test.describe("brew methods", () => {
   }) => {
     const longId = await ensureLongNameMethod(page);
     try {
-      const { dialog } = await openMethodsDialog(page);
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const { dialog, scroller } = await openMethodsDialog(page);
+      const surface = scroller;
       const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
       const espressoRow = dialog.locator("li.m-row").filter({
         has: page.getByRole("button", { name: "Rename Espresso", exact: true }),
@@ -1179,7 +1179,11 @@ test.describe("brew methods", () => {
         brewDate: "2026-11-01",
       },
     ]);
-    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+    const { dialog, host, step, scroller } = await openRenameStep(
+      page,
+      m,
+      `${m} V2`,
+    );
 
     await expect(step.locator("h2")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -1212,7 +1216,7 @@ test.describe("brew methods", () => {
       ],
     );
     try {
-      const { dialog, host, step } = await openRenameStep(
+      const { dialog, host, step, scroller } = await openRenameStep(
         page,
         oldName,
         newName,
@@ -1223,7 +1227,7 @@ test.describe("brew methods", () => {
       const name = row.locator(".rb-info strong");
       const line = row.locator(".rb-info span");
       const list = step.locator(".rb-list");
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
 
       await expect(title).toHaveText(`Rename “${oldName}” to “${newName}”?`);
       await expect(name).toHaveText(brewName);
@@ -1382,6 +1386,7 @@ test.describe("brew methods", () => {
       });
 
       if (phone) {
+        await waitForSheetSettled(page);
         await expect(title).toBeFocused();
         expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
           true,

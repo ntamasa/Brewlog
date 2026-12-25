@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export function uniqueName(prefix: string): string {
   return `${prefix} ${Date.now().toString(36)}`;
@@ -6,16 +6,67 @@ export function uniqueName(prefix: string): string {
 
 export const LONG_NAME = "ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs";
 
+export function methodsContainer(page: Page): Locator {
+  return page.locator(
+    page.viewportSize()!.width < 768
+      ? "mat-bottom-sheet-container"
+      : "mat-dialog-container",
+  );
+}
+
+// below 768 px the methods sheet slides up: wait until its open animation has ended
+export async function waitForSheetSettled(page: Page): Promise<void> {
+  if (page.viewportSize()!.width >= 768) return;
+  await page.waitForFunction(async () => {
+    const el = document.querySelector<HTMLElement>(
+      "mat-bottom-sheet-container",
+    );
+    if (!el) return false;
+    const root = el.closest<HTMLElement>(".cdk-overlay-pane") ?? el;
+    for (;;) {
+      await Promise.all(
+        root
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+      const frame = async () => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+        return {
+          animations: root.getAnimations({ subtree: true }).length,
+          rect: el.getBoundingClientRect(),
+        };
+      };
+      const first = await frame();
+      const second = await frame();
+      if (
+        first.animations === 0 &&
+        second.animations === 0 &&
+        first.rect.top === second.rect.top &&
+        first.rect.height === second.rect.height
+      ) {
+        return true;
+      }
+    }
+  });
+}
+
 export async function openMethodsDialog(page: Page) {
   await page.goto("/journal");
   await expect(page.getByRole("heading", { name: "Your brews" })).toBeVisible();
   await page.getByRole("button", { name: "Manage methods" }).click();
-  const dialog = page.locator("mat-dialog-container");
+  const dialog = methodsContainer(page);
   await expect(dialog.locator("li.m-row", { hasText: "Other" })).toBeVisible();
+  await waitForSheetSettled(page);
   return {
     dialog,
     host: dialog.locator("app-methods-dialog"),
     title: dialog.getByRole("heading", { name: "Brew methods" }),
+    scroller:
+      page.viewportSize()!.width < 768
+        ? dialog
+        : dialog.locator(".mat-mdc-dialog-surface"),
   };
 }
 
@@ -51,7 +102,7 @@ export async function openRenameStep(
   methodName: string,
   newName: string,
 ) {
-  const { dialog, host } = await openMethodsDialog(page);
+  const { dialog, host, scroller } = await openMethodsDialog(page);
   await dialog
     .getByRole("button", { name: `Rename ${methodName}`, exact: true })
     .click();
@@ -59,7 +110,7 @@ export async function openRenameStep(
   await dialog.locator("#rename").press("Enter");
   const step = host.locator("app-rename-step");
   await expect(step).toBeVisible();
-  return { dialog, host, step };
+  return { dialog, host, step, scroller };
 }
 
 export async function ensureLongNameMethod(page: Page): Promise<number> {

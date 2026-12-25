@@ -17,8 +17,8 @@ test.describe("brew methods with classic scrollbars", () => {
         width: page.viewportSize()!.width,
         height: 600,
       });
-      const { dialog, host } = await openMethodsDialog(page);
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const { dialog, host, scroller } = await openMethodsDialog(page);
+      const surface = scroller;
       const longPencil = dialog.getByRole("button", {
         name: "Rename " + LONG_NAME,
         exact: true,
