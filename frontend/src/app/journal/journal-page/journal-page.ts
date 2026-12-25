@@ -247,6 +247,7 @@ export class JournalPage implements OnInit {
       .open<BrewDeleteDialog, { brew: Brew }, BrewDeleteResult | false>(BrewDeleteDialog, {
         data: { brew },
         width: '480px',
+        maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
         role: 'alertdialog',
         ariaModal: true,
