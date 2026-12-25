@@ -193,6 +193,7 @@ h2[tabindex='-1']:focus-visible {
   margin-top: var(--spacing-lg);
   padding: var(--spacing-md);
   background: var(--color-error-soft);
+  font-size: var(--text-body-sm);
 }
 
 .banner-error .icon {
