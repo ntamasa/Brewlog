@@ -5061,6 +5061,37 @@
       ],
       "blockedBy": [
         "S30.6"
+      ],
+      "done": true
+    },
+    {
+      "id": "S30.8",
+      "type": "subtask",
+      "key": "BREW-248",
+      "parent": "S30",
+      "summary": "Fix: Filter & sort at most 90% high with a fixed head and foot, named, modal, and its Roast fitting at 320 px",
+      "description": [
+        {
+          "file": "tickets/S30.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.7"
+      ]
+    },
+    {
+      "id": "S30.9",
+      "type": "subtask",
+      "key": "BREW-249",
+      "parent": "S30",
+      "summary": "Fix: Delete dialog at most the viewport height minus 64 px, so its buttons stay reachable on small phones",
+      "description": [
+        {
+          "file": "tickets/S30.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.8"
       ]
     },
     {
