@@ -161,6 +161,27 @@ function escapeOnBody(): void {
   escapeOn(document.body);
 }
 
+// an Esc key press on `target`, with keyCode 27 too: Material reads keyCode, which the KeyboardEvent
+// constructor doesn't set from key, so escapeOn() and escapeOnBody() don't close a Material overlay
+function pressEscapeOn(target: HTMLElement): void {
+  const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'keyCode', { value: 27 });
+  target.dispatchEvent(event);
+}
+
+// closes the open overlay the way the tests name: Esc on the focused control, Esc with focus
+// on <body>, or a click on the backdrop
+function closeBy(way: 'escape' | 'body' | 'backdrop'): void {
+  if (way === 'backdrop') {
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+  } else if (way === 'body') {
+    (document.activeElement as HTMLElement).blur();
+    pressEscapeOn(document.body);
+  } else {
+    pressEscapeOn(document.activeElement as HTMLElement);
+  }
+}
+
 function buttonWithText(element: HTMLElement, text: string): HTMLButtonElement {
   const found = Array.from<HTMLButtonElement>(element.querySelectorAll('button')).find(
     (b) => b.textContent.trim() === text,
@@ -3693,6 +3714,24 @@ describe('JournalPage on phone', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
     expect(document.activeElement?.id).not.toBe('s-method');
   });
+
+  it.each(['escape', 'body', 'backdrop'] as const)(
+    'closes Filter & sort by %s, with nothing sent (R67)',
+    async (way) => {
+      const harness = await openPhoneJournal();
+      filtersButton(harness.fixture.nativeElement).click();
+      harness.fixture.detectChanges();
+      await harness.fixture.whenStable();
+      await vi.waitFor(() => expect(document.activeElement).toBe(sheetClose()));
+
+      closeBy(way);
+
+      await vi.waitFor(() =>
+        expect(document.querySelector('mat-bottom-sheet-container')).toBeNull(),
+      );
+      http.expectNone((request) => request.url.startsWith('/api/'));
+    },
+  );
 });
 
 // BREW-60: the "Brew methods" dialog opened from the journal
@@ -5228,6 +5267,53 @@ describe('JournalPage: the brew detail in a bottom sheet on phone (R42, R47, R26
     http.expectNone('/api/brews?sort=NEWEST&page=1');
     http.expectNone('/api/brews/7');
   });
+
+  it.each(['escape', 'body', 'backdrop'] as const)(
+    'closes the detail sheet by %s, with focus back on the card name button and nothing sent (R26, R47, R67)',
+    async (way) => {
+      const { element } = await openJournalPage(http, listWithSaved());
+      const name = buttonWithText(element, 'Kenyan Morning');
+      name.focus();
+      name.click();
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(
+          detailSheet()!.querySelector('button[aria-label="Close"]'),
+        ),
+      );
+
+      closeBy(way);
+
+      await vi.waitFor(() => expect(detailSheet()).toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(name));
+      expect(document.querySelector('app-brew-form')).toBeNull();
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      http.expectNone((request) => request.url.startsWith('/api/'));
+    },
+  );
+
+  it.each(['escape', 'body', 'backdrop'] as const)(
+    'closes "Delete this brew?" from the detail by %s, with focus back on the card name button and nothing sent (R55, R67)',
+    async (way) => {
+      const { element } = await openJournalPage(http, listWithSaved());
+      buttonWithText(element, 'Kenyan Morning').click();
+      await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+      buttonWithText(detailSheet()!, 'Delete').click();
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+      const keep = buttonWithText(
+        document.querySelector<HTMLElement>('mat-dialog-container')!,
+        'Keep brew',
+      );
+      await vi.waitFor(() => expect(document.activeElement).toBe(keep));
+
+      closeBy(way);
+
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(buttonWithText(element, 'Kenyan Morning')),
+      );
+      http.expectNone((request) => request.url.startsWith('/api/'));
+    },
+  );
 });
 
 describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', () => {

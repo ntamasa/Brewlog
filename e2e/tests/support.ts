@@ -165,15 +165,19 @@ export async function expectStacked(
   }
 }
 
-// every line of the element's text starts at the same top
+// everything in the element, its text and a spinner before it, sits on one line
 export async function expectOneLine(locator: Locator): Promise<void> {
-  const tops = await locator.evaluate((el) => {
+  const rects = await locator.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
-    return Array.from(range.getClientRects()).map((rect) =>
-      Math.round(rect.top),
-    );
+    return Array.from(range.getClientRects()).map(({ top, bottom }) => ({
+      top,
+      bottom,
+    }));
   });
-  expect(tops.length).toBeGreaterThan(0);
-  expect(new Set(tops).size).toBe(1);
+  expect(rects.length).toBeGreaterThan(0);
+  // a second line starts below the first one's bottom
+  expect(Math.max(...rects.map((rect) => rect.top))).toBeLessThan(
+    Math.min(...rects.map((rect) => rect.bottom)),
+  );
 }

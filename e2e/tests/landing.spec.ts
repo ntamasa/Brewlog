@@ -126,4 +126,26 @@ test.describe('landing page', () => {
 
     expect((await ringOf(howItWorks)).content).toBe('none');
   });
+
+  test('keeps the hero buttons side by side on phone (R68)', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'R68 is specified for phones');
+    await page.goto('/');
+    const openJournal = page.locator('.hero .ctas a', { hasText: 'Open my journal' });
+    const howItWorks = page.locator('.hero .ctas a', { hasText: 'How it works' });
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect
+        .poll(async () => {
+          const [a, b] = await Promise.all([openJournal.boundingBox(), howItWorks.boundingBox()]);
+          if (!a || !b) return false;
+          return (
+            Math.abs(a.y - b.y) <= 1 &&
+            a.x + a.width <= b.x &&
+            b.x + b.width <= width
+          );
+        })
+        .toBe(true);
+    }
+  });
 });

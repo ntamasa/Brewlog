@@ -58,6 +58,62 @@ async function openFormFromJournal(
   return formPanel(page, phone);
 }
 
+// a brew saved, then its edit form opened from the journal card's menu; every PATCH and POST
+// to /api/brews waits until release() is called
+async function openHeldEditForm(
+  page: Page,
+  name: string,
+): Promise<{ panel: Locator; id: number; release: () => void }> {
+  const methods: { id: number; name: string }[] = await (
+    await page.request.get("/api/methods")
+  ).json();
+  const otherId = methods.find((method) => method.name === "Other")?.id;
+  expect(otherId).toBeDefined();
+  const seeded = await page.request.post("/api/brews", {
+    data: {
+      name,
+      beanName: "AA Kiambu",
+      origin: "Kenya",
+      methodId: otherId,
+      roast: "LIGHT",
+      rating: 5,
+      brewDate: "2026-10-25",
+      notes: null,
+    },
+  });
+  expect(seeded.status()).toBe(201);
+  const id = ((await seeded.json()) as { id: number }).id;
+
+  let waiting: (() => void)[] = [];
+  await page.route(/\/api\/brews(\/\d+)?$/, async (route) => {
+    if (!["PATCH", "POST"].includes(route.request().method()))
+      return route.continue();
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    await route.continue();
+  });
+  const release = () => {
+    waiting.forEach((resolve) => resolve());
+    waiting = [];
+  };
+
+  await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+  await page.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Edit brew" }).click();
+  await expectFormOpen(page, true);
+  return { panel: formPanel(page, true), id, release };
+}
+
+// the buttons stacked at 390 px, again at 320 px, and back at 390 px
+async function stackedAtBothWidths(
+  page: Page,
+  buttons: Locator[],
+): Promise<void> {
+  await expectStacked(page, buttons);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expectStacked(page, buttons);
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 test.describe("brew form", () => {
   test("logs a brew from the journal and keeps it after a backend restart", async ({
     page,
@@ -791,6 +847,66 @@ test.describe("brew form", () => {
       await page.setViewportSize({ width: 390, height: 844 });
     }
     expect(posts).toEqual([]);
+  });
+
+  test("stacks Save changes, then Saving…, above Cancel at full width on phone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const name = uniqueName("Stack edit");
+    const { panel, release } = await openHeldEditForm(page, name);
+    const save = () =>
+      panel.getByRole("button", { name: "Save changes", exact: true });
+    const saving = () =>
+      panel.getByRole("button", { name: "Saving…", exact: true });
+    const cancel = () =>
+      panel.getByRole("button", { name: "Cancel", exact: true });
+
+    await stackedAtBothWidths(page, [save(), cancel()]);
+    await panel.getByLabel("Origin", { exact: true }).fill("Kenya Nyeri");
+    await save().click();
+    await expect(saving()).toHaveAttribute("aria-busy", "true");
+    await stackedAtBothWidths(page, [saving(), cancel()]);
+
+    release();
+    await expectFormClosed(page, true);
+    await expect(
+      page.getByText(`“${name}” saved to your journal`),
+    ).toBeVisible();
+  });
+
+  test("stacks Save as new brew, then Saving…, above Close at full width on phone once the brew is gone", async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name));
+    const name = uniqueName("Stack gone");
+    const { panel, id, release } = await openHeldEditForm(page, name);
+    const save = () =>
+      panel.getByRole("button", { name: "Save changes", exact: true });
+    const saveAsNew = () =>
+      panel.getByRole("button", { name: "Save as new brew", exact: true });
+    const saving = () =>
+      panel.getByRole("button", { name: "Saving…", exact: true });
+    const close = () =>
+      panel.getByRole("button", { name: "Close", exact: true });
+
+    await panel.getByLabel("Origin", { exact: true }).fill("Kenya Nyeri");
+    await save().click();
+    const deleted = await page.request.delete(`/api/brews/${id}`);
+    expect(deleted.status()).toBe(204);
+    release();
+    await expect(panel).toContainText("This brew no longer exists");
+
+    await stackedAtBothWidths(page, [saveAsNew(), close()]);
+    await saveAsNew().click();
+    await expect(saving()).toHaveAttribute("aria-busy", "true");
+    await stackedAtBothWidths(page, [saving(), close()]);
+
+    release();
+    await expectFormClosed(page, true);
+    await expect(
+      page.getByText(`“${name}” saved to your journal`),
+    ).toBeVisible();
   });
 
   test("stacks the discard prompt on phone: question on its own row, Discard above Keep editing, then Discard closes", async ({
