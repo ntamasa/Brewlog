@@ -84,6 +84,8 @@ export class JournalPage implements OnInit {
   private readonly sheetOrDialog = inject(SheetOrDialog);
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
+  // the form's close animation is running: a new form may replace it
+  private formClosing = false;
   private readonly focusPending = signal(false);
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -157,17 +159,28 @@ export class JournalPage implements OnInit {
   }
 
   protected openCreate(event: Event): void {
-    if (this.methodStore.status() === 'idle') this.methodStore.load();
-    this.focusReturn = { kind: 'create', opener: event.currentTarget as HTMLElement };
-    this.createForm('create', null);
-    this.hostForm();
+    this.openForm({ kind: 'create', opener: event.currentTarget as HTMLElement }, null);
   }
 
   protected openEdit(brew: Brew, via: 'menu' | 'detail'): void {
+    this.openForm({ kind: 'edit', brewId: brew.id, via }, brew);
+  }
+
+  // one form at a time: nothing happens while one opens or is open; one that is closing goes first
+  private openForm(focusReturn: FocusReturn, brew: Brew | null): void {
+    if (this.formRef && !this.formClosing) return;
+    this.dropForm();
     if (this.methodStore.status() === 'idle') this.methodStore.load();
-    this.focusReturn = { kind: 'edit', brewId: brew.id, via };
-    this.createForm('edit', brew);
+    this.focusReturn = focusReturn;
+    this.createForm(brew ? 'edit' : 'create', brew);
     this.hostForm();
+  }
+
+  private dropForm(): void {
+    this.formSlot().detach();
+    this.formRef?.destroy();
+    this.formRef = null;
+    this.formClosing = false;
   }
 
   private createForm(mode: 'create' | 'edit', brew: Brew | null): void {
@@ -238,12 +251,15 @@ export class JournalPage implements OnInit {
   }
 
   private closeForm(): void {
+    const ref = this.formRef;
+    if (!ref || this.formClosing) return;
+    this.formClosing = true;
+    // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
     void this.sidenav()
       .close()
       .then(() => {
-        this.formSlot().detach();
-        this.formRef?.destroy();
-        this.formRef = null;
+        if (ref !== this.formRef) return; // another form was opened meanwhile
+        this.dropForm();
         this.focusPending.set(true);
       });
   }
@@ -305,6 +321,7 @@ export class JournalPage implements OnInit {
   }
 
   protected openMethods(): void {
+    if (this.methodsRef) return;
     this.methodsRef = createComponent(MethodsDialog, {
       environmentInjector: this.environmentInjector,
       elementInjector: Injector.create({
