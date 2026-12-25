@@ -23,18 +23,21 @@ export async function waitForSheetSettled(page: Page): Promise<void> {
     );
     if (!el) return false;
     const root = el.closest<HTMLElement>(".cdk-overlay-pane") ?? el;
+    // finished animations with fill "forwards" stay listed, so only running ones count
+    const running = () =>
+      root
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === "running");
     for (;;) {
       await Promise.all(
-        root
-          .getAnimations({ subtree: true })
-          .map((animation) => animation.finished.catch(() => undefined)),
+        running().map((animation) => animation.finished.catch(() => undefined)),
       );
       const frame = async () => {
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => resolve()),
         );
         return {
-          animations: root.getAnimations({ subtree: true }).length,
+          animations: running().length,
           rect: el.getBoundingClientRect(),
         };
       };
