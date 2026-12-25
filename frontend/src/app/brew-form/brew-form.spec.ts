@@ -82,6 +82,12 @@ const VALID_BODY = {
   notes: null,
 };
 
+// the form reads its methods from MethodStore: load them and answer the GET
+function seedMethods(list: BrewMethod[] = METHODS): void {
+  TestBed.inject(MethodStore).load();
+  TestBed.inject(HttpTestingController).expectOne('/api/methods').flush(list);
+}
+
 describe('BrewForm', () => {
   let fixture: ComponentFixture<BrewForm>;
   let form: BrewForm;
@@ -92,8 +98,8 @@ describe('BrewForm', () => {
   let closed: Mock;
 
   function mount(): void {
+    seedMethods();
     fixture = TestBed.createComponent(BrewForm);
-    fixture.componentRef.setInput('methods', METHODS);
     form = fixture.componentInstance;
     saved = vi.fn();
     closed = vi.fn();
@@ -1503,31 +1509,68 @@ describe('BrewForm', () => {
     });
   });
 
-  describe('quick-add', () => {
-    let methodStore: InstanceType<typeof MethodStore>;
+  describe('methods from MethodStore (R40)', () => {
+    // the rows of the opened method select: the options without the class add
+    async function methodRows(): Promise<string[]> {
+      const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await select.open();
+      const rows: string[] = [];
+      for (const option of await select.getOptions()) {
+        if (!(await (await option.host()).hasClass('add'))) rows.push(await option.getText());
+      }
+      return rows;
+    }
 
-    function syncMethods(): void {
-      fixture.componentRef.setInput('methods', methodStore.methods());
+    it('a reloaded list reaches the open form: its method rows are the reloaded ones, and Moka Pot stays selected (R40)', async () => {
+      const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await select.clickOptions({ text: 'Moka Pot' });
+      seedMethods([...METHODS.slice(0, 6), method(7, 'Chemex', 'pour-over'), METHODS[6]]);
       fixture.detectChanges();
-    }
 
-    function seedMethods(list: BrewMethod[] = METHODS): void {
-      methodStore = TestBed.inject(MethodStore);
-      methodStore.load();
-      http.expectOne('/api/methods').flush(list);
-      syncMethods();
-    }
+      expect(await methodRows()).toEqual([
+        'AeroPress',
+        'Chemex',
+        'Cold Brew',
+        'Espresso',
+        'French Press',
+        'Moka Pot',
+        'Pour Over',
+        'Other',
+      ]);
+      expect(await select.getValueText()).toBe('Moka Pot');
+    });
 
+    it('when the reload answers 503, the open form keeps its method rows and Moka Pot stays selected (R40)', async () => {
+      const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+      await select.clickOptions({ text: 'Moka Pot' });
+      TestBed.inject(MethodStore).load();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/methods')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      fixture.detectChanges();
+
+      expect(await methodRows()).toEqual([
+        'AeroPress',
+        'Cold Brew',
+        'Espresso',
+        'French Press',
+        'Moka Pot',
+        'Pour Over',
+        'Other',
+      ]);
+      expect(await select.getValueText()).toBe('Moka Pot');
+    });
+  });
+
+  describe('quick-add', () => {
     // every test answers POST /api/methods through this
     async function answerMethodPost(body: object | null, status: number): Promise<void> {
       const request = http.expectOne(POST_METHOD);
       if (status === 0) request.error(new ProgressEvent('error'));
       else request.flush(body, { status, statusText: String(status) });
-      syncMethods();
+      fixture.detectChanges();
       await fixture.whenStable();
     }
-
-    beforeEach(() => seedMethods());
 
     async function chooseAddNew(): Promise<void> {
       await (
@@ -1570,7 +1613,7 @@ describe('BrewForm', () => {
       const request = http.expectOne(POST_METHOD);
       expect(request.request.body).toEqual({ name: 'Chemex' });
       request.flush(CHEMEX, { status: 201, statusText: 'Created' });
-      syncMethods();
+      fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1685,6 +1728,7 @@ describe('BrewForm', () => {
 
     it('a DUPLICATE for a name the local list lacks shows "“pour over” already exists."', async () => {
       seedMethods(METHODS.filter((m) => m.id !== 2));
+      fixture.detectChanges();
       await chooseAddNew();
       await typeNew('pour over');
       await (await addButton()).click();
@@ -2071,7 +2115,6 @@ const KENYAN_RATED_FOUR: Brew = { ...KENYAN, rating: 4 };
     <app-brew-form
       mode="edit"
       [brew]="brew"
-      [methods]="methods"
       (saved)="saved($event)"
       (closed)="closed()"
       (stale)="stale()"
@@ -2080,7 +2123,6 @@ const KENYAN_RATED_FOUR: Brew = { ...KENYAN, rating: 4 };
 })
 class EditHost {
   readonly brew = KENYAN;
-  readonly methods = METHODS;
   readonly saved = vi.fn();
   readonly closed = vi.fn();
   readonly stale = vi.fn();
@@ -2107,6 +2149,7 @@ describe('BrewForm in edit mode', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    seedMethods();
     fixture = TestBed.createComponent(EditHost);
     host = fixture.componentInstance;
     fixture.detectChanges();
