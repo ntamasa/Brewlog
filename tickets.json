@@ -5077,7 +5077,8 @@
       ],
       "blockedBy": [
         "S30.7"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.9",
@@ -5092,6 +5093,37 @@
       ],
       "blockedBy": [
         "S30.8"
+      ],
+      "done": true
+    },
+    {
+      "id": "S30.10",
+      "type": "subtask",
+      "key": "BREW-250",
+      "parent": "S30",
+      "summary": "Fix: Quick-add box and inline delete buttons fit the phone sheets at 320 px",
+      "description": [
+        {
+          "file": "tickets/S30.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.9"
+      ]
+    },
+    {
+      "id": "S30.11",
+      "type": "subtask",
+      "key": "BREW-251",
+      "parent": "S30",
+      "summary": "Fix: Tests for every stacked form foot, the hero buttons and closing the phone overlays by Esc and backdrop",
+      "description": [
+        {
+          "file": "tickets/S30.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.10"
       ]
     },
     {
