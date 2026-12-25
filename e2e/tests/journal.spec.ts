@@ -45,6 +45,18 @@ async function dialogOpened(dialog: Locator): Promise<void> {
     .toBe(0);
 }
 
+// the element's box; fails the test when it has none (not rendered, or hidden)
+async function boxOf(locator: Locator): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element has no box");
+  return box;
+}
+
 test.describe("journal search", () => {
   test("searches brews by name from the toolbar and shows the matches and the chip", async ({
     page,
@@ -887,6 +899,124 @@ test.describe("journal delete brew", () => {
     expect(Math.abs(titleBox!.x - textBox!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(titleBox!.height - 34.5)).toBeLessThanOrEqual(1);
   });
+
+  // a 98-character brew name (B4 allows 100), so the delete dialog is taller than a small phone
+  const LONG_DELETE_NAME =
+    "Sunday morning washed Ethiopian pour over with the new grinder and the very slow gooseneck";
+
+  async function openDeleteDialogAt(
+    page: Page,
+    name: string,
+    width: number,
+    height: number,
+  ): Promise<Locator> {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await dialogOpened(dialog);
+    return dialog;
+  }
+
+  test("caps the delete dialog at 320 × 568 minus 64 px and scrolls its content to the buttons", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(LONG_DELETE_NAME);
+    await createBrew(page, name);
+    const dialog = await openDeleteDialogAt(page, name, 320, 568);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(dialog)).height - 504))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(async () => Math.abs((await boxOf(dialog)).y - 32))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(() => surface.evaluate((el) => el.scrollHeight > el.clientHeight))
+      .toBe(true);
+
+    const title = dialog.getByText("Delete this brew?", { exact: true });
+    await title.scrollIntoViewIfNeeded();
+    const titleBox = await boxOf(title);
+    expect(titleBox.y).toBeGreaterThanOrEqual(0);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(568);
+
+    await dialog
+      .getByRole("button", { name: "Delete brew" })
+      .click({ timeout: 5000 });
+    await expect(page.getByText("Brew deleted")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("keeps the delete dialog at 375 × 667 minus 64 px after a failed delete, and Keep brew reachable", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(LONG_DELETE_NAME);
+    await createBrew(page, name);
+    await page.route("**/api/brews/*", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      await route.fulfill({ status: 503 });
+    });
+    const dialog = await openDeleteDialogAt(page, name, 375, 667);
+
+    await dialog.getByRole("button", { name: "Delete brew" }).click();
+    await expect(dialog.getByText("Couldn’t delete this brew")).toBeVisible();
+    await expect
+      .poll(async () => Math.abs((await boxOf(dialog)).height - 603))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(async () => Math.abs((await boxOf(dialog)).y - 32))
+      .toBeLessThanOrEqual(1);
+
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+    await keep.scrollIntoViewIfNeeded();
+    const keepBox = await boxOf(keep);
+    const dialogBox = await boxOf(dialog);
+    expect(keepBox.x).toBeGreaterThanOrEqual(dialogBox.x);
+    expect(keepBox.x + keepBox.width).toBeLessThanOrEqual(
+      dialogBox.x + dialogBox.width,
+    );
+    expect(keepBox.y).toBeGreaterThanOrEqual(dialogBox.y);
+    expect(keepBox.y + keepBox.height).toBeLessThanOrEqual(
+      dialogBox.y + dialogBox.height,
+    );
+
+    await keep.click({ timeout: 5000 });
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.locator("app-brew-card").filter({ hasText: name }),
+    ).toHaveCount(1);
+  });
+
+  test("leaves a short delete dialog unstretched, unscrolled and centred on both projects", async ({
+    page,
+  }) => {
+    const name = uniqueName("Short");
+    await createBrew(page, name);
+    const viewport = page.viewportSize()!;
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.locator("mat-dialog-container");
+    await dialogOpened(dialog);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    await expect
+      .poll(() => surface.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+    const box = await boxOf(dialog);
+    expect(box.height).toBeLessThan(viewport.height - 64);
+    await expect
+      .poll(async () => {
+        const current = await boxOf(dialog);
+        return Math.abs(current.y - (viewport.height - current.height) / 2);
+      })
+      .toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe("journal filter sheet on phone", () => {
@@ -1215,17 +1345,6 @@ test.describe("journal filter sheet on phone", () => {
     const sheet = page.locator("mat-bottom-sheet-container");
     await sheetOpened(sheet);
     return sheet;
-  }
-
-  async function boxOf(locator: Locator): Promise<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }> {
-    const box = await locator.boundingBox();
-    if (!box) throw new Error("the element has no box");
-    return box;
   }
 
   test("fits Filter & sort at 320 × 640 and 375 × 667 with × Close filters, Show and Clear all on screen", async ({
