@@ -4765,7 +4765,8 @@
       ],
       "blockedBy": [
         "S22.12"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.14",
@@ -4780,6 +4781,52 @@
       ],
       "blockedBy": [
         "S22.13"
+      ],
+      "done": true
+    },
+    {
+      "id": "S22.15",
+      "type": "subtask",
+      "key": "BREW-237",
+      "parent": "S22",
+      "summary": "Fix: test that methods reopened while closing stay open; phone cap test renamed; constructor comment corrected",
+      "description": [
+        {
+          "file": "tickets/S22.15.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.14"
+      ]
+    },
+    {
+      "id": "S22.16",
+      "type": "subtask",
+      "key": "BREW-238",
+      "parent": "S22",
+      "summary": "Fix: the methods dialog and phone sheet have the accessible name \"Brew methods\"",
+      "description": [
+        {
+          "file": "tickets/S22.16.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.15"
+      ]
+    },
+    {
+      "id": "S22.17",
+      "type": "subtask",
+      "key": "BREW-239",
+      "parent": "S22",
+      "summary": "Fix: phone methods sheet with \"Done\" full width and × in the corner",
+      "description": [
+        {
+          "file": "tickets/S22.17.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.16"
       ]
     },
     {
