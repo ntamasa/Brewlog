@@ -55,6 +55,8 @@ export class SheetOrDialog {
         data: config.data,
         ariaLabel: config.ariaLabel,
         ...openDefaults(config),
+        ariaModal: true,
+        backdropClass: 'brewlog-backdrop',
         panelClass: config.panelClass ? ['brewlog-sheet', config.panelClass] : ['brewlog-sheet'],
       });
       return {
@@ -82,6 +84,7 @@ export class SheetOrDialog {
       maxWidth: '100vw',
       maxHeight: '90vh',
       position: { bottom: '0' },
+      ariaModal: true,
       panelClass: 'brewlog-sheet-dialog',
     });
   }

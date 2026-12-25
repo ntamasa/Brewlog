@@ -371,6 +371,12 @@ html {
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   font: inherit;
   letter-spacing: inherit;
+  box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+// the sheets' backdrop is the design's espresso at 50%, not Material's black
+.brewlog-backdrop {
+  background: var(--color-backdrop);
 }
 
 // the brew form sheet is 90% of the viewport high (R42)

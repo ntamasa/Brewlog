@@ -209,6 +209,9 @@ export class JournalPage implements OnInit {
     if (this.viewport.isPhone()) {
       const sheet = this.bottomSheet.open(OverlayOutlet, {
         data: { view: ref.hostView },
+        ariaLabel: ref.instance.mode() === 'edit' ? 'Edit brew' : 'Log a brew',
+        ariaModal: true,
+        backdropClass: 'brewlog-backdrop',
         autoFocus: '[cdkFocusInitial]',
         disableClose: true,
         restoreFocus: false,
@@ -339,6 +342,7 @@ export class JournalPage implements OnInit {
     this.sheetOrDialog
       .open<BrewDetailDialog, BrewDetailResult | undefined>(BrewDetailDialog, {
         data: { brew },
+        ariaLabel: brew.name,
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
