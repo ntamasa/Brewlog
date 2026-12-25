@@ -4207,3 +4207,207 @@ describe('JournalPage: the brew form on phone, opened twice (R53)', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(fab));
   });
 });
+
+const desktopBreakpoints = {
+  observe: () => of({ matches: false, breakpoints: { '(max-width: 767.98px)': false } }),
+  isMatched: () => false,
+};
+
+function configureOverlayTest(breakpoints: unknown): HttpTestingController {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideAppInitializer(registerIcons),
+      provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+      { provide: MAT_DATE_LOCALE, useValue: enGB },
+      { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      { provide: Toaster, useValue: { show: vi.fn() } },
+      { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      { provide: BreakpointObserver, useValue: breakpoints },
+    ],
+  });
+  return TestBed.inject(HttpTestingController);
+}
+
+// the methods dialog's container (Material's mat-dialog-container), or null
+function methodsContainer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('mat-dialog-container');
+}
+
+function brewFormName(): string {
+  return document.querySelector<HTMLInputElement>('app-brew-form #name')!.value;
+}
+
+// the journal with its methods answered, then the create form with Brew name "Sunday Moka"
+// and "Moka Pot" selected: from the FAB on phone, from "Add brew" on desktop
+async function openJournalForm(
+  http: HttpTestingController,
+  phone: boolean,
+): Promise<RouterTestingHarness> {
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl('/journal', JournalPage);
+  http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+  TestBed.flushEffects();
+  await harness.fixture.whenStable();
+  http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+  await harness.fixture.whenStable();
+  const element: HTMLElement = harness.fixture.nativeElement;
+  if (phone) {
+    showFab(element).click();
+  } else {
+    buttonWithText(element, 'Add brew').click();
+  }
+  await harness.fixture.whenStable();
+  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  await (await field(loader, '#name')).setValue('Sunday Moka');
+  await (
+    await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+  ).clickOptions({ text: 'Moka Pot' });
+  await harness.fixture.whenStable();
+  return harness;
+}
+
+// "Manage methods…" picked in the form's method list; the dialog's own GET answered
+async function chooseManageMethods(
+  http: HttpTestingController,
+  harness: RouterTestingHarness,
+): Promise<void> {
+  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  await (
+    await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+  ).clickOptions({ text: 'Manage methods…' });
+  http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+  await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+  await harness.fixture.whenStable();
+}
+
+async function methodValue(harness: RouterTestingHarness): Promise<string> {
+  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  return (
+    await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+  ).getValueText();
+}
+
+describe('JournalPage: the methods over the brew form on phone (R65, R47, R56)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    http = configureOverlayTest(phoneBreakpoints);
+  });
+
+  it('"Manage methods…" from the form opens the methods in a mat-dialog-container with the pane class brewlog-sheet-dialog, and no bottom sheet exists (R65)', async () => {
+    const harness = await openJournalForm(http, true);
+
+    await chooseManageMethods(http, harness);
+
+    const container = methodsContainer()!;
+    expect(container.closest('.cdk-overlay-pane')!.classList).toContain('brewlog-sheet-dialog');
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    expect(container.getAttribute('aria-label')).toBe('Brew methods');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector('button[aria-label="Close"]')),
+    );
+    expect(brewFormName()).toBe('Sunday Moka');
+  });
+
+  it('"Done" closes the methods, sends both GETs, and the form stays open with its values (R65)', async () => {
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+
+    expect(http.match((request) => request.url === '/api/methods')).toHaveLength(1);
+    expect(http.match((request) => request.url.startsWith('/api/brews'))).toHaveLength(1);
+    expect(brewFormName()).toBe('Sunday Moka');
+    expect(await methodValue(harness)).toBe('Moka Pot');
+  });
+
+  it('Esc dispatched on the methods container itself closes the methods, sends both GETs and keeps the form (R65)', async () => {
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+
+    escapeOn(methodsContainer()!);
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+
+    expect(http.match((request) => request.url === '/api/methods')).toHaveLength(1);
+    expect(http.match((request) => request.url.startsWith('/api/brews'))).toHaveLength(1);
+    expect(brewFormName()).toBe('Sunday Moka');
+  });
+
+  it('while the add POST is in flight, Esc on the methods container keeps the methods and the form open with no GET, and after the 201 it closes the methods (R56)', async () => {
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+    const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+    await (
+      await loader.getHarness(MatInputHarness.with({ selector: '#new-m' }))
+    ).setValue('Chemex');
+    methodsContainer()!.querySelector<HTMLButtonElement>('[data-field="add"] button')!.click();
+    const post = http.expectOne({ method: 'POST', url: '/api/methods' });
+    await harness.fixture.whenStable();
+
+    escapeOn(methodsContainer()!);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(methodsContainer()).not.toBeNull();
+    expect(http.match((request) => request.method === 'GET')).toHaveLength(0);
+    expect(brewFormName()).toBe('Sunday Moka');
+
+    post.flush(
+      {
+        id: 9,
+        name: 'Chemex',
+        iconKey: 'cup',
+        predefined: false,
+        protected: false,
+        position: null,
+        brewCount: 0,
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    await harness.fixture.whenStable();
+    escapeOn(methodsContainer()!);
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+  });
+
+  it('the header "Manage methods" with no form open opens the methods in a mat-bottom-sheet-container, and no overlay pane has brewlog-sheet-dialog (R42, R65)', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+
+    must(harness.fixture.nativeElement, 'button[aria-label="Manage methods"]').click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('mat-bottom-sheet-container app-methods-dialog'),
+      ).not.toBeNull(),
+    );
+    expect(document.querySelector('.cdk-overlay-pane.brewlog-sheet-dialog')).toBeNull();
+  });
+});
+
+describe('JournalPage: the methods over the brew form on desktop (R65)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    http = configureOverlayTest(desktopBreakpoints);
+  });
+
+  it('"Manage methods…" from the drawer form opens the methods in a mat-dialog-container whose pane has no brewlog-sheet-dialog, and no bottom sheet exists (R65)', async () => {
+    const harness = await openJournalForm(http, false);
+
+    await chooseManageMethods(http, harness);
+
+    const pane = methodsContainer()!.closest('.cdk-overlay-pane')!;
+    expect(pane.classList).not.toContain('brewlog-sheet-dialog');
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+  });
+});

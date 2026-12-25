@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { SheetOrDialog, injectOverlayData, injectOverlayRef } from './sheet-or-dialog';
@@ -227,5 +228,36 @@ describe('SheetOrDialog on phone', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(close));
     expect(container.hasAttribute('aria-label')).toBe(false);
     ref.close('done');
+  });
+});
+
+describe.each([
+  ['desktop', false],
+  ['phone', true],
+])('SheetOrDialog.openOverSheet on %s', (_device, phone) => {
+  beforeEach(() => setup(phone));
+
+  it('always opens a MatDialog, with the sheet-styled panel, full width, 90vh and its data, and never a bottom sheet (R65)', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    const ref = TestBed.inject(SheetOrDialog).openOverSheet<Probe, string>(Probe, {
+      data: { n: 1 },
+    });
+    await vi.waitFor(() => expect(dialogContainer()).not.toBeNull());
+    expect(sheetContainer()).toBeNull();
+    expect(open).toHaveBeenCalledWith(
+      Probe,
+      expect.objectContaining({
+        panelClass: 'brewlog-sheet-dialog',
+        position: { bottom: '0' },
+        width: '100vw',
+        maxWidth: '100vw',
+        maxHeight: '90vh',
+        autoFocus: '[cdkFocusInitial]',
+      }),
+    );
+    expect(ref.componentInstance).toBeInstanceOf(Probe);
+    expect(ref.componentInstance.data.n).toBe(1);
+    ref.close('done');
+    await vi.waitFor(() => expect(dialogContainer()).toBeNull());
   });
 });
