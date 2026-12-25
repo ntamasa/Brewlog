@@ -41,6 +41,7 @@ export class SheetOrDialog {
     if (this.viewport.isPhone()) {
       const ref = this.bottomSheet.open<T, unknown, R>(component, {
         data: config.data,
+        ariaLabel: config.ariaLabel,
         autoFocus,
         disableClose,
         restoreFocus,
@@ -55,6 +56,7 @@ export class SheetOrDialog {
     }
     const ref = this.dialog.open<T, unknown, R>(component, {
       data: config.data,
+      ariaLabel: config.ariaLabel,
       width: config.width,
       maxWidth: config.maxWidth,
       maxHeight: config.maxHeight,

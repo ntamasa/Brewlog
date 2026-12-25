@@ -346,6 +346,7 @@ export class JournalPage implements OnInit {
     if (!ref) return;
     const host = this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
       data: { view: ref.hostView },
+      ariaLabel: 'Brew methods',
       width: '560px',
       maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
       disableClose: true,
