@@ -20,7 +20,7 @@ Regions top to bottom:
    - **Rating** — 5 bean radios, 30px glyphs in 44px targets, filled up to the chosen value; "n of 5" / "Not rated" text beside it.
    - **Date** — input showing "1 Nov 2026" with calendar icon (opens a date picker in which days after today are greyed out and can't be picked); help "Defaults to today. Change it if you’re logging an earlier brew." (create only).
    - **Tasting notes** — textarea (min 120px, 5 rows), label shows "Optional", placeholder "Aroma, acidity, body, finish… and anything you’d change next time." Character counter `body-sm` muted, right-aligned below the textarea ("1,950 / 2,000", tabular figures), shown only once the notes are longer than 1,800 characters; over 2,000 it turns `error` and semibold. Announced politely (`aria-live="polite"`) only when it appears and when it crosses the limit, not on every keystroke.
-3. **Foot** (sticky, hairline above): `button-secondary` "Cancel" + `button-primary` "Add to journal" (create) / "Save changes" (edit). No "Last edited" date. Phone: both buttons equal width. In the brew-gone state: `button-secondary` "Close" + `button-primary` "Save as new brew".
+3. **Foot** (sticky, hairline above): `button-secondary` "Cancel" + `button-primary` "Add to journal" (create) / "Save changes" (edit). No "Last edited" date. Phone: both buttons equal width; in the discard state "Discard changes?" sits on its own full-width row above them. In the brew-gone state: `button-secondary` "Close" + `button-primary` "Save as new brew".
 
 **Length limits** (counted after trimming the ends): brew name, bean name and origin at most 100 characters; tasting notes at most 2000. Typing and pasting are never cut off: an over-long value gets the inline error below.
 
@@ -64,6 +64,7 @@ Regions top to bottom:
 | field-limits | Submit with over-long values or a future date (client- or server-side) | Banner "4 fields need your attention" linking each field; inline errors "Brew name can be at most 100 characters", "Origin can be at most 100 characters", "The date can’t be in the future" (date 2 Nov 2026, today 1 Nov), "Tasting notes can be at most 2000 characters" with the counter "2,046 / 2,000" in error color beside it. "Bean name can be at most 100 characters" uses the same slot (not shown) |
 | method-gone | Save rejected because the chosen method was deleted meanwhile | Method list reloads; the select shows muted "Choose a method" with error border; field error "This method no longer exists. Choose another one."; banner "Couldn’t save your brew" linking to the method field. Other fields keep their values |
 | brew-gone | Saving an edit of a brew that was deleted meanwhile | Title stays "Edit brew"; banner "This brew no longer exists" + "It may have been deleted in another tab. Your changes are still here: save them as a new brew, or close."; fields keep the edited values; foot shows "Close" + primary "Save as new brew". The journal behind refreshes |
+| discard | Cancel / close / Esc / backdrop with changed fields | Form unchanged; foot shows "Discard changes?" with "Keep editing" (secondary) + "Discard" (primary). Desktop: one row, question left. Phone: question on its own row, the two buttons equal width below; no label wraps down to 320px |
 
 ## Interactions
 - Client validation runs on submit, then live per field on blur/change once the field has been touched. Required fields: name, bean, origin, method, roast, rating, date.
@@ -91,3 +92,4 @@ Regions top to bottom:
 - Brew deleted elsewhere while editing: offer "Save as new brew" so the edits aren't lost, plus "Close".
 - Busy and blocked buttons (spec decision): a request in flight disables its own button (busy) and the other sender in the drawer (blocked: the primary and quick-add "Add" block each other), both at 75% in their own colours, never Material grey; the quick-add input is disabled while its request runs.
 - Chosen method deleted elsewhere: inline error on the method field and a reloaded list, instead of silently switching to "Other".
+- Phone discard prompt: the question gets its own row, because sharing one row with two equal-width buttons wraps the labels.

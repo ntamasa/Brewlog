@@ -39,6 +39,7 @@
   .counter.over { color: var(--color-error); font-weight: var(--font-weight-title-md); }
   .notes-meta { display: flex; align-items: flex-start; gap: var(--spacing-sm); }
   .combo-btn .val.empty { color: var(--color-on-surface-muted); }
+  .discard-q { margin-right: auto; align-self: center; }
   .handle-host { display: none; }
 
   @media (max-width: 767px) {
@@ -48,7 +49,9 @@
     .form-panel .drawer-head { padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md) var(--spacing-lg); }
     .form-panel .drawer-body { padding: var(--spacing-lg); }
     .form-panel .drawer-foot { padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg); }
+    .form-panel .drawer-foot { flex-wrap: wrap; }
     .form-panel .drawer-foot .btn { flex: 1; }
+    .discard-q { flex-basis: 100%; margin-right: 0; }
     .drawer-foot .left { display: none; }
     .row-2 { grid-template-columns: 1fr; gap: var(--spacing-lg); }
   }
@@ -209,6 +212,9 @@
   </div>
 
   <div class="drawer-foot">
+    <span class="discard-q" data-states="discard">Discard changes?</span>
+    <button class="btn btn-secondary" type="button" data-states="discard">Keep editing</button>
+    <button class="btn btn-primary" type="button" data-states="discard">Discard</button>
     <a class="btn btn-secondary" href="brews.html" data-states="create edit validation-error duplicate-name server-error method-open add-method add-method-saving saving field-limits method-gone one-error">Cancel</a>
     <a class="btn btn-secondary" href="brews.html" data-states="brew-gone">Close</a>
     <button class="btn btn-primary" type="submit" data-states="create validation-error server-error method-open add-method add-method-saving field-limits method-gone one-error">Add to journal</button>
@@ -223,7 +229,9 @@
     var state = new URLSearchParams(location.search).get('state') || 'create';
     document.documentElement.setAttribute('data-state', state);
     document.querySelectorAll('[data-states]').forEach(function (el) {
-      el.hidden = el.getAttribute('data-states').split(' ').indexOf(state) === -1;
+      // The discard state is the create form with its foot asking before the entry is thrown away.
+      var view = state === 'discard' && !el.closest('.drawer-foot') ? 'create' : state;
+      el.hidden = el.getAttribute('data-states').split(' ').indexOf(view) === -1;
     });
 
     // Per-state data
@@ -239,7 +247,7 @@
       'add-method-saving': { name: 'Huila Sunrise', bean: 'Pink Bourbon', origin: 'Colombia', roast: '', rating: 0, date: '1 Nov 2026', notes: '' },
       'validation-error': { name: '', bean: 'Pink Bourbon', origin: '', roast: 'Light', rating: 0, date: '1 Nov 2026', notes: '' },
       'one-error': { name: 'Huila Sunrise', bean: 'Pink Bourbon', origin: '', roast: 'Light', rating: 4, date: '1 Nov 2026', notes: 'Red grape and panela, silky body.' },
-      'server-error': fresh, saving: fresh,
+      'server-error': fresh, saving: fresh, discard: fresh,
       edit: full,
       'field-limits': { name: 'Kenyan Morning, second bag from the October lot, brewed on the V60 with the new hand grinder at 18 clicks',
         bean: 'Kiambu AA', origin: 'Kiambu County, Central Province, Kenya: Gatundu North smallholder washing station, Ruiru valley',
