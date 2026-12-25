@@ -32,6 +32,7 @@ import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
 import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
 import { SheetOrDialog, SheetOrDialogRef } from '../../core/sheet-or-dialog';
+import { Viewport } from '../../core/viewport';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
@@ -83,6 +84,7 @@ export class JournalPage implements OnInit {
   private methodsHost: SheetOrDialogRef<OverlayOutlet, void> | null = null;
   private methodsEscOff: (() => void) | null = null;
   private readonly sheetOrDialog = inject(SheetOrDialog);
+  private readonly viewport = inject(Viewport);
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   // the form's close animation is running: a new form may replace it
@@ -338,19 +340,28 @@ export class JournalPage implements OnInit {
         parent: this.injector,
       }),
     });
+    this.methodsFrom = this.formRef ? 'form' : 'header';
     this.hostMethods();
   }
 
   private hostMethods(): void {
     const ref = this.methodsRef;
     if (!ref) return;
-    const host = this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
-      data: { view: ref.hostView },
-      ariaLabel: 'Brew methods',
-      width: '560px',
-      maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-      disableClose: true,
-    });
+    // below 768 px over an open form sheet: a sheet-styled dialog, as Material allows one sheet
+    const host =
+      this.viewport.isPhone() && this.formRef !== null
+        ? this.sheetOrDialog.openOverSheet<OverlayOutlet, void>(OverlayOutlet, {
+            data: { view: ref.hostView },
+            ariaLabel: 'Brew methods',
+            disableClose: true,
+          })
+        : this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
+            data: { view: ref.hostView },
+            ariaLabel: 'Brew methods',
+            width: '560px',
+            maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
+            disableClose: true,
+          });
     this.methodsHost = host;
     host.backdropClick().subscribe(() => ref.instance.requestClose());
     this.methodsEscOff = this.listenContainerEscape(ref, 'methods');

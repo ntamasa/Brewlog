@@ -359,6 +359,11 @@ html {
   padding: 0;
 }
 
+// the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet
+.brewlog-sheet-dialog .mat-mdc-dialog-surface {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
 // Material shapes sheets only on wide screens and sets its own body-large text; ours is the body's
 .brewlog-sheet .mat-bottom-sheet-container {
   padding: 0;

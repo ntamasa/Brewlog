@@ -77,9 +77,25 @@ export class SheetOrDialog {
     component: Type<T>,
     config: Omit<SheetOrDialogConfig, 'width' | 'maxWidth' | 'maxHeight'>,
   ): SheetOrDialogRef<T, R> {
-    throw new Error(
-      `BREW-227: not implemented: openOverSheet(${component.name}, ${Object.keys(config).join(', ')})`,
-    );
+    // always a MatDialog, so it can sit over an open bottom sheet (Material allows only one)
+    const ref = this.dialog.open<T, unknown, R>(component, {
+      data: config.data,
+      ariaLabel: config.ariaLabel,
+      width: '100vw',
+      maxWidth: '100vw',
+      maxHeight: '90vh',
+      position: { bottom: '0' },
+      autoFocus: config.autoFocus ?? '[cdkFocusInitial]',
+      disableClose: config.disableClose ?? false,
+      restoreFocus: config.restoreFocus ?? true,
+      panelClass: 'brewlog-sheet-dialog',
+    });
+    return {
+      componentInstance: ref.componentInstance as T,
+      afterClosed: () => ref.afterClosed(),
+      backdropClick: () => ref.backdropClick(),
+      close: (result) => ref.close(result),
+    };
   }
 }
 
