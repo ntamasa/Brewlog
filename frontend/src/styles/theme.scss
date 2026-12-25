@@ -373,6 +373,11 @@ html {
   letter-spacing: inherit;
 }
 
+// the brew form sheet is 90% of the viewport high (R42)
+.brew-form-sheet .mat-bottom-sheet-container {
+  height: 90vh;
+}
+
 .chips-row .mat-mdc-button {
   @include mat.button-overrides(
     (

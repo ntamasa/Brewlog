@@ -78,6 +78,7 @@ export class JournalPage implements OnInit {
   // the brew form is created here and its live view is shown in the drawer (Overlay hosting)
   private formRef: ComponentRef<BrewForm> | null = null;
   private formSheet: MatBottomSheetRef<OverlayOutlet> | null = null;
+  private formEscOff: (() => void) | null = null;
   // the methods dialog, hosted the same way (Overlay hosting)
   private methodsRef: ComponentRef<MethodsDialog> | null = null;
   private methodsFrom: 'header' | 'form' = 'header';
@@ -183,6 +184,7 @@ export class JournalPage implements OnInit {
     this.formSlot().detach();
     this.formRef?.destroy();
     this.formRef = null;
+    this.formSheet = null;
     this.formClosing = false;
   }
 
@@ -200,10 +202,28 @@ export class JournalPage implements OnInit {
     form.manageMethods.subscribe(() => this.openMethods());
   }
 
-  // from 768 px the form's live view goes into the drawer
+  // below 768 px the form's live view goes into a bottom sheet, from 768 px into the drawer
   private hostForm(): void {
-    if (!this.formRef) return;
-    this.formSlot().insert(this.formRef.hostView);
+    const ref = this.formRef;
+    if (!ref) return;
+    if (this.viewport.isPhone()) {
+      const sheet = this.bottomSheet.open(OverlayOutlet, {
+        data: { view: ref.hostView },
+        autoFocus: '[cdkFocusInitial]',
+        disableClose: true,
+        restoreFocus: false,
+        panelClass: ['brewlog-sheet', 'brew-form-sheet'],
+      });
+      this.formSheet = sheet;
+      sheet.backdropClick().subscribe(() => ref.instance.requestClose());
+      // closeForm() and Back/Forward both end here; a sheet that is no longer current does nothing
+      sheet.afterDismissed().subscribe(() => {
+        if (sheet === this.formSheet) this.formClosed();
+      });
+      this.formEscOff = this.listenContainerEscape(ref, 'form');
+      return;
+    }
+    this.formSlot().insert(ref.hostView);
     void this.sidenav().open();
   }
 
@@ -257,14 +277,25 @@ export class JournalPage implements OnInit {
     const ref = this.formRef;
     if (!ref || this.formClosing) return;
     this.formClosing = true;
+    const sheet = this.formSheet;
+    if (sheet) {
+      this.formEscOff?.(); // before release(): the listener sits on this sheet's container
+      this.formEscOff = null;
+      sheet.instance.release(); // first, or the closing sheet destroys the form's view
+      sheet.dismiss(); // hostForm()'s afterDismissed() handler does the rest
+      return;
+    }
     // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
     void this.sidenav()
       .close()
       .then(() => {
-        if (ref !== this.formRef) return; // another form was opened meanwhile
-        this.dropForm();
-        this.focusPending.set(true);
+        if (ref === this.formRef) this.formClosed();
       });
+  }
+
+  private formClosed(): void {
+    this.dropForm();
+    this.focusPending.set(true);
   }
 
   // Esc on the container itself (no focused control inside it) reaches the container's handler
@@ -333,6 +364,8 @@ export class JournalPage implements OnInit {
 
   protected openMethods(): void {
     if (this.methodsRef) return;
+    // a form that is closing counts as closed: the methods never go over it
+    if (this.formClosing) this.dropForm();
     this.methodsRef = createComponent(MethodsDialog, {
       environmentInjector: this.environmentInjector,
       elementInjector: Injector.create({

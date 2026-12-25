@@ -4,6 +4,19 @@
   height: 100%;
 }
 
+.handle-host {
+  display: none;
+}
+
+.sheet-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-outline-strong);
+  margin: var(--spacing-sm) auto 0;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -127,6 +140,14 @@ mat-form-field {
 }
 
 @media (max-width: 767px) {
+  .handle-host {
+    display: block;
+  }
+
+  .handle-host .sheet-handle {
+    display: block;
+  }
+
   .row-2 {
     grid-template-columns: 1fr;
     gap: var(--spacing-lg);
