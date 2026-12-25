@@ -261,6 +261,32 @@ test.describe("brew methods", () => {
       .toBe(true);
   });
 
+  test("opens one dialog for a double Enter on Manage methods", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "the header's Manage methods is desktop only",
+    );
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("li.m-row", { hasText: "Other" })).toBeVisible();
+    await expect(page.locator("app-methods-dialog")).toHaveCount(1);
+    await expect(
+      page
+        .locator("mat-dialog-container")
+        .getByRole("button", { name: "Close", exact: true }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("mat-dialog-container")).toHaveCount(0);
+  });
+
   test("desktop: opened by mouse, the dialog's close button is focused with no fill and no ring", async ({
     page,
   }, testInfo) => {
