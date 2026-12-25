@@ -3630,7 +3630,7 @@ describe('JournalPage on phone', () => {
   const sheetClose = (): HTMLElement | null =>
     document.querySelector<HTMLElement>('mat-bottom-sheet-container [aria-label="Close filters"]');
 
-  it('gives the Filter & sort sheet no brewlog-backdrop (it is not part of the sheet fix)', async () => {
+  it('names the Filter & sort sheet, marks it aria-modal and gives it a brewlog-backdrop backdrop', async () => {
     const harness = await openPhoneJournal();
     filtersButton(harness.fixture.nativeElement).click();
     harness.fixture.detectChanges();
@@ -3639,7 +3639,11 @@ describe('JournalPage on phone', () => {
     await vi.waitFor(() =>
       expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
     );
-    expect(document.querySelector('.cdk-overlay-backdrop')!.classList).not.toContain(
+    const container = document.querySelector('mat-bottom-sheet-container')!;
+    expect(container.getAttribute('role')).toBe('dialog');
+    expect(container.getAttribute('aria-label')).toBe('Filter & sort');
+    expect(container.getAttribute('aria-modal')).toBe('true');
+    expect(document.querySelector('.cdk-overlay-backdrop')!.classList).toContain(
       'brewlog-backdrop',
     );
     sheetClose()!.click();
@@ -3661,13 +3665,13 @@ describe('JournalPage on phone', () => {
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
   });
 
-  it('opens the sheet in the filters-sheet-panel pane', async () => {
+  it('opens the sheet in the brewlog-sheet pane', async () => {
     const harness = await openPhoneJournal();
     filtersButton(harness.fixture.nativeElement).click();
     harness.fixture.detectChanges();
     await harness.fixture.whenStable();
 
-    const container = document.querySelector('.filters-sheet-panel mat-bottom-sheet-container');
+    const container = document.querySelector('.brewlog-sheet mat-bottom-sheet-container');
     expect(container).not.toBeNull();
     expect(container!.querySelector('[aria-label="Close filters"]')).not.toBeNull();
 

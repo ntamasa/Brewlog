@@ -1200,6 +1200,222 @@ test.describe("journal filter sheet on phone", () => {
     }));
     expect(sheetWidths.scroll).toBeLessThanOrEqual(sheetWidths.client);
   });
+
+  // opens Filter & sort at the given viewport, from a journal with one brew
+  async function openFilterSheetAt(
+    page: Page,
+    width: number,
+    height: number,
+    name: string,
+  ): Promise<Locator> {
+    await createBrew(page, name);
+    await page.setViewportSize({ width, height });
+    await page.goto("/journal");
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await sheetOpened(sheet);
+    return sheet;
+  }
+
+  async function boxOf(locator: Locator): Promise<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }> {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("the element has no box");
+    return box;
+  }
+
+  test("fits Filter & sort at 320 × 640 and 375 × 667 with × Close filters, Show and Clear all on screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    for (const [width, height] of [
+      [320, 640],
+      [375, 667],
+    ] as const) {
+      const sheet = await openFilterSheetAt(
+        page,
+        width,
+        height,
+        uniqueName(`Fit ${width}`),
+      );
+      const close = sheet.getByRole("button", { name: "Close filters" });
+      const show = sheet.getByRole("button", { name: /^Show \d+ brews?$/ });
+      const clearAll = sheet.getByRole("button", { name: "Clear all" });
+
+      for (const button of [close, show, clearAll]) {
+        await expect
+          .poll(async () => {
+            const box = await boxOf(button);
+            return (
+              box.x >= -1 &&
+              box.y >= -1 &&
+              box.x + box.width <= width + 1 &&
+              box.y + box.height <= height + 1
+            );
+          })
+          .toBe(true);
+      }
+      await expect
+        .poll(async () => {
+          const box = await boxOf(clearAll);
+          return Math.abs(box.y + box.height - (height - 24));
+        })
+        .toBeLessThanOrEqual(1);
+      await expect
+        .poll(async () => (await boxOf(sheet)).height)
+        .toBeLessThanOrEqual(0.9 * height + 1);
+      await expect
+        .poll(() => sheet.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeLessThanOrEqual(1);
+
+      await sheet.getByRole("button", { name: "Close filters" }).click();
+      await expect(page.locator("mat-bottom-sheet-container")).toHaveCount(0);
+    }
+  });
+
+  test("keeps the body scrolling at 320 × 568 with the handle, title, × and buttons in place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const sheet = await openFilterSheetAt(
+      page,
+      320,
+      568,
+      uniqueName("Scroll 320"),
+    );
+    const body = sheet.locator(".sheet-body");
+    const handle = sheet.locator(".sheet-handle");
+    const title = sheet.getByRole("heading", { name: "Filter & sort" });
+    const close = sheet.getByRole("button", { name: "Close filters" });
+    const clearAll = sheet.getByRole("button", { name: "Clear all" });
+    const foot = sheet.locator(".sheet-foot");
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(sheet)).height - 511.2))
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(async () => Math.abs((await boxOf(handle)).height - 4))
+      .toBeLessThanOrEqual(0.5);
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollHeight > el.clientHeight))
+      .toBe(true);
+
+    const before = {
+      handle: (await boxOf(handle)).y,
+      title: (await boxOf(title)).y,
+      close: (await boxOf(close)).y,
+      clearAll: (await boxOf(clearAll)).y,
+    };
+
+    await sheet.locator("#s-sort").scrollIntoViewIfNeeded();
+    const sort = await boxOf(sheet.locator("#s-sort"));
+    const footTop = (await boxOf(foot)).y;
+    expect(sort.y + sort.height).toBeLessThanOrEqual(footTop + 1);
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await sheet.evaluate((el) => el.scrollTop)).toBe(0);
+
+    expect(
+      Math.abs((await boxOf(handle)).y - before.handle),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs((await boxOf(title)).y - before.title)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(Math.abs((await boxOf(close)).y - before.close)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(
+      Math.abs((await boxOf(clearAll)).y - before.clearAll),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("fits the Roast control at 320 px and gives its four segments equal width at 390 px", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const sheet = await openFilterSheetAt(
+      page,
+      320,
+      640,
+      uniqueName("Roast 320"),
+    );
+    const group = sheet.locator("mat-button-toggle-group");
+    const dark = sheet.locator("mat-button-toggle", { hasText: "Dark" });
+
+    const groupBox = await boxOf(group);
+    const darkBox = await boxOf(dark);
+    const scrolls = await group.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(scrolls.scroll).toBeLessThanOrEqual(scrolls.client);
+    expect(darkBox.x + darkBox.width).toBeLessThanOrEqual(
+      groupBox.x + groupBox.width + 1,
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const toggles = await sheet.locator("mat-button-toggle").all();
+    const widths: number[] = [];
+    for (const toggle of toggles) widths.push((await boxOf(toggle)).width);
+    expect(widths).toHaveLength(4);
+    for (const width of widths) {
+      expect(Math.abs(width - widths[0])).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  test("gives Filter & sort the design's backdrop and shadow, named, and keeps it inside the phone screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const sheet = await openFilterSheetAt(
+      page,
+      390,
+      844,
+      uniqueName("Named 390"),
+    );
+
+    await expect(
+      page.getByRole("dialog", { name: "Filter & sort", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
+      "background-color",
+      "rgba(43, 29, 22, 0.5)",
+    );
+    await expect(sheet).toHaveCSS(
+      "box-shadow",
+      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
+    );
+  });
+
+  test("fits the content at 390 × 844 without stretching the sheet to 90%", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const sheet = await openFilterSheetAt(
+      page,
+      390,
+      844,
+      uniqueName("Fit 390"),
+    );
+    const body = sheet.locator(".sheet-body");
+
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+    const box = await boxOf(sheet);
+    expect(box.height).toBeLessThan(759);
+    await expect
+      .poll(async () => {
+        const box = await boxOf(sheet);
+        return Math.abs(box.y + box.height - 844);
+      })
+      .toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe("journal brew detail", () => {
