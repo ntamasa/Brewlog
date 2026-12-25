@@ -753,7 +753,7 @@ test.describe("brew methods", () => {
     }
   });
 
-  test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
+  test("phone: on a 640 px viewport the sheet is capped at 90% and Done stays reachable", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");

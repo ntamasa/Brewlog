@@ -3259,6 +3259,36 @@ describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R
     expect(closeRequests()).toEqual({ methods: [], brews: [] });
   });
 
+  it('"Manage methods" clicked while the previous dialog is closing opens one new dialog, and it stays (R40)', async () => {
+    const harness = await openJournal();
+    await openFromHeader(harness);
+    const old = dialogEl()!;
+
+    // no await between the two clicks: the old container is still closing at the second one
+    Array.from(old.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent.trim() === 'Done')!
+      .click();
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    expect(old.isConnected).toBe(true);
+
+    const sent = closeRequests();
+    expect(sent.methods).toHaveLength(2);
+    expect(sent.brews).toHaveLength(1);
+    for (const request of sent.methods) request.flush([...HOSTED_LIST, HOSTED_MOKA]);
+    sent.brews[0].flush(threeBrews());
+
+    await vi.waitFor(() => expect(old.isConnected).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await harness.fixture.whenStable();
+
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    expect(document.querySelectorAll('app-methods-dialog')).toHaveLength(1);
+    const container = dialogEl()!;
+    expect(container).not.toBe(old);
+    expect(container.querySelector('app-methods-dialog')).not.toBeNull();
+    expect(closeRequests()).toEqual({ methods: [], brews: [] });
+  });
+
   it('Escape with focus on the page body on the Moka Pot delete step goes back to the list, and after an add it closes the dialog and sends both GETs (R67, R35, R40, R56)', async () => {
     const harness = await openJournal();
     await openFromHeader(harness);

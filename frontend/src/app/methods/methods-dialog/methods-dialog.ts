@@ -113,7 +113,8 @@ export class MethodsDialog {
   });
 
   constructor() {
-    // loads on open: the component is created by MatDialog.open, before any change detection
+    // loads on open: JournalPage.openMethods() creates the component with createComponent,
+    // before any change detection
     this.methodStore.load();
     this.destroyRef.onDestroy(() => clearTimeout(this.highlightTimer));
     // #new-m has no ngControl, so MatInput never re-runs addErrorMatcher by itself:
