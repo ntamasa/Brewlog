@@ -72,6 +72,15 @@ export class SheetOrDialog {
       close: (result) => ref.close(result),
     };
   }
+
+  openOverSheet<T, R>(
+    component: Type<T>,
+    config: Omit<SheetOrDialogConfig, 'width' | 'maxWidth' | 'maxHeight'>,
+  ): SheetOrDialogRef<T, R> {
+    throw new Error(
+      `BREW-227: not implemented: openOverSheet(${component.name}, ${Object.keys(config).join(', ')})`,
+    );
+  }
 }
 
 export function injectOverlayData<D>(): D {
