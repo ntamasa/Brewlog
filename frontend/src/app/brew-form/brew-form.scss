@@ -32,6 +32,7 @@
   gap: var(--spacing-lg);
   overflow-y: auto;
   padding: var(--spacing-xl);
+  position: relative;
 }
 
 .intro {
@@ -155,5 +156,17 @@ mat-form-field {
 
   .foot button {
     flex: 1;
+  }
+
+  .head {
+    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md) var(--spacing-lg);
+  }
+
+  .body {
+    padding: var(--spacing-lg);
+  }
+
+  .foot {
+    padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
   }
 }
