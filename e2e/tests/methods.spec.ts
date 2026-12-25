@@ -631,6 +631,7 @@ test.describe("brew methods", () => {
     const { dialog } = await openMethodsDialog(page);
     const close = dialog.getByRole("button", { name: "Close" });
 
+    await expect(close).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(close).not.toBeFocused();
     await expect(close).toHaveCSS("outline-style", "none");

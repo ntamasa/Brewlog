@@ -1,7 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { uniqueName } from "./support";
+import { uniqueName, waitForSheetSettled } from "./support";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 
@@ -15,6 +15,30 @@ function addBrewTriggers(page: Page): { header: Locator; fab: Locator } {
 
 function isPhone(testName: string): boolean {
   return testName === "phone";
+}
+
+// the form is in a bottom sheet below 768 px and in the drawer from 768 px
+function formPanel(page: Page, phone: boolean): Locator {
+  return page.locator(phone ? "mat-bottom-sheet-container" : "mat-sidenav");
+}
+
+// open, with its opening animation ended
+async function expectFormOpen(page: Page, phone: boolean): Promise<void> {
+  const panel = formPanel(page, phone);
+  if (phone) {
+    await expect(panel).toBeVisible();
+    await waitForSheetSettled(page);
+    return;
+  }
+  await expect(panel).toHaveClass(/mat-drawer-opened/);
+  await expect(panel).not.toHaveClass(/mat-drawer-animating/);
+}
+
+// the closed sheet leaves the page; the closed drawer stays in it
+async function expectFormClosed(page: Page, phone: boolean): Promise<void> {
+  const panel = formPanel(page, phone);
+  if (phone) await expect(panel).toHaveCount(0);
+  else await expect(panel).not.toHaveClass(/mat-drawer-opened/);
 }
 
 test.describe("brew form", () => {
@@ -37,8 +61,9 @@ test.describe("brew form", () => {
     }
 
     await (isPhone(testInfo.project.name) ? fab : header).click();
-    const drawer = page.locator("mat-sidenav");
-    await expect(drawer).toHaveClass(/mat-drawer-opened/);
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
+    await expectFormOpen(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -65,7 +90,7 @@ test.describe("brew form", () => {
     await expect(
       bar.locator('mat-icon[data-mat-icon-name="check"]'),
     ).toBeVisible();
-    await expect(drawer).not.toHaveClass(/mat-drawer-opened/);
+    await expectFormClosed(page, phone);
     await expect(
       page.locator("app-brew-card h3", { hasText: name }),
     ).toBeVisible();
@@ -89,6 +114,10 @@ test.describe("brew form", () => {
   test("places the form drawer at the viewport edge when the journal is scrolled", async ({
     page,
   }, testInfo) => {
+    test.skip(
+      isPhone(testInfo.project.name),
+      "the phone form is a bottom sheet",
+    );
     await page.goto("/journal");
     await expect(
       page.getByRole("heading", { name: "Your brews" }),
@@ -102,16 +131,14 @@ test.describe("brew form", () => {
     const header = await page.locator(".app-header").boundingBox();
     expect(header!.y).toBe(0);
 
-    const phone = isPhone(testInfo.project.name);
-    const { header: headerAdd, fab } = addBrewTriggers(page);
-    await (phone ? fab : headerAdd).click();
+    const { header: headerAdd } = addBrewTriggers(page);
+    await headerAdd.click();
 
     const drawer = page.locator("mat-sidenav");
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
     const viewport = page.viewportSize()!;
-    const width = phone ? 390 : 520;
     await expect
       .poll(async () => {
         const box = await drawer.boundingBox();
@@ -127,7 +154,7 @@ test.describe("brew form", () => {
           }
         );
       })
-      .toEqual({ y: 0, height: viewport.height, width, rightEdge: true });
+      .toEqual({ y: 0, height: viewport.height, width: 520, rightEdge: true });
   });
 
   test("draws outlined fields with labels above, hairline dividers and the method chevron", async ({
@@ -140,7 +167,9 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
+    await expectFormOpen(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -191,7 +220,8 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -250,9 +280,9 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
-    await expect(drawer).toHaveClass(/mat-drawer-opened/);
-    await expect(drawer).not.toHaveClass(/mat-drawer-animating/);
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
+    await expectFormOpen(page, phone);
 
     const group = drawer.getByRole("radiogroup", { name: "Roast level" });
     const light = drawer.locator("mat-button-toggle", { hasText: "Light" });
@@ -295,9 +325,9 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
-    await expect(drawer).toHaveClass(/mat-drawer-opened/);
-    await expect(drawer).not.toHaveClass(/mat-drawer-animating/);
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
+    await expectFormOpen(page, phone);
     await drawer.getByRole("button", { name: "Add to journal" }).click();
 
     const nameError = drawer.locator('[data-field="name"] mat-error');
@@ -343,7 +373,8 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -358,7 +389,7 @@ test.describe("brew form", () => {
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
-    await expect(drawer).toHaveClass(/mat-drawer-opened/);
+    await expectFormOpen(page, phone);
     await expect(drawer.getByLabel("Brew name", { exact: true })).toHaveValue(
       name,
     );
@@ -412,7 +443,8 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -509,7 +541,8 @@ test.describe("brew form", () => {
     const { header, fab } = addBrewTriggers(page);
     await (isPhone(testInfo.project.name) ? fab : header).click();
 
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -565,7 +598,8 @@ test.describe("brew form duplicate name", () => {
       page.getByRole("heading", { name: "Your brews" }),
     ).toBeVisible();
     await (isPhone(testInfo.project.name) ? fab : header).click();
-    const drawer = page.locator("mat-sidenav");
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
     await expect(
       drawer.getByRole("heading", { name: "Log a brew" }),
     ).toBeVisible();
@@ -589,7 +623,7 @@ test.describe("brew form duplicate name", () => {
         hasText: `You already have a brew called “${lower}”. Brew names must be unique, ignoring capitals.`,
       }),
     ).toBeVisible();
-    await expect(drawer).toHaveClass(/mat-drawer-opened/);
+    await expectFormOpen(page, phone);
     await expect(drawer.getByLabel("Brew name", { exact: true })).toHaveValue(
       lower,
     );

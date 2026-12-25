@@ -1,6 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { HarnessLoader, TestKey } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -4262,7 +4263,7 @@ async function openJournalForm(
   await harness.fixture.whenStable();
   // the sidenav focuses Brew name in a setTimeout: wait for it, or it takes the focus from the methods
   await new Promise((resolve) => setTimeout(resolve, 20));
-  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
   await (await field(loader, '#name')).setValue('Sunday Moka');
   await (
     await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
@@ -4276,7 +4277,7 @@ async function chooseManageMethods(
   http: HttpTestingController,
   harness: RouterTestingHarness,
 ): Promise<void> {
-  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
   await (
     await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
   ).clickOptions({ text: 'Manage methods…' });
@@ -4286,7 +4287,7 @@ async function chooseManageMethods(
 }
 
 async function methodValue(harness: RouterTestingHarness): Promise<string> {
-  const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+  const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
   return (
     await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
   ).getValueText();
@@ -4299,14 +4300,17 @@ describe('JournalPage: the methods over the brew form on phone (R65, R47, R56)',
     http = configureOverlayTest(phoneBreakpoints);
   });
 
-  it('"Manage methods…" from the form opens the methods in a mat-dialog-container with the pane class brewlog-sheet-dialog, and no bottom sheet exists (R65)', async () => {
+  it('"Manage methods…" from the form opens the methods in a mat-dialog-container with the pane class brewlog-sheet-dialog, and the one bottom sheet holds the form, not the methods (R65)', async () => {
     const harness = await openJournalForm(http, true);
 
     await chooseManageMethods(http, harness);
 
     const container = methodsContainer()!;
     expect(container.closest('.cdk-overlay-pane')!.classList).toContain('brewlog-sheet-dialog');
-    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    const sheets = document.querySelectorAll('mat-bottom-sheet-container');
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].querySelector('app-brew-form')).not.toBeNull();
+    expect(sheets[0].querySelector('app-methods-dialog')).toBeNull();
     expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
     expect(container.getAttribute('aria-label')).toBe('Brew methods');
     await vi.waitFor(() =>
@@ -4413,5 +4417,564 @@ describe('JournalPage: the methods over the brew form on desktop (R65)', () => {
     const pane = methodsContainer()!.closest('.cdk-overlay-pane')!;
     expect(pane.classList).not.toContain('brewlog-sheet-dialog');
     expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+  });
+});
+
+// the brew form in a bottom sheet below 768 px (BREW-82): its container is in the overlay container
+function listWithSaved(): BrewPage {
+  return { items: [SAVED], page: 1, totalPages: 1, matchingCount: 1, totalCount: 1 };
+}
+
+// the journal with its methods and the given list answered
+async function openJournalPage(
+  http: HttpTestingController,
+  list: BrewPage,
+): Promise<{ harness: RouterTestingHarness; element: HTMLElement }> {
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl('/journal', JournalPage);
+  await answerMethods(http, harness);
+  http.expectOne('/api/brews?sort=NEWEST&page=1').flush(list);
+  await harness.fixture.whenStable();
+  return { harness, element: harness.fixture.nativeElement };
+}
+
+function docLoader(harness: RouterTestingHarness): HarnessLoader {
+  return TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+}
+
+function sheetOf(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('mat-bottom-sheet-container');
+}
+
+function brewNameInput(): HTMLInputElement {
+  return document.querySelector<HTMLInputElement>('app-brew-form #name')!;
+}
+
+// the closed sheet leaves the page a moment later, so wait for it (animations are disabled)
+async function sheetClosed(): Promise<void> {
+  await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  expect(document.querySelector('app-brew-form')).toBeNull();
+}
+
+// the FAB is hidden by the test's desktop-width CSS: show it, as showFab() does, without checking
+function fabOf(element: HTMLElement): HTMLButtonElement {
+  const fab = element.querySelector<HTMLButtonElement>('button[aria-label="Add brew"]');
+  if (!fab) {
+    throw new Error('no FAB "Add brew"');
+  }
+  fab.style.setProperty('display', 'inline-flex', 'important');
+  return fab;
+}
+
+// the header's icon "Manage methods" (phone): shown the same way as the FAB
+function headerMethodsIcon(element: HTMLElement): HTMLButtonElement {
+  const icon = element.querySelector<HTMLButtonElement>('button[aria-label="Manage methods"]');
+  if (!icon) {
+    throw new Error('no header icon "Manage methods"');
+  }
+  icon.style.setProperty('display', 'inline-flex', 'important');
+  return icon;
+}
+
+// the element's first child is one handle row: a div.handle-host holding one span.sheet-handle
+function expectHandleFirst(host: Element): void {
+  const first = host.firstElementChild as HTMLElement;
+  expect(first.matches('div.handle-host')).toBe(true);
+  const handles = first.querySelectorAll('span.sheet-handle');
+  expect(handles).toHaveLength(1);
+  expect(handles[0].getAttribute('aria-hidden')).toBe('true');
+}
+
+// the reloads a closed methods dialog sends: the methods and the journal list
+function flushReloads(http: HttpTestingController): void {
+  for (const request of http.match((r) => r.url === '/api/methods')) {
+    request.flush([...HOSTED_LIST, HOSTED_MOKA]);
+  }
+  for (const request of http.match((r) => r.url.startsWith('/api/brews'))) {
+    request.flush(threeBrews());
+  }
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+// "Edit brew" from the ⋮ menu of Kenyan Morning, with the edit form in the sheet
+async function openEditSheet(harness: RouterTestingHarness): Promise<void> {
+  const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+    MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+  );
+  await menu.open();
+  await menu.clickItem({ text: 'Edit brew' });
+  await harness.fixture.whenStable();
+  await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+}
+
+describe('JournalPage: the brew form in a bottom sheet on phone (R42, R47, R53, R56, R65, R67)', () => {
+  let http: HttpTestingController;
+  const RELOAD = '/api/brews?sort=NEWEST&page=1';
+
+  beforeEach(() => {
+    http = configureOverlayTest(phoneBreakpoints);
+  });
+
+  it('the FAB opens the form in a bottom sheet with the pane classes brewlog-sheet and brew-form-sheet, and nothing in the drawer (R42)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(sheetOf()).not.toBeNull());
+    const outlet = sheetOf()!.querySelector('app-overlay-outlet')!;
+    expect(outlet.nextElementSibling!.tagName).toBe('APP-BREW-FORM');
+    const pane = sheetOf()!.closest('.cdk-overlay-pane')!;
+    expect(pane.classList).toContain('brewlog-sheet');
+    expect(pane.classList).toContain('brew-form-sheet');
+    expect(document.querySelector('mat-sidenav app-brew-form')).toBeNull();
+  });
+
+  it('a valid brew saved in the form sheet closes it, leaves no form and shows the toast (R42)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+
+    await fillValid(docLoader(harness), document.body);
+    buttonWithText(document.body, 'Add to journal').click();
+    http
+      .expectOne({ method: 'POST', url: '/api/brews' })
+      .flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(threeBrews());
+
+    await sheetClosed();
+    expect(TestBed.inject(Toaster).show as unknown as Mock).toHaveBeenCalledWith(
+      '“Kenyan Morning” saved to your journal',
+    );
+  });
+
+  it('the focused FAB opens the form with focus on "Brew name", and Cancel closes it with focus back on the FAB (R47)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+
+    buttonWithText(document.body, 'Cancel').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('the focused "Log your first brew" opens the form with focus on "Brew name", and Cancel returns focus to it (R47)', async () => {
+    const { harness, element } = await openJournalPage(http, empty());
+    const first = buttonWithText(element, 'Log your first brew');
+    first.focus();
+    first.click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+
+    buttonWithText(document.body, 'Cancel').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(first));
+  });
+
+  it('the edit sheet opened from the ⋮ menu closes on Cancel with focus back on that ⋮ (R53)', async () => {
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openEditSheet(harness);
+
+    buttonWithText(document.body, 'Cancel').click();
+
+    await sheetClosed();
+    const actions = element.querySelector<HTMLElement>(
+      '[aria-label="Actions for Kenyan Morning"]',
+    )!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(actions));
+  });
+
+  it('a valid brew saved from the focused FAB closes the sheet with focus back on the FAB, once the list has reloaded (R53)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+
+    await fillValid(docLoader(harness), document.body);
+    buttonWithText(document.body, 'Add to journal').click();
+    http
+      .expectOne({ method: 'POST', url: '/api/brews' })
+      .flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(threeBrews());
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('Esc dispatched on the sheet container itself closes an untouched form sheet with focus back on the FAB (R42, R53)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+
+    escapeOn(sheetOf()!);
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('the form sheet and the methods sheet each start with one handle row as their first element (R42)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('app-brew-form')).not.toBeNull());
+    expectHandleFirst(document.querySelector('app-brew-form')!);
+    buttonWithText(document.body, 'Cancel').click();
+    await sheetClosed();
+
+    headerMethodsIcon(element).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('app-methods-dialog')).not.toBeNull());
+    expectHandleFirst(document.querySelector('app-methods-dialog')!);
+  });
+
+  it('a backdrop tap on a changed form sheet keeps it open with "Discard changes?" (R42, R21)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#name')).setValue('Sunday Moka');
+
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Discard changes?'));
+    expect(sheetOf()).not.toBeNull();
+  });
+
+  it('Cancel then Discard on a changed form sheet closes it with focus on the FAB, not on body (R47, R21)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#origin')).setValue('Kenya');
+
+    buttonWithText(document.body, 'Cancel').click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Discard changes?'));
+    buttonWithText(document.body, 'Discard').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('the form sheet just opened has focus on "Brew name", not on its container, and one [cdkFocusInitial] (R47)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    expect(document.activeElement).not.toBe(sheetOf());
+    expect(sheetOf()!.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+  });
+
+  it('while the add POST is in flight the form sheet is busy and blocked, Esc and a backdrop tap leave it open, and the 201 closes it (R48, R56, B26)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await fillValid(docLoader(harness), document.body);
+    const add = buttonWithText(document.body, 'Add to journal');
+
+    add.click();
+    add.click();
+    await harness.fixture.whenStable();
+
+    const posts = http.match({ method: 'POST', url: '/api/brews' });
+    expect(posts).toHaveLength(1);
+    const primary = document.querySelector<HTMLButtonElement>(
+      'app-brew-form button[aria-busy="true"]',
+    )!;
+    expect(primary.textContent.trim()).toBe('Saving…');
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    const cancel = buttonWithText(document.body, 'Cancel');
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    expect(cancel.getAttribute('tabindex')).toBe('-1');
+    const close = document.querySelector<HTMLButtonElement>(
+      'app-brew-form button[aria-label="Close without saving"]',
+    )!;
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+    expect(close.getAttribute('tabindex')).toBe('-1');
+
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+    escapeOn(document.querySelector<HTMLElement>('app-brew-form')!);
+    escapeOn(sheetOf()!);
+    await harness.fixture.whenStable();
+    expect(document.body.textContent).not.toContain('Discard changes?');
+    expect(sheetOf()).not.toBeNull();
+
+    posts[0].flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(threeBrews());
+    await sheetClosed();
+  });
+
+  it('a 404 on the edit save shows the gone state, and Close after the reload leaves focus on the heading "Your brews" (R53, R25)', async () => {
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openEditSheet(harness);
+    (
+      document.querySelectorAll(
+        'app-brew-form .rating-input input[type="radio"]',
+      )[3] as HTMLInputElement
+    ).click();
+    buttonWithText(document.body, 'Save changes').click();
+    http
+      .expectOne({ method: 'PATCH', url: '/api/brews/7' })
+      .flush({ code: 'BREW_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(listWithSaved());
+    await harness.fixture.whenStable();
+
+    buttonWithText(document.body, 'Close').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(element.querySelector('h1')));
+  });
+
+  it('a failed reload after a saved edit shows "We couldn’t load your brews" and focuses the heading "Your brews" (R53)', async () => {
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openEditSheet(harness);
+    (
+      document.querySelectorAll(
+        'app-brew-form .rating-input input[type="radio"]',
+      )[3] as HTMLInputElement
+    ).click();
+    buttonWithText(document.body, 'Save changes').click();
+    http.expectOne({ method: 'PATCH', url: '/api/brews/7' }).flush({ ...SAVED, rating: 4 });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(null, { status: 500, statusText: 'Server Error' });
+    await harness.fixture.whenStable();
+
+    await sheetClosed();
+    expect(element.textContent).toContain('We couldn’t load your brews');
+    await vi.waitFor(() => expect(document.activeElement).toBe(element.querySelector('h1')));
+  });
+
+  it('Discard closes a changed form sheet, and the FAB then opens one fresh form with "Brew name" empty (R42, R21)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#name')).setValue('Sunday Moka');
+    buttonWithText(document.body, 'Cancel').click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Discard changes?'));
+    buttonWithText(document.body, 'Discard').click();
+    await sheetClosed();
+
+    fab.click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(document.querySelectorAll('app-brew-form')).toHaveLength(1));
+    expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+    expect(brewNameInput().value).toBe('');
+  });
+
+  it('"Manage methods…" over a changed form sheet opens the methods in a mat-dialog-container, and Done or Esc keeps the form with its name (R65, R42)', async () => {
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+    expect(methodsContainer()!.closest('.cdk-overlay-pane')!.classList).toContain(
+      'brewlog-sheet-dialog',
+    );
+    expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+    expect(brewFormName()).toBe('Sunday Moka');
+
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    expect(brewFormName()).toBe('Sunday Moka');
+
+    await chooseManageMethods(http, harness);
+    escapeOn(methodsContainer()!);
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    expect(document.querySelector('mat-bottom-sheet-container app-brew-form')).not.toBeNull();
+    expect(brewFormName()).toBe('Sunday Moka');
+  });
+
+  it('Esc with focus on body closes an untouched form sheet with focus on the FAB, shows "Discard changes?" for a changed one, and does nothing while the POST is open (R67, R56)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+
+    escapeOnBody();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+
+    fab.click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#origin')).setValue('Kenya');
+    escapeOnBody();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Discard changes?'));
+    expect(sheetOf()).not.toBeNull();
+
+    buttonWithText(document.body, 'Keep editing').click();
+    await fillValid(docLoader(harness), document.body);
+    buttonWithText(document.body, 'Add to journal').click();
+    await harness.fixture.whenStable();
+    const post = http.expectOne({ method: 'POST', url: '/api/brews' });
+    escapeOnBody();
+    await harness.fixture.whenStable();
+    expect(sheetOf()).not.toBeNull();
+    expect(document.body.textContent).not.toContain('Discard changes?');
+
+    post.flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    http.expectOne(RELOAD).flush(threeBrews());
+    await sheetClosed();
+  });
+
+  it('the FAB clicked twice in a row opens one form sheet, and Cancel leaves neither it nor a second one (R53)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    fab.click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() => expect(document.querySelectorAll('app-brew-form')).toHaveLength(1));
+    expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+    buttonWithText(document.body, 'Cancel').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('Discard and, in the same tick, the FAB leave one fresh sheet with "Brew name" empty and focused; Cancel then closes it with focus on the FAB (R53)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#name')).setValue('Sunday Moka');
+    buttonWithText(document.body, 'Cancel').click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Discard changes?'));
+
+    buttonWithText(document.body, 'Discard').click();
+    fab.click();
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+      expect(document.querySelectorAll('app-brew-form')).toHaveLength(1);
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    expect(brewNameInput().value).toBe('');
+    buttonWithText(document.body, 'Cancel').click();
+
+    await sheetClosed();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+  });
+
+  it('"Manage methods" in the same tick as Cancel leaves one methods sheet focused on its × Close, and × returns focus to the header icon (R65, R42)', async () => {
+    const { element } = await openJournalPage(http, threeBrews());
+    fabOf(element).click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    const icon = headerMethodsIcon(element);
+    icon.focus();
+
+    buttonWithText(document.body, 'Cancel').click();
+    icon.click();
+
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1),
+    );
+    for (const request of http.match((r) => r.url === '/api/methods')) {
+      request.flush([...HOSTED_LIST, HOSTED_MOKA]);
+    }
+    await settle();
+    expect(document.querySelector('mat-bottom-sheet-container app-methods-dialog')).not.toBeNull();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(document.querySelector('app-brew-form')).toBeNull();
+    const close = document.querySelector<HTMLElement>(
+      'app-methods-dialog button[aria-label="Close"]',
+    )!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(close));
+
+    close.click();
+
+    await sheetClosed();
+    flushReloads(http);
+    await vi.waitFor(() => expect(document.activeElement).toBe(icon));
+  });
+
+  it('Back closes the form sheet at once with no "Discard changes?" and focus on the FAB, and the FAB then opens one fresh form (R42, R53)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+    fab.click();
+    await vi.waitFor(() => expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull());
+    await (await field(docLoader(harness), '#name')).setValue('Sunday Moka');
+
+    TestBed.inject(Location).back();
+
+    await sheetClosed();
+    expect(document.body.textContent).not.toContain('Discard changes?');
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+
+    fab.click();
+    await vi.waitFor(() => expect(document.querySelectorAll('app-brew-form')).toHaveLength(1));
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    expect(brewNameInput().value).toBe('');
+  });
+});
+
+describe('JournalPage: the brew form in the drawer beside the phone sheet (R42, R47, R53, R65)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    http = configureOverlayTest(desktopBreakpoints);
+  });
+
+  it('"Add brew" opens the form in the drawer, and no bottom sheet exists (R42)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+
+    buttonWithText(element, 'Add brew').click();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-sidenav app-brew-form')).not.toBeNull(),
+    );
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+  });
+
+  it('"Manage methods" in the same tick as Cancel on the drawer form opens the methods in a dialog focused on ×, not on "Add brew" (R47)', async () => {
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Add brew').click();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    const manage = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent.replace(/\s+/g, ' ').trim() === 'Manage methods',
+    )!;
+
+    buttonWithText(document.body, 'Cancel').click();
+    manage.click();
+
+    await settle();
+    flushReloads(http);
+    await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        methodsContainer()!.querySelector('button[aria-label="Close"]'),
+      ),
+    );
+    expect(document.querySelector('app-brew-form')).toBeNull();
   });
 });
