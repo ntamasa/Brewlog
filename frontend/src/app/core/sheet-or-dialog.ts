@@ -17,6 +17,7 @@ export interface SheetOrDialogRef<T, R> {
 
 export interface SheetOrDialogConfig {
   data?: unknown;
+  ariaLabel?: string;
   width: string;
   maxWidth?: string;
   maxHeight?: string;
