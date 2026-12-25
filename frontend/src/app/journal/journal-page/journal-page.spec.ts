@@ -4978,3 +4978,83 @@ describe('JournalPage: the brew form in the drawer beside the phone sheet (R42, 
     expect(document.querySelector('app-brew-form')).toBeNull();
   });
 });
+
+// the brew detail in a bottom sheet below 768 px (BREW-156): its container is in the overlay container
+function detailSheet(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('mat-bottom-sheet-container');
+}
+
+describe('JournalPage: the brew detail in a bottom sheet on phone (R42, R47, R26)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    http = configureOverlayTest(phoneBreakpoints);
+  });
+
+  it('a click on a card opens the detail in a bottom sheet with the pane classes brewlog-sheet and brew-detail-panel, and no dialog (R42)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+
+    buttonWithText(element, 'Kenyan Morning').click();
+
+    await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+    expect(detailSheet()!.querySelector('app-brew-detail-dialog')).not.toBeNull();
+    const pane = detailSheet()!.closest('.cdk-overlay-pane')!;
+    expect(pane.classList).toContain('brewlog-sheet');
+    expect(pane.classList).toContain('brew-detail-panel');
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+  });
+
+  it('the detail sheet opens with focus on × Close, and × closes it with focus back on the card name button (R47, R26)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    const name = buttonWithText(element, 'Kenyan Morning');
+    name.focus();
+    name.click();
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        detailSheet()!.querySelector('button[aria-label="Close"]'),
+      ),
+    );
+    detailSheet()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+
+    await vi.waitFor(() => expect(detailSheet()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
+  it('the detail sheet just opened has focus on × Close, not on its container, and one [cdkFocusInitial] (R47)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    buttonWithText(element, 'Kenyan Morning').click();
+
+    await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        detailSheet()!.querySelector('button[aria-label="Close"]'),
+      ),
+    );
+    expect(document.activeElement).not.toBe(detailSheet());
+    expect(detailSheet()!.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+  });
+});
+
+describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    http = configureOverlayTest(desktopBreakpoints);
+  });
+
+  it('a click on a card opens the detail in a dialog with focus on × Close, 640 px wide and at most the viewport wide (R42, R47, R26)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    buttonWithText(element, 'Kenyan Morning').click();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+    const container = document.querySelector('mat-dialog-container')!;
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector('button[aria-label="Close"]')),
+    );
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    const pane = container.closest<HTMLElement>('.cdk-overlay-pane')!;
+    expect(pane.style.width).toBe('640px');
+    expect(pane.style.maxWidth).toBe('100vw');
+  });
+});

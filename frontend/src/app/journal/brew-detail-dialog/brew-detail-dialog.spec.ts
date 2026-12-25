@@ -190,4 +190,16 @@ describe('BrewDetailDialog', () => {
     expect(label.classList.contains('t-body-sm')).toBe(true);
     expect(label.classList.contains('muted')).toBe(true);
   });
+
+  it('starts with a handle row above the kicker, holding one aria-hidden sheet handle (R26)', async () => {
+    openDialog(KENYAN_MORNING);
+    await settle();
+    const detail = dialogContainer().querySelector('app-brew-detail-dialog')!;
+    const first = detail.firstElementChild as HTMLElement;
+    expect(first.matches('div.handle-host')).toBe(true);
+    const handles = first.querySelectorAll('span.sheet-handle');
+    expect(handles).toHaveLength(1);
+    expect(handles[0].getAttribute('aria-hidden')).toBe('true');
+    expect(first.nextElementSibling!.matches('.kicker')).toBe(true);
+  });
 });

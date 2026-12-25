@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { uniqueName } from "./support";
+import { uniqueName, waitForSheetSettled } from "./support";
 
 async function createBrew(
   page: Page,
@@ -1186,6 +1186,16 @@ test.describe("journal filter sheet on phone", () => {
 });
 
 test.describe("journal brew detail", () => {
+  // the detail is in a bottom sheet below 768 px and in a dialog from 768 px
+  async function detailOpened(page: Page, phone: boolean): Promise<void> {
+    if (phone) {
+      await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+      await waitForSheetSettled(page);
+      return;
+    }
+    await dialogOpened(page.locator("mat-dialog-container"));
+  }
+
   test("shows the detail 640 px wide with 48 px padding on desktop", async ({
     page,
   }, testInfo) => {
@@ -1196,7 +1206,7 @@ test.describe("journal brew detail", () => {
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
     const detail = page.locator("app-brew-detail-dialog");
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const box = await detail.boundingBox();
     expect(box).not.toBeNull();
@@ -1215,7 +1225,7 @@ test.describe("journal brew detail", () => {
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
     const detail = page.locator("app-brew-detail-dialog");
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const box = await detail.boundingBox();
     expect(box).not.toBeNull();
@@ -1235,7 +1245,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const cell = page.locator("app-brew-detail-dialog .facts > div").first();
     const beans = cell.locator("app-bean-rating");
@@ -1267,7 +1277,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const detail = page.locator("app-brew-detail-dialog");
     if (testInfo.project.name === "phone") {
@@ -1290,7 +1300,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const detail = page.locator("app-brew-detail-dialog");
     await expect(
@@ -1310,7 +1320,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const heading = page.locator("app-brew-detail-dialog h2.name");
     await expect(heading).toHaveText(name);
@@ -1329,7 +1339,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const detail = page.locator("app-brew-detail-dialog");
     const actions = await detail.locator(".actions").boundingBox();
@@ -1361,7 +1371,7 @@ test.describe("journal brew detail", () => {
 
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    await dialogOpened(page.locator("mat-dialog-container"));
+    await detailOpened(page, testInfo.project.name === "phone");
 
     const detail = page.locator("app-brew-detail-dialog");
     const actions = await detail.locator(".actions").boundingBox();
@@ -1433,7 +1443,7 @@ test.describe("journal brew detail", () => {
     ).toBeVisible();
   });
 
-  test("caps the phone detail at 64 px less than the viewport so Delete stays reachable", async ({
+  test("caps the phone detail sheet at 90% so Delete stays reachable", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -1446,11 +1456,10 @@ test.describe("journal brew detail", () => {
     await page.setViewportSize({ width: 390, height: 640 });
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name, exact: true }).click();
-    const dialog = page.locator("mat-dialog-container");
+    const dialog = page.locator("mat-bottom-sheet-container");
     const host = dialog.locator("app-brew-detail-dialog");
-    const surface = dialog.locator(".mat-mdc-dialog-surface");
     const del = dialog.getByRole("button", { name: "Delete", exact: true });
-    await dialogOpened(dialog);
+    await detailOpened(page, true);
 
     await expect
       .poll(async () => {
@@ -1458,13 +1467,13 @@ test.describe("journal brew detail", () => {
         return (
           box !== null &&
           box.height <= 577 &&
-          Math.abs(box.y - (640 - box.height) / 2) <= 1
+          Math.abs(box.y + box.height - 640) <= 1
         );
       })
       .toBe(true);
-    await expect(host).toHaveCSS("padding-top", "24px");
+    await expect(host).toHaveCSS("padding-top", "8px");
     expect(
-      await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
+      await dialog.evaluate((el) => el.scrollHeight > el.clientHeight),
     ).toBe(true);
 
     await del.scrollIntoViewIfNeeded();
@@ -1502,6 +1511,54 @@ test.describe("journal brew detail", () => {
     expect(
       await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
     ).toBe(false);
+  });
+  test("gives the phone detail 8 px on top and 24 px elsewhere, with its handle row above the kicker", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName(`D ${testInfo.project.name} Handle`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const detail = page.locator("app-brew-detail-dialog");
+    const handle = detail.locator(".sheet-handle");
+    const kicker = detail.locator(".kicker");
+    await detailOpened(page, true);
+
+    await expect(detail).toHaveCSS("padding-top", "8px");
+    await expect(detail).toHaveCSS("padding-right", "24px");
+    await expect(detail).toHaveCSS("padding-bottom", "24px");
+    await expect(detail).toHaveCSS("padding-left", "24px");
+    const box = await detail.boundingBox();
+    const handleBox = await handle.boundingBox();
+    const kickerBox = await kicker.boundingBox();
+    expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(handleBox!.x + handleBox!.width / 2 - (box!.x + box!.width / 2)),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(handleBox!.y - box!.y - 16)).toBeLessThanOrEqual(1);
+    expect(Math.abs(kickerBox!.y - box!.y - 36)).toBeLessThanOrEqual(1);
+  });
+
+  test("keeps the desktop detail without a handle row and with 48 px padding on every side", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`D ${testInfo.project.name} Handle`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    const detail = page.locator("app-brew-detail-dialog");
+    await detailOpened(page, false);
+
+    await expect(detail.locator(".handle-host")).toBeHidden();
+    await expect(detail).toHaveCSS("padding-top", "48px");
+    await expect(detail).toHaveCSS("padding-right", "48px");
+    await expect(detail).toHaveCSS("padding-bottom", "48px");
+    await expect(detail).toHaveCSS("padding-left", "48px");
   });
 });
 
