@@ -77,6 +77,112 @@ test.describe("brew methods", () => {
       .toBe(true);
   });
 
+  test("phone: the methods handle sits 8 px below the sheet's top, 12 px above the title", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, title } = await openMethodsDialog(page);
+    const handle = dialog.locator(".sheet-handle");
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const handleBox = await handle.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !handleBox || !titleBox) return false;
+        return (
+          Math.abs(handleBox.width - 36) <= 0.5 &&
+          Math.abs(handleBox.height - 4) <= 0.5 &&
+          Math.abs(
+            handleBox.x + handleBox.width / 2 - (box.x + box.width / 2),
+          ) <= 1 &&
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(titleBox.y - box.y - 24) <= 1 &&
+          Math.abs(titleBox.y - (handleBox.y + handleBox.height) - 12) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("phone: the methods over the form have the handle 8 px below their top and the title 24 px", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.goto("/journal");
+    await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+    await waitForSheetSettled(page);
+    await page.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Manage methods…" }).click();
+
+    const over = page.locator(".brewlog-sheet-dialog mat-dialog-container");
+    const title = over.getByRole("heading", { name: "Brew methods" });
+    await expect(title).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await over.boundingBox();
+        const handleBox = await over.locator(".sheet-handle").boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !handleBox || !titleBox) return false;
+        return (
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(titleBox.y - box.y - 24) <= 1
+        );
+      })
+      .toBe(true);
+
+    await over.getByRole("button", { name: "Done", exact: true }).click();
+    await page
+      .locator("mat-bottom-sheet-container")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+  });
+
+  test("phone: a rename step starts 24 px below the sheet's top, under the handle", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const m = uniqueName("Handle step");
+    await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Handle step brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    const { dialog, step } = await openRenameStep(page, m, m + " V2");
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const handleBox = await dialog.locator(".sheet-handle").boundingBox();
+        const stepBox = await step.boundingBox();
+        if (!box || !handleBox || !stepBox) return false;
+        return (
+          Math.abs(handleBox.y - box.y - 8) <= 1 &&
+          Math.abs(stepBox.y - box.y - 24) <= 1
+        );
+      })
+      .toBe(true);
+  });
+
+  test("desktop: the methods dialog has no handle and its title 32 px below the top", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, title } = await openMethodsDialog(page);
+
+    await expect(dialog.locator(".handle-host")).toBeHidden();
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        if (!box || !titleBox) return false;
+        return Math.abs(titleBox.y - box.y - 32) <= 1;
+      })
+      .toBe(true);
+  });
+
   test("phone: the dialog content is inset 24 px from the dialog edge", async ({
     page,
   }, testInfo) => {
