@@ -336,13 +336,14 @@ export class JournalPage implements OnInit {
   }
 
   protected openDetail(brew: Brew): void {
-    this.dialog
-      .open<BrewDetailDialog, { brew: Brew }, BrewDetailResult | undefined>(BrewDetailDialog, {
+    this.sheetOrDialog
+      .open<BrewDetailDialog, BrewDetailResult | undefined>(BrewDetailDialog, {
         data: { brew },
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
+        panelClass: 'brew-detail-panel',
       })
       .afterClosed()
       .subscribe((result) => {
