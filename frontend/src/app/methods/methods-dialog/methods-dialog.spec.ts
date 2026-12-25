@@ -2662,6 +2662,57 @@ describe('MethodsDialog opened with MatDialog', () => {
       return buttonNamed('Try again');
     }
 
+    function dialogTitle(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('mat-dialog-container .dialog-head h2');
+    }
+
+    it('a successful Try again with focus on Try again moves focus to the title "Brew methods" (R39)', async () => {
+      await openFailed();
+      tryAgain()!.focus();
+      tryAgain()!.click();
+      await settle();
+
+      http.expectOne(GET).flush(SEEDED);
+      await settle();
+
+      expect(document.activeElement).toBe(dialogTitle());
+    });
+
+    it('a successful Try again with focus on Done leaves focus on Done (R39)', async () => {
+      await openFailed();
+      tryAgain()!.focus();
+      tryAgain()!.click();
+      await settle();
+
+      buttonNamed('Done')!.focus();
+      http.expectOne(GET).flush(SEEDED);
+      await settle();
+
+      expect(rows()).toHaveLength(7);
+      expect(document.activeElement).toBe(buttonNamed('Done'));
+    });
+
+    it('a failed Try again keeps focus on Try again, and a second Try again that succeeds moves it to the title (R39)', async () => {
+      await openFailed();
+      tryAgain()!.focus();
+      tryAgain()!.click();
+      await settle();
+
+      http.expectOne(GET).flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await settle();
+
+      expect(errorPanel()).not.toBeNull();
+      expect(document.activeElement).toBe(tryAgain());
+
+      tryAgain()!.click();
+      await settle();
+
+      http.expectOne(GET).flush(SEEDED);
+      await settle();
+
+      expect(document.activeElement).toBe(dialogTitle());
+    });
+
     it('while Try again reloads, the error panel stays, Try again is busy without a spinner, and × and Done are not blocked', async () => {
       await openFailed();
       tryAgain()!.click();
