@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { Viewport } from '../../core/viewport';
 
 @Component({
   selector: 'app-pagination',
@@ -10,6 +11,8 @@ export class Pagination {
   totalPages = input.required<number>();
   pageChange = output<number>();
 
+  // below 768 px: ‹ "PAGE n OF m" › instead of the numbered buttons
+  protected readonly phone = inject(Viewport).isPhone;
   protected readonly pages = computed(() =>
     Array.from({ length: this.totalPages() }, (_, i) => i + 1),
   );

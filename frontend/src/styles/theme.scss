@@ -359,6 +359,15 @@ html {
   padding: 0;
 }
 
+// Material shapes sheets only on wide screens and sets its own body-large text; ours is the body's
+.brewlog-sheet .mat-bottom-sheet-container {
+  padding: 0;
+  max-height: 90vh;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 .chips-row .mat-mdc-button {
   @include mat.button-overrides(
     (

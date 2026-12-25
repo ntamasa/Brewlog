@@ -4,8 +4,10 @@ import {
   ensureLongNameMethod,
   LONG_NAME,
   openMethodsDialog,
+  methodsContainer,
   openRenameStep,
   uniqueName,
+  waitForSheetSettled,
 } from "./support";
 
 test.describe("brew methods", () => {
@@ -20,7 +22,7 @@ test.describe("brew methods", () => {
       ).toBeVisible();
 
       await page.getByRole("button", { name: "Manage methods" }).click();
-      const dialog = page.locator("mat-dialog-container");
+      const dialog = methodsContainer(page);
       const add = dialog.getByRole("button", { name: "Add", exact: true });
 
       await dialog.locator("#new-m").fill(name);
@@ -93,6 +95,230 @@ test.describe("brew methods", () => {
         return Math.abs(titleBox.x - box.x - 24) <= 1;
       })
       .toBe(true);
+  });
+
+  test("phone: the methods sheet has 4 px top corners and the body's typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, host, title } = await openMethodsDialog(page);
+    const other = dialog.locator("li.m-row", { hasText: "Other" });
+
+    await expect(dialog).toHaveCSS("border-top-left-radius", "4px");
+    await expect(dialog).toHaveCSS("border-top-right-radius", "4px");
+    await expect(dialog).toHaveCSS("border-bottom-left-radius", "0px");
+    await expect(dialog).toHaveCSS("border-bottom-right-radius", "0px");
+    await expect(title).toHaveCSS("letter-spacing", "normal");
+    await expect(host.locator(".lede")).toHaveCSS("letter-spacing", "normal");
+    await expect(other.locator(".name strong")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(other.locator(".name strong")).toHaveCSS("font-size", "15px");
+    await expect(other.locator(".name span")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(other.locator(".name span")).toHaveCSS("font-size", "13px");
+    await expect(other.locator(".name span")).toHaveCSS(
+      "line-height",
+      "20.8px",
+    );
+    await expect(host.locator(".hint")).toHaveCSS("letter-spacing", "normal");
+    await expect(host.locator(".hint")).toHaveCSS("font-size", "13px");
+    await expect(host.locator(".hint")).toHaveCSS("line-height", "20.8px");
+  });
+
+  test("phone: the rename step has the body's typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const m = uniqueName("Sheet type");
+    const { id, brewIds } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Sheet type brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    try {
+      const { step } = await openRenameStep(page, m, m + " 2");
+
+      await expect(step.locator("h2")).toHaveCSS("letter-spacing", "normal");
+      await expect(step.locator("li").first()).toHaveCSS("font-size", "15px");
+      await expect(step.locator("li").first()).toHaveCSS(
+        "letter-spacing",
+        "normal",
+      );
+    } finally {
+      for (const brewId of brewIds) {
+        const deleted = await page.request.delete(`/api/brews/${brewId}`);
+        expect(deleted.status()).toBe(204);
+      }
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("the load error banner's text is 13 px", async ({ page }) => {
+    await page.route("**/api/methods", (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      return route.fulfill({ status: 503, body: "" });
+    });
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).click();
+
+    const banner = methodsContainer(page).locator(".banner-error");
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS("font-size", "13px");
+    await expect(banner).toHaveCSS("letter-spacing", "normal");
+    await expect(banner.locator("strong")).toHaveCSS("font-size", "14px");
+  });
+
+  test("desktop: the methods dialog keeps its four 4 px corners and its typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, host } = await openMethodsDialog(page);
+    const other = dialog.locator("li.m-row", { hasText: "Other" });
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    await expect(surface).toHaveCSS("border-top-left-radius", "4px");
+    await expect(surface).toHaveCSS("border-top-right-radius", "4px");
+    await expect(surface).toHaveCSS("border-bottom-left-radius", "4px");
+    await expect(surface).toHaveCSS("border-bottom-right-radius", "4px");
+    await expect(other.locator(".name strong")).toHaveCSS("font-size", "15px");
+    await expect(other.locator(".name strong")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(host.locator(".hint")).toHaveCSS("line-height", "20.8px");
+  });
+
+  test("phone: Done spans the methods sheet and × sits in its corner", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, title } = await openMethodsDialog(page);
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 14,
+        closeAboveTitle: 10,
+        doneWidth: 342,
+        doneRightGap: 24,
+      });
+  });
+
+  test("phone: Done spans the sheet when the methods fail to load", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.route("**/api/methods", (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      return route.fulfill({ status: 503, body: "" });
+    });
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).click();
+    const dialog = methodsContainer(page);
+    await expect(dialog.locator(".banner-error")).toBeVisible();
+    await waitForSheetSettled(page);
+    const title = dialog.getByRole("heading", { name: "Brew methods" });
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 14,
+        closeAboveTitle: 10,
+        doneWidth: 342,
+        doneRightGap: 24,
+      });
+  });
+
+  test("desktop: Done and × keep their place in the methods dialog", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, title } = await openMethodsDialog(page);
+    const done = dialog.getByRole("button", { name: "Done" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        const titleBox = await title.boundingBox();
+        const closeBox = await close.boundingBox();
+        const doneBox = await done.boundingBox();
+        if (!box || !titleBox || !closeBox || !doneBox) return null;
+        return {
+          closeSize: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          closeRightGap: Math.round(
+            box.x + box.width - (closeBox.x + closeBox.width),
+          ),
+          closeAboveTitle: Math.round(titleBox.y - closeBox.y),
+          doneWidth: Math.round(doneBox.width),
+          doneRightGap: Math.round(
+            box.x + box.width - (doneBox.x + doneBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        closeSize: [44, 44],
+        closeRightGap: 32,
+        closeAboveTitle: 0,
+        doneWidth: 84,
+        doneRightGap: 32,
+      });
   });
 
   test("the phone inset does not leak to desktop and the desktop inset not to phone", async ({
@@ -259,6 +485,32 @@ test.describe("brew methods", () => {
       .toBe(true);
   });
 
+  test("opens one dialog for a double Enter on Manage methods", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "the header's Manage methods is desktop only",
+    );
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("li.m-row", { hasText: "Other" })).toBeVisible();
+    await expect(page.locator("app-methods-dialog")).toHaveCount(1);
+    await expect(
+      page
+        .locator("mat-dialog-container")
+        .getByRole("button", { name: "Close", exact: true }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("mat-dialog-container")).toHaveCount(0);
+  });
+
   test("desktop: opened by mouse, the dialog's close button is focused with no fill and no ring", async ({
     page,
   }, testInfo) => {
@@ -302,7 +554,7 @@ test.describe("brew methods", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Manage methods" }).focus();
     await page.keyboard.press("Enter");
-    const dialog = page.locator("mat-dialog-container");
+    const dialog = methodsContainer(page);
     await expect(
       dialog.locator("li.m-row", { hasText: "Other" }),
     ).toBeVisible();
@@ -406,9 +658,9 @@ test.describe("brew methods", () => {
     const siphonId = ((await created.json()) as { id: number }).id;
     try {
       await page.setViewportSize({ width: 1280, height: 700 });
-      const { dialog } = await openMethodsDialog(page);
+      const { dialog, scroller } = await openMethodsDialog(page);
       const host = dialog.locator("app-methods-dialog");
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
       const done = dialog.getByRole("button", { name: "Done" });
 
       await expect
@@ -460,7 +712,7 @@ test.describe("brew methods", () => {
     const id = ((await created.json()) as { id: number }).id;
     try {
       const phone = testInfo.project.name === "phone";
-      const { dialog } = await openMethodsDialog(page);
+      const { dialog, scroller } = await openMethodsDialog(page);
       await dialog
         .getByRole("button", { name: "Delete " + name, exact: true })
         .click();
@@ -471,7 +723,7 @@ test.describe("brew methods", () => {
         name: "Delete method",
         exact: true,
       });
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
       const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 
       async function band(): Promise<boolean> {
@@ -621,7 +873,7 @@ test.describe("brew methods", () => {
     }
   });
 
-  test("phone: on a 640 px viewport the dialog is capped at 64 px less and Done stays reachable", async ({
+  test("phone: on a 640 px viewport the sheet is capped at 90% and Done stays reachable", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "phone");
@@ -634,9 +886,7 @@ test.describe("brew methods", () => {
       .poll(async () => {
         const box = await dialog.boundingBox();
         if (!box) return false;
-        return (
-          box.height <= 577 && Math.abs(box.y - (640 - box.height) / 2) <= 1
-        );
+        return box.height <= 577 && Math.abs(box.y + box.height - 640) <= 1;
       })
       .toBe(true);
     await expect(host).toHaveCSS("padding-top", "24px");
@@ -660,8 +910,8 @@ test.describe("brew methods", () => {
         json: methods.filter((m) => m.predefined),
       });
     });
-    const { dialog } = await openMethodsDialog(page);
-    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    const { dialog, scroller } = await openMethodsDialog(page);
+    const surface = scroller;
 
     expect(
       await surface.evaluate((el) => el.scrollHeight > el.clientHeight),
@@ -866,8 +1116,8 @@ test.describe("brew methods", () => {
   }) => {
     const longId = await ensureLongNameMethod(page);
     try {
-      const { dialog } = await openMethodsDialog(page);
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const { dialog, scroller } = await openMethodsDialog(page);
+      const surface = scroller;
       const longRow = dialog.locator("li.m-row", { hasText: LONG_NAME });
       const espressoRow = dialog.locator("li.m-row").filter({
         has: page.getByRole("button", { name: "Rename Espresso", exact: true }),
@@ -1179,7 +1429,11 @@ test.describe("brew methods", () => {
         brewDate: "2026-11-01",
       },
     ]);
-    const { dialog, host, step } = await openRenameStep(page, m, `${m} V2`);
+    const { dialog, host, step, scroller } = await openRenameStep(
+      page,
+      m,
+      `${m} V2`,
+    );
 
     await expect(step.locator("h2")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -1212,7 +1466,7 @@ test.describe("brew methods", () => {
       ],
     );
     try {
-      const { dialog, host, step } = await openRenameStep(
+      const { dialog, host, step, scroller } = await openRenameStep(
         page,
         oldName,
         newName,
@@ -1223,7 +1477,7 @@ test.describe("brew methods", () => {
       const name = row.locator(".rb-info strong");
       const line = row.locator(".rb-info span");
       const list = step.locator(".rb-list");
-      const surface = dialog.locator(".mat-mdc-dialog-surface");
+      const surface = scroller;
 
       await expect(title).toHaveText(`Rename “${oldName}” to “${newName}”?`);
       await expect(name).toHaveText(brewName);
@@ -1382,6 +1636,7 @@ test.describe("brew methods", () => {
       });
 
       if (phone) {
+        await waitForSheetSettled(page);
         await expect(title).toBeFocused();
         expect(await title.evaluate((el) => el.matches(":focus-visible"))).toBe(
           true,

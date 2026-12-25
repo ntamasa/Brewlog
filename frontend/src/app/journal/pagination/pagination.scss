@@ -34,3 +34,12 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
+
+.pagination.phone {
+  width: 100%;
+}
+
+.page-count {
+  flex: 1;
+  text-align: center;
+}

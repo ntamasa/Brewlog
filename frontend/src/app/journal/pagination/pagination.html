@@ -1,5 +1,5 @@
 @if (totalPages() > 1) {
-  <nav class="pagination" [attr.aria-label]="navLabel()">
+  <nav class="pagination" [class.phone]="phone()" [attr.aria-label]="navLabel()">
     <button
       type="button"
       class="page page-nav"
@@ -9,15 +9,19 @@
     >
       ‹
     </button>
-    @for (n of pages(); track n) {
-      <button
-        type="button"
-        class="page"
-        [attr.aria-current]="n === page() ? 'page' : null"
-        (click)="pageChange.emit(n)"
-      >
-        {{ n }}
-      </button>
+    @if (phone()) {
+      <span class="page-count t-caps">PAGE {{ page() }} OF {{ totalPages() }}</span>
+    } @else {
+      @for (n of pages(); track n) {
+        <button
+          type="button"
+          class="page"
+          [attr.aria-current]="n === page() ? 'page' : null"
+          (click)="pageChange.emit(n)"
+        >
+          {{ n }}
+        </button>
+      }
     }
     <button
       type="button"

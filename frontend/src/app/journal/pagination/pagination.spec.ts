@@ -1,5 +1,14 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { Pagination } from './pagination';
+
+// the fake answers the phone query with `phoneMatch`; the other queries match nothing
+let phoneMatch = false;
+const fakeBreakpoints: Partial<BreakpointObserver> = {
+  observe: (query: string | readonly string[]) =>
+    of({ matches: phoneMatch && query === '(max-width: 767.98px)', breakpoints: {} }),
+};
 
 function render(page: number, totalPages: number): ComponentFixture<Pagination> {
   const fixture = TestBed.createComponent(Pagination);
@@ -25,7 +34,10 @@ function nav(fixture: ComponentFixture<Pagination>): HTMLElement {
 
 describe('Pagination', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    phoneMatch = false;
+    TestBed.configureTestingModule({
+      providers: [{ provide: BreakpointObserver, useValue: fakeBreakpoints }],
+    });
   });
 
   it('shows every page number, marks the current page and enables only the valid arrows', () => {
@@ -121,5 +133,38 @@ describe('Pagination', () => {
 
     expect(fixture.nativeElement.querySelectorAll('button')).toHaveLength(0);
     expect(nav(fixture)).toBeNull();
+  });
+
+  describe('on phone', () => {
+    beforeEach(() => {
+      phoneMatch = true;
+    });
+
+    it('reads PAGE n OF m between the arrows and shows no page number buttons', () => {
+      const fixture = render(1, 4);
+
+      expect(fixture.nativeElement.textContent).toContain('PAGE 1 OF 4');
+      expect(button(fixture, '‹').disabled).toBe(true);
+      expect(button(fixture, '›').disabled).toBe(false);
+      for (const label of ['1', '2', '3', '4']) {
+        expect(
+          Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find(
+            (b) => b.textContent.trim() === label,
+          ),
+        ).toBeUndefined();
+      }
+    });
+
+    it('disables the next arrow on the last page and emits the previous page from the previous arrow', () => {
+      const fixture = render(4, 4);
+      const emitted: number[] = [];
+      fixture.componentInstance.pageChange.subscribe((p) => emitted.push(p));
+
+      expect(fixture.nativeElement.textContent).toContain('PAGE 4 OF 4');
+      expect(button(fixture, '›').disabled).toBe(true);
+      button(fixture, '‹').click();
+
+      expect(emitted).toEqual([3]);
+    });
   });
 });

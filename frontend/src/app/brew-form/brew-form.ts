@@ -35,7 +35,7 @@ import { BrewApi } from '../core/brew-api';
 import { BREW_TEXT_LIMITS, NOTES_WARN_AT } from '../core/brew-limits';
 import { parseApiError } from '../core/api-error';
 import { brewFieldMessage, fieldErrorMessage } from '../core/error-messages';
-import { ApiFieldError, Brew, BrewBody, BrewMethod, Roast } from '../core/models';
+import { ApiFieldError, Brew, BrewBody, Roast } from '../core/models';
 import { BeanRating } from '../shared/bean-rating/bean-rating';
 import { MethodStore } from '../methods/method.store';
 import { changedFields } from './diff';
@@ -97,14 +97,13 @@ const BANNER_FIELDS: { field: keyof BrewFormControls; id: string }[] = [
 export class BrewForm implements ErrorStateMatcher, OnInit {
   readonly mode = input<'create' | 'edit'>('create');
   readonly brew = input<Brew | null>(null);
-  readonly methods = input.required<BrewMethod[]>();
   readonly saved = output<Brew>();
   readonly closed = output<void>();
   readonly stale = output<void>();
   readonly manageMethods = output<void>();
 
   private readonly brewApi = inject(BrewApi);
-  private readonly methodStore = inject(MethodStore);
+  protected readonly methodStore = inject(MethodStore);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bannerEl = viewChild<ElementRef<HTMLElement>>('banner');

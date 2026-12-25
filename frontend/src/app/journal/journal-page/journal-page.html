@@ -1,23 +1,13 @@
-<mat-sidenav-container (backdropClick)="brewForm()?.requestClose()">
+<mat-sidenav-container (backdropClick)="formRef?.instance.requestClose()">
   <mat-sidenav
     mode="over"
     position="end"
     fixedInViewport
     disableClose
     autoFocus="[cdkFocusInitial]"
-    (closed)="formOpen.set(false)"
+    (keydown.escape)="onContainerEscape($event, 'form')"
   >
-    @if (formOpen()) {
-      <app-brew-form
-        [mode]="editBrew() ? 'edit' : 'create'"
-        [brew]="editBrew()"
-        [methods]="methodStore.methods()"
-        (saved)="onSaved($event)"
-        (closed)="onFormClosed()"
-        (stale)="onStale()"
-        (manageMethods)="openMethods()"
-      />
-    }
+    <ng-container #formSlot />
   </mat-sidenav>
 
   <mat-sidenav-content>

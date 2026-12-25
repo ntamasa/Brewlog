@@ -364,6 +364,38 @@ test.describe("brew form", () => {
     );
   });
 
+  test("opens one form for a double Enter and a new one when it is reopened while closing", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "the header's Add brew is desktop only",
+    );
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    const { header } = addBrewTriggers(page);
+    const drawer = page.locator("mat-sidenav");
+    const brewName = drawer.getByLabel("Brew name", { exact: true });
+
+    await header.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(brewName).toBeFocused();
+    await expect(page.locator("app-brew-form")).toHaveCount(1);
+
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await expect(brewName).toBeFocused();
+    await expect(page.locator("app-brew-form")).toHaveCount(1);
+    await expect(drawer).toHaveClass(/mat-drawer-opened/);
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("app-brew-form")).toHaveCount(0);
+    await expect(header).toBeFocused();
+  });
+
   test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({
     page,
   }, testInfo) => {
