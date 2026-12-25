@@ -4595,7 +4595,22 @@
           "file": "tickets/S22.md"
         },
         {
-          "text": "## Acceptance criteria\n\nNo requirement of its own: R42 is accepted in story BREW-229. Built here: R42’s phone pagination (BREW-81) and, below 768 px, the header’s methods bottom sheet (BREW-231). From 768 px every existing test still passes: R21, R40, R47, R53, R55 and R56 (their stories are Done)."
+          "text": "## Acceptance criteria\n\nR67 and R39’s focus after “Try again” (below) are built here. R67’s phone form sheet is proven in story BREW-229 (BREW-82), and its methods over the form sheet in story BREW-220 (BREW-221), once those sheets exist. R42 is accepted in story BREW-229; built here are its phone pagination (BREW-81) and, below 768 px, the header’s methods bottom sheet (BREW-231). From 768 px every existing test still passes: R21, R40, R47, R53, R55 and R56 (their stories are Done)."
+        },
+        {
+          "from": "spec.md",
+          "heading": "R39"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R67"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
         },
         {
           "text": "## Technical design\n\nRead in `spec.md` (repo root) → Technical design, by heading (they don’t fit this description): Overlay hosting, Overlay focus, Brew form focus return, Closing blocked during a change, Methods dialog close, E2E stability. Frontend: in story BREW-84 (`jira.mjs read BREW-84`). Conventions: in story BREW-49."
@@ -4638,7 +4653,8 @@
       ],
       "blockedBy": [
         "S22.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.8",
@@ -4653,7 +4669,8 @@
       ],
       "blockedBy": [
         "S22.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.7",
@@ -4668,7 +4685,8 @@
       ],
       "blockedBy": [
         "S22.8"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.9",
@@ -4683,6 +4701,82 @@
       ],
       "blockedBy": [
         "S22.7"
+      ],
+      "done": true
+    },
+    {
+      "id": "S22.10",
+      "type": "subtask",
+      "key": "BREW-232",
+      "parent": "S22",
+      "summary": "Fix: frontend lockfile resolves domutils to 4.1.2, so npm audit passes",
+      "description": [
+        {
+          "file": "tickets/S22.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.9"
+      ]
+    },
+    {
+      "id": "S22.11",
+      "type": "subtask",
+      "key": "BREW-233",
+      "parent": "S22",
+      "summary": "Fix: phone methods tests press the phone button, the rename-in-flight test checks the step stays, Esc tests named after the host",
+      "description": [
+        {
+          "file": "tickets/S22.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.10"
+      ]
+    },
+    {
+      "id": "S22.12",
+      "type": "subtask",
+      "key": "BREW-234",
+      "parent": "S22",
+      "summary": "Fix: one brew form and one methods dialog at a time, also on a double click and when reopened while closing",
+      "description": [
+        {
+          "file": "tickets/S22.12.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.11"
+      ]
+    },
+    {
+      "id": "S22.13",
+      "type": "subtask",
+      "key": "BREW-235",
+      "parent": "S22",
+      "summary": "Fix: Esc with focus on the page body closes the methods or the form, and focus after \"Try again\" goes to the title (R67, R39)",
+      "description": [
+        {
+          "file": "tickets/S22.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.12"
+      ]
+    },
+    {
+      "id": "S22.14",
+      "type": "subtask",
+      "key": "BREW-236",
+      "parent": "S22",
+      "summary": "Fix: phone methods sheet with 4 px top corners and the body typography, 13 px load error banner",
+      "description": [
+        {
+          "file": "tickets/S22.14.md"
+        }
+      ],
+      "blockedBy": [
+        "S22.13"
       ]
     },
     {
