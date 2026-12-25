@@ -5093,6 +5093,55 @@ describe('JournalPage: the brew detail in a bottom sheet on phone (R42, R47, R26
     expect(document.activeElement).not.toBe(detailSheet());
     expect(detailSheet()!.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
   });
+
+  it('Edit brew in the detail sheet opens the edit form in the sheet, and its Cancel returns focus to the card name button (R26, R53)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    buttonWithText(element, 'Kenyan Morning').click();
+    await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+
+    buttonWithText(detailSheet()!, 'Edit brew').click();
+
+    await vi.waitFor(() => expect(detailSheet()!.querySelector('app-brew-form')).not.toBeNull());
+    expect(detailSheet()!.querySelector('app-brew-detail-dialog')).toBeNull();
+    expect(detailSheet()!.querySelector('app-brew-form h2')!.textContent.trim()).toBe('Edit brew');
+    expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+    await vi.waitFor(() => expect(document.activeElement).toBe(brewNameInput()));
+    expect(brewNameInput().value).toBe('Kenyan Morning');
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await sheetClosed();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttonWithText(element, 'Kenyan Morning')),
+    );
+    http.expectNone('/api/brews?sort=NEWEST&page=1');
+    http.expectNone('/api/brews/7');
+  });
+
+  it('Delete in the detail sheet opens "Delete this brew?", and Keep brew returns focus to the card name button without a reload (R26, R55)', async () => {
+    const { element } = await openJournalPage(http, listWithSaved());
+    buttonWithText(element, 'Kenyan Morning').click();
+    await vi.waitFor(() => expect(detailSheet()).not.toBeNull());
+
+    buttonWithText(detailSheet()!, 'Delete').click();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+    expect(document.querySelector('mat-dialog-container')!.textContent).toContain(
+      'Delete this brew?',
+    );
+    expect(detailSheet()).toBeNull();
+
+    buttonWithText(
+      document.querySelector<HTMLElement>('mat-dialog-container')!,
+      'Keep brew',
+    ).click();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttonWithText(element, 'Kenyan Morning')),
+    );
+    http.expectNone('/api/brews?sort=NEWEST&page=1');
+    http.expectNone('/api/brews/7');
+  });
 });
 
 describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', () => {
