@@ -2682,6 +2682,131 @@ describe('JournalPage delete a brew', () => {
 });
 
 // a phone-width breakpoint: the toolbar shows Filters and the sheet opens
+describe('JournalPage: the brew form in the drawer (R47, R53, R56)', () => {
+  let http: HttpTestingController;
+
+  const AERO_PRESS: BrewMethod = {
+    id: 4,
+    name: 'AeroPress',
+    iconKey: 'aeropress',
+    predefined: true,
+    protected: false,
+    position: 4,
+    brewCount: 0,
+  };
+  const MOKA_POT: BrewMethod = {
+    id: 5,
+    name: 'Moka Pot',
+    iconKey: 'moka-pot',
+    predefined: true,
+    protected: false,
+    position: 5,
+    brewCount: 0,
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  // opens "+ Add brew" from the journal with three brews, and answers the methods with `methods`
+  async function openAddBrew(methods: BrewMethod[]): Promise<{
+    harness: RouterTestingHarness;
+    element: HTMLElement;
+    loader: HarnessLoader;
+    trigger: HTMLElement;
+  }> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    http.expectOne('/api/methods').flush(methods);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    const element: HTMLElement = harness.fixture.nativeElement;
+    const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+    const trigger = buttonWithText(element, 'Add brew');
+
+    trigger.focus();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Add brew' }))).click();
+    await harness.fixture.whenStable();
+    return { harness, element, loader, trigger };
+  }
+
+  // the Escape that a key press on the drawer itself sends
+  function escapeOn(target: HTMLElement): void {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+
+  it('"+ Add brew" opens the form in the drawer with focus on Brew name and the store methods, and Cancel closes it with focus on "+ Add brew" (R47, R53)', async () => {
+    const { element, loader, trigger } = await openAddBrew([AERO_PRESS, MOKA_POT]);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(element.querySelector('input[formcontrolname="name"]')),
+    );
+    expect(element.querySelector('mat-sidenav app-brew-form')).not.toBeNull();
+
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }));
+    await select.open();
+    const rows: string[] = [];
+    for (const option of await select.getOptions()) {
+      if (!(await (await option.host()).hasClass('add'))) rows.push(await option.getText());
+    }
+    expect(rows).toEqual(['AeroPress', 'Moka Pot']);
+    await select.close();
+
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+    await expectFormClosed(element);
+  });
+
+  it('Escape on the drawer itself closes the untouched form and focuses "+ Add brew" (R53)', async () => {
+    const { element, trigger } = await openAddBrew(METHODS);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(element.querySelector('input[formcontrolname="name"]')),
+    );
+
+    escapeOn(must(element, 'mat-sidenav'));
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+    await expectFormClosed(element);
+  });
+
+  it('with the POST open, Escape on the drawer and a click on its backdrop keep the form open with no "Discard changes?", and the 201 closes it (R56)', async () => {
+    const { harness, element, loader } = await openAddBrew(METHODS);
+    await fillValid(loader, element);
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Add to journal' }))).click();
+    const post = http.expectOne('/api/brews');
+    await harness.fixture.whenStable();
+
+    escapeOn(must(element, 'mat-sidenav'));
+    await harness.fixture.whenStable();
+    expect(must(element, 'mat-sidenav').classList).toContain('mat-drawer-opened');
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+
+    must(element, '.mat-drawer-backdrop').click();
+    await harness.fixture.whenStable();
+    expect(must(element, 'mat-sidenav').classList).toContain('mat-drawer-opened');
+    expect(element.querySelector('app-brew-form')).not.toBeNull();
+    expect(element.textContent).not.toContain('Discard changes?');
+
+    post.flush(SAVED, { status: 201, statusText: 'Created' });
+    await harness.fixture.whenStable();
+    await expectFormClosed(element);
+  });
+});
+
 const phoneBreakpoints = {
   observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
   isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
