@@ -268,7 +268,8 @@ h2[tabindex='-1']:focus-visible {
   }
 
   .delete-actions .mdc-button {
-    min-width: 0;
+    // At 320 px "Delete method" is wider than half: its column grows, "Keep" takes the rest
+    min-width: max-content;
     width: 100%;
     box-sizing: border-box;
   }
