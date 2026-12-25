@@ -1,11 +1,15 @@
 import {
   Component,
+  ComponentRef,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   Injector,
   OnInit,
+  ViewContainerRef,
   afterNextRender,
   computed,
+  createComponent,
   effect,
   inject,
   signal,
@@ -14,7 +18,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,6 +30,7 @@ import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
+import { OverlayOutlet } from '../../core/overlay-outlet';
 import { BrewCard } from '../brew-card/brew-card';
 import { BrewDeleteDialog, BrewDeleteResult } from '../brew-delete-dialog/brew-delete-dialog';
 import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-detail-dialog';
@@ -51,7 +56,6 @@ type FocusReturn =
     MatButtonModule,
     MatIconModule,
     MatSidenavModule,
-    BrewForm,
     BrewCard,
     Pagination,
     JournalToolbar,
@@ -67,6 +71,11 @@ export class JournalPage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly environmentInjector = inject(EnvironmentInjector);
+  // the brew form is created here and its live view is shown in the drawer (Overlay hosting)
+  private formRef: ComponentRef<BrewForm> | null = null;
+  private formSheet: MatBottomSheetRef<OverlayOutlet> | null = null;
+  private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   private readonly focusPending = signal(false);
   private readonly cards = viewChildren(BrewCard);
@@ -77,9 +86,6 @@ export class JournalPage implements OnInit {
   protected readonly store = inject(JournalStore);
   protected readonly methodStore = inject(MethodStore);
   protected readonly sidenav = viewChild.required(MatSidenav);
-  protected readonly brewForm = viewChild(BrewForm);
-  protected readonly formOpen = signal(false);
-  protected readonly editBrew = signal<Brew | null>(null);
   protected readonly skeletonCards: readonly number[] = [1, 2, 3, 4, 5, 6];
 
   protected readonly countText = computed(() =>
@@ -146,16 +152,35 @@ export class JournalPage implements OnInit {
   protected openCreate(event: Event): void {
     if (this.methodStore.status() === 'idle') this.methodStore.load();
     this.focusReturn = { kind: 'create', opener: event.currentTarget as HTMLElement };
-    this.editBrew.set(null);
-    this.formOpen.set(true);
-    void this.sidenav().open();
+    this.createForm('create', null);
+    this.hostForm();
   }
 
   protected openEdit(brew: Brew, via: 'menu' | 'detail'): void {
     if (this.methodStore.status() === 'idle') this.methodStore.load();
     this.focusReturn = { kind: 'edit', brewId: brew.id, via };
-    this.editBrew.set(brew);
-    this.formOpen.set(true);
+    this.createForm('edit', brew);
+    this.hostForm();
+  }
+
+  private createForm(mode: 'create' | 'edit', brew: Brew | null): void {
+    this.formRef = createComponent(BrewForm, {
+      environmentInjector: this.environmentInjector,
+      elementInjector: this.injector,
+    });
+    this.formRef.setInput('mode', mode);
+    this.formRef.setInput('brew', brew);
+    const form = this.formRef.instance;
+    form.saved.subscribe((saved) => this.onSaved(saved));
+    form.closed.subscribe(() => this.onFormClosed());
+    form.stale.subscribe(() => this.onStale());
+    form.manageMethods.subscribe(() => this.openMethods());
+  }
+
+  // from 768 px the form's live view goes into the drawer
+  private hostForm(): void {
+    if (!this.formRef) return;
+    this.formSlot().insert(this.formRef.hostView);
     void this.sidenav().open();
   }
 
@@ -208,7 +233,18 @@ export class JournalPage implements OnInit {
   private closeForm(): void {
     void this.sidenav()
       .close()
-      .then(() => this.focusPending.set(true));
+      .then(() => {
+        this.formSlot().detach();
+        this.formRef?.destroy();
+        this.formRef = null;
+        this.focusPending.set(true);
+      });
+  }
+
+  // Esc on the container itself (no focused control inside it) reaches the container's handler
+  protected onContainerEscape(event: Event, overlay: 'form' | 'methods'): void {
+    if (event.target !== event.currentTarget) return;
+    if (overlay === 'form') this.formRef?.instance.requestClose();
   }
 
   private returnFocus(): void {
@@ -271,7 +307,7 @@ export class JournalPage implements OnInit {
     ref.afterClosed().subscribe(() => {
       this.methodStore.load();
       this.store.reload();
-      this.brewForm()?.methodsDeleted(methodsDialog.deletedIds());
+      this.formRef?.instance.methodsDeleted(methodsDialog.deletedIds());
     });
   }
 
