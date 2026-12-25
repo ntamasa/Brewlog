@@ -118,7 +118,7 @@
 
   <app-method-select
     formControlName="methodId"
-    [methods]="methods()"
+    [methods]="methodStore.methods()"
     [error]="shownMessage('methodId')"
     (manage)="manageMethods.emit()"
   />
