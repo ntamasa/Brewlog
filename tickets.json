@@ -4965,7 +4965,8 @@
       ],
       "blockedBy": [
         "S22.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.2",
@@ -4980,7 +4981,8 @@
       ],
       "blockedBy": [
         "S30.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.3",
@@ -4995,7 +4997,8 @@
       ],
       "blockedBy": [
         "S30.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.4",
@@ -5010,7 +5013,8 @@
       ],
       "blockedBy": [
         "S30.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.5",
@@ -5025,7 +5029,8 @@
       ],
       "blockedBy": [
         "S30.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.6",
@@ -5040,6 +5045,22 @@
       ],
       "blockedBy": [
         "S30.5"
+      ],
+      "done": true
+    },
+    {
+      "id": "S30.7",
+      "type": "subtask",
+      "key": "BREW-247",
+      "parent": "S30",
+      "summary": "Fix: Focus back on the method select when the methods picked by pointer close",
+      "description": [
+        {
+          "file": "tickets/S30.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S30.6"
       ]
     },
     {
