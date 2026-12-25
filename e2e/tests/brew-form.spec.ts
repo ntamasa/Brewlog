@@ -713,6 +713,86 @@ test.describe("brew form", () => {
     await expectStacked(page, [add(), cancel()]);
   });
 
+  test("keeps the quick-add box inside the form, with Add beside its input and Cancel beside its help text", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const posts: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") posts.push(request.url());
+    });
+    const panel = await openFormFromJournal(page, phone);
+    await panel.getByRole("combobox").click();
+    await page
+      .getByRole("option", { name: "Add new method…", exact: true })
+      .click();
+
+    const box = panel.locator(".add-method");
+    const input = box.locator(".mat-mdc-text-field-wrapper");
+    const help = box.locator(".field-help");
+    const add = box.getByRole("button", { name: "Add", exact: true });
+    const cancel = box.getByRole("button", { name: "Cancel", exact: true });
+    const body = panel.locator(".body");
+    const pad = phone ? 24 : 32;
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+    // the names of the checks that fail now, so expect.poll shows which ones
+    const failures = async (): Promise<string[]> => {
+      const [b, bd, i, h, a, c] = await Promise.all([
+        box.boundingBox(),
+        body.boundingBox(),
+        input.boundingBox(),
+        help.boundingBox(),
+        add.boundingBox(),
+        cancel.boundingBox(),
+      ]);
+      if (!b || !bd || !i || !h || !a || !c) return ["not rendered"];
+      const overflow = await body.evaluate(
+        (el) => el.scrollWidth - el.clientWidth,
+      );
+      const problems: string[] = [];
+      if (!near(b.x, bd.x + pad)) problems.push("box x");
+      if (!near(b.width, bd.width - 2 * pad)) problems.push("box width");
+      if (!near(i.x, b.x + 17)) problems.push("input x");
+      if (!near(a.y, i.y)) problems.push("Add y");
+      if (!near(a.x, i.x + i.width + 8)) problems.push("Add x");
+      if (c.x < h.x + h.width - 1) problems.push("Cancel beside help");
+      if (!near(c.y + c.height / 2, h.y + h.height / 2))
+        problems.push("Cancel centre");
+      if (!near(a.x + a.width, b.x + b.width - 17))
+        problems.push("Add right edge");
+      if (!near(c.x + c.width, b.x + b.width - 17))
+        problems.push("Cancel right edge");
+      if (overflow > 0) problems.push("body scrolls sideways");
+      return problems;
+    };
+    const checkAll = async () => {
+      await expect.poll(failures).toEqual([]);
+      await expectOneLine(add.locator(".mdc-button__label"));
+      await expectOneLine(cancel.locator(".mdc-button__label"));
+    };
+
+    await checkAll();
+    if (phone) {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await checkAll();
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+
+    // with the input empty, Add shows the error; the layout must hold at the same widths
+    await add.click();
+    await expect(
+      box.locator("mat-error", { hasText: "Enter a method name" }),
+    ).toBeVisible();
+    await checkAll();
+    if (phone) {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await checkAll();
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    expect(posts).toEqual([]);
+  });
+
   test("stacks the discard prompt on phone: question on its own row, Discard above Keep editing, then Discard closes", async ({
     page,
   }, testInfo) => {

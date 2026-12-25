@@ -2,6 +2,7 @@ import { expect, test, type Route } from "@playwright/test";
 import {
   createMethodWithBrews,
   ensureLongNameMethod,
+  expectOneLine,
   LONG_NAME,
   openMethodsDialog,
   methodsContainer,
@@ -864,6 +865,61 @@ test.describe("brew methods", () => {
       expect(
         await surface.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("phone: at 320 px the inline delete panel keeps Keep and Delete method side by side, each on one line", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("Kalita 320");
+    const created = await page.request.post("/api/methods", {
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      await page.setViewportSize({ width: 320, height: 844 });
+      const { dialog, scroller } = await openMethodsDialog(page);
+      await dialog
+        .getByRole("button", { name: "Delete " + name, exact: true })
+        .click();
+      const panel = dialog.locator("li.delete-confirm");
+      const keep = panel.getByRole("button", { name: "Keep", exact: true });
+      const del = panel.getByRole("button", {
+        name: "Delete method",
+        exact: true,
+      });
+      const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+      await expect
+        .poll(async () => {
+          const [p, k, d] = await Promise.all([
+            panel.boundingBox(),
+            keep.boundingBox(),
+            del.boundingBox(),
+          ]);
+          if (!p || !k || !d) return false;
+          return (
+            near(k.y, d.y) &&
+            near(k.height, 44) &&
+            near(d.height, 44) &&
+            near(k.x, p.x + 24) &&
+            near(d.x, k.x + k.width + 8) &&
+            near(d.x + d.width, p.x + p.width - 24)
+          );
+        })
+        .toBe(true);
+      await expectOneLine(keep.locator(".mdc-button__label"));
+      await expectOneLine(del.locator(".mdc-button__label"));
+      expect(
+        await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
     } finally {
       const removed = await page.request.post(`/api/methods/${id}/delete`, {
         data: { reassignments: [] },
