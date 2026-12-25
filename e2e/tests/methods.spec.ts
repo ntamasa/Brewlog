@@ -97,6 +97,110 @@ test.describe("brew methods", () => {
       .toBe(true);
   });
 
+  test("phone: the methods sheet has 4 px top corners and the body's typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const { dialog, host, title } = await openMethodsDialog(page);
+    const other = dialog.locator("li.m-row", { hasText: "Other" });
+
+    await expect(dialog).toHaveCSS("border-top-left-radius", "4px");
+    await expect(dialog).toHaveCSS("border-top-right-radius", "4px");
+    await expect(dialog).toHaveCSS("border-bottom-left-radius", "0px");
+    await expect(dialog).toHaveCSS("border-bottom-right-radius", "0px");
+    await expect(title).toHaveCSS("letter-spacing", "normal");
+    await expect(host.locator(".lede")).toHaveCSS("letter-spacing", "normal");
+    await expect(other.locator(".name strong")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(other.locator(".name strong")).toHaveCSS("font-size", "15px");
+    await expect(other.locator(".name span")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(other.locator(".name span")).toHaveCSS("font-size", "13px");
+    await expect(other.locator(".name span")).toHaveCSS(
+      "line-height",
+      "20.8px",
+    );
+    await expect(host.locator(".hint")).toHaveCSS("letter-spacing", "normal");
+    await expect(host.locator(".hint")).toHaveCSS("font-size", "13px");
+    await expect(host.locator(".hint")).toHaveCSS("line-height", "20.8px");
+  });
+
+  test("phone: the rename step has the body's typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const m = uniqueName("Sheet type");
+    const { id, brewIds } = await createMethodWithBrews(page, m, [
+      {
+        name: uniqueName("Sheet type brew"),
+        beanName: "Santos",
+        origin: "Brazil",
+        brewDate: "2026-11-01",
+      },
+    ]);
+    try {
+      const { step } = await openRenameStep(page, m, m + " 2");
+
+      await expect(step.locator("h2")).toHaveCSS("letter-spacing", "normal");
+      await expect(step.locator("li").first()).toHaveCSS("font-size", "15px");
+      await expect(step.locator("li").first()).toHaveCSS(
+        "letter-spacing",
+        "normal",
+      );
+    } finally {
+      for (const brewId of brewIds) {
+        const deleted = await page.request.delete(`/api/brews/${brewId}`);
+        expect(deleted.status()).toBe(204);
+      }
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
+  test("the load error banner's text is 13 px", async ({ page }) => {
+    await page.route("**/api/methods", (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      return route.fulfill({ status: 503, body: "" });
+    });
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Manage methods" }).click();
+
+    const banner = methodsContainer(page).locator(".banner-error");
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS("font-size", "13px");
+    await expect(banner).toHaveCSS("letter-spacing", "normal");
+    await expect(banner.locator("strong")).toHaveCSS("font-size", "14px");
+  });
+
+  test("desktop: the methods dialog keeps its four 4 px corners and its typography", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog, host } = await openMethodsDialog(page);
+    const other = dialog.locator("li.m-row", { hasText: "Other" });
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+
+    await expect(surface).toHaveCSS("border-top-left-radius", "4px");
+    await expect(surface).toHaveCSS("border-top-right-radius", "4px");
+    await expect(surface).toHaveCSS("border-bottom-left-radius", "4px");
+    await expect(surface).toHaveCSS("border-bottom-right-radius", "4px");
+    await expect(other.locator(".name strong")).toHaveCSS("font-size", "15px");
+    await expect(other.locator(".name strong")).toHaveCSS(
+      "letter-spacing",
+      "normal",
+    );
+    await expect(host.locator(".hint")).toHaveCSS("line-height", "20.8px");
+  });
+
   test("the phone inset does not leak to desktop and the desktop inset not to phone", async ({
     page,
   }, testInfo) => {
