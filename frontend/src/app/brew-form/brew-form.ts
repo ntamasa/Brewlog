@@ -97,7 +97,7 @@ const BANNER_FIELDS: { field: keyof BrewFormControls; id: string }[] = [
 export class BrewForm implements ErrorStateMatcher, OnInit {
   readonly mode = input<'create' | 'edit'>('create');
   readonly brew = input<Brew | null>(null);
-  readonly methods = input.required<BrewMethod[]>();
+  readonly methods = input<BrewMethod[]>([]);
   readonly saved = output<Brew>();
   readonly closed = output<void>();
   readonly stale = output<void>();
