@@ -9,8 +9,10 @@ import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatIconHarness } from '@angular/material/icon/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { By } from '@angular/platform-browser';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod } from '../../core/models';
+import { vi } from 'vitest';
 import { MethodSelect } from './method-select';
 
 function method(id: number, name: string, iconKey: string, isProtected = false): BrewMethod {
@@ -226,6 +228,32 @@ describe('MethodSelect', () => {
 
     expect(await (await formField.host()).hasClass('mat-form-field-invalid')).toBe(false);
     expect(await formField.getTextErrors()).toEqual([]);
+  });
+
+  it('focus() puts the focus on its mat-select (R66)', () => {
+    const select = fixture.debugElement.query(By.directive(MethodSelect))
+      .componentInstance as MethodSelect;
+
+    select.focus();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('mat-select'));
+  });
+
+  it('focus() with the quick-add box open throws nothing and leaves the focus on #new-method (R66)', async () => {
+    await (
+      await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness)
+    ).clickOptions({ text: 'Add new method…' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = fixture.nativeElement.querySelector('#new-method') as HTMLInputElement;
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    const select = fixture.debugElement.query(By.directive(MethodSelect))
+      .componentInstance as MethodSelect;
+
+    expect(() => select.focus()).not.toThrow();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(input);
   });
 });
 

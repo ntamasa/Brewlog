@@ -5712,4 +5712,317 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(must(sheetOf()!, '#name')));
     noApiRequest();
   });
+
+  // the edit form of Kenyan Morning from its ⋮ menu, not changed
+  async function openEditFromMenu(harness: RouterTestingHarness): Promise<void> {
+    const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await harness.fixture.whenStable();
+    await settle();
+  }
+
+  // the detail of Kenyan Morning, opened from its name link in the desktop dialog
+  async function openDetailOnDesktop(
+    harness: RouterTestingHarness,
+    element: HTMLElement,
+  ): Promise<void> {
+    const name = buttonWithText(element, 'Kenyan Morning');
+    name.focus();
+    name.click();
+    await vi.waitFor(() =>
+      expect(methodsContainer()?.getAttribute('aria-label')).toBe('Kenyan Morning'),
+    );
+    await harness.fixture.whenStable();
+    await settle();
+  }
+
+  it('the detail moves into a bottom sheet with focus on ×, back into a dialog with focus on ×, and × returns focus to the card name (R66, R26)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const name = buttonWithText(element, 'Kenyan Morning');
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, true);
+
+    const sheet = sheetOf()!;
+    expect(sheet.querySelector('app-brew-detail-dialog')).not.toBeNull();
+    expect(sheet.textContent).toContain('Kenyan Morning');
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(sheet, 'button[aria-label="Close"]')),
+    );
+    noApiRequest();
+
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const dialog = methodsContainer()!;
+    expect(dialog.querySelector('app-brew-detail-dialog')).not.toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(dialog, 'button[aria-label="Close"]')),
+    );
+
+    must(dialog, 'button[aria-label="Close"]').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(name));
+    noApiRequest();
+  });
+
+  it('"Filter & sort" closes when the width crosses to 768 px, keeps Roast Light and the URL, and focuses Search (R66)', async () => {
+    setUpWidth(true);
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    const loader = docLoader(harness);
+    await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
+    await harness.fixture.whenStable();
+
+    await cross(harness, false);
+
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+    ).toBe(true);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('roast=LIGHT'));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(harness.fixture.nativeElement, '#q')),
+    );
+    noApiRequest();
+  });
+
+  it('"Delete this brew?" stays where it is, with focus on "Keep brew", when the width crosses (R66)', async () => {
+    setUpWidth(false);
+    const { harness } = await openJournalPage(http, listWithSaved());
+    const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Delete brew' });
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Delete this brew?'));
+    const keep = buttonWithText(methodsContainer()!, 'Keep brew');
+    await vi.waitFor(() => expect(document.activeElement).toBe(keep));
+
+    await cross(harness, true);
+
+    const dialogs = document.querySelectorAll('mat-dialog-container');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0].textContent).toContain('Delete this brew?');
+    expect(document.activeElement).toBe(keep);
+    noApiRequest();
+  });
+
+  it('the create form from "+ Add brew" returns focus to the FAB after a move to phone, and the form from the FAB returns it to "+ Add brew" (R66)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const addBrew = buttonWithText(element, 'Add brew');
+    addBrew.focus();
+    addBrew.click();
+    await harness.fixture.whenStable();
+    await settle();
+
+    await cross(harness, true);
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    const fab = fabOf(element);
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+
+    fab.click();
+    await harness.fixture.whenStable();
+    await settle();
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const drawer = must(element, 'mat-sidenav');
+    await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
+    buttonWithText(drawer, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(addBrew));
+    noApiRequest();
+  });
+
+  it('the form from "+ Log your first brew" returns focus to that button after a move to phone and a Cancel (R66)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, empty());
+    const first = buttonWithText(element, 'Log your first brew');
+    first.focus();
+    first.click();
+    await harness.fixture.whenStable();
+    await settle();
+
+    await cross(harness, true);
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(first));
+    noApiRequest();
+  });
+
+  it('the methods from the header return focus to the header control they came from, text on desktop and icon on phone (R66)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const text = buttonWithText(element, 'Manage methods');
+    text.focus();
+    text.click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+
+    await cross(harness, true);
+
+    must(sheetOf()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(headerMethodsIcon(element)));
+
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(text));
+    noApiRequest();
+  });
+
+  it('"Done" in the methods from the form, after a move to the drawer, returns focus to the form\'s Brew method select (R66)', async () => {
+    setUpWidth(true);
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(drawer, 'mat-select#method-btn')),
+    );
+    noApiRequest();
+  });
+
+  it('the edit form from the ⋮ returns focus to that ⋮ after a move to phone and a Cancel (R66, R53)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+
+    await cross(harness, true);
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        must(element, 'button[aria-label="Actions for Kenyan Morning"]'),
+      ),
+    );
+    noApiRequest();
+  });
+
+  it('"Edit brew" in the detail moved to a sheet opens the edit form with Kenyan Morning (R66, R26)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, true);
+
+    await vi.waitFor(() =>
+      expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
+    );
+    buttonWithText(sheetOf()!, 'Edit brew').click();
+    await vi.waitFor(() => expect(document.querySelector('app-brew-form')).not.toBeNull());
+    await vi.waitFor(() => expect(brewFormName()).toBe('Kenyan Morning'));
+    noApiRequest();
+  });
+
+  it('the detail crossing runs none of the close: no edit form, no "Delete this brew?" and no request (R66)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, true);
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    await settle();
+
+    expect(document.querySelector('app-brew-form')).toBeNull();
+    expect(document.body.textContent).not.toContain('Delete this brew?');
+    noApiRequest();
+  });
+
+  it('after a moved overlay closes, focus is never on <body> (R66)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const addBrew = buttonWithText(element, 'Add brew');
+    addBrew.focus();
+    addBrew.click();
+    await harness.fixture.whenStable();
+    await settle();
+    await cross(harness, true);
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fabOf(element)));
+    expect(document.activeElement).not.toBe(document.body);
+
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).not.toBe(document.body);
+    noApiRequest();
+  });
+
+  it('a crossing with no "Filter & sort" open leaves the focus on the FAB, not on Search (R66)', async () => {
+    setUpWidth(true);
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+
+    await cross(harness, false);
+    await settle();
+
+    expect(document.activeElement).toBe(fab);
+    noApiRequest();
+  });
+
+  it('after a move, × on the detail whose card a search removed returns focus to the heading "Your brews" (R66, R26)', async () => {
+    setUpWidth(false);
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+    await cross(harness, true);
+    await vi.waitFor(() =>
+      expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
+    );
+    await cross(harness, false);
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+
+    TestBed.inject(JournalStore).setSearch('Sunday');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const sunday = { ...listWithSaved(), items: [{ ...SAVED, id: 8, name: 'Sunday Moka' }] };
+    await vi.waitFor(() =>
+      http.expectOne((request) => request.url.startsWith('/api/brews')).flush(sunday),
+    );
+    await harness.fixture.whenStable();
+
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(must(element, 'h1[tabindex="-1"]')));
+    noApiRequest();
+  });
 });
