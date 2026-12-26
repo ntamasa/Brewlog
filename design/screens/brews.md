@@ -16,7 +16,7 @@
    - Hover: hairline → `outline-strong`, lift 2px. The whole card is the link to brew-detail (stretched link on the name); the ⋮ button sits above it.
 6. **List footer**: "Showing 1–12 of 41" (muted) left, pagination right: ‹ 1 2 3 4 › with the current page as an espresso circle. With 7 or fewer pages every number shows. With more than 7: first page, last page, current page ±1, and a muted, non-clickable "…" (same 40px slot as a number, `aria-hidden`; the nav's aria-label carries "page x of y") for each gap; a gap of exactly one page shows that number instead of "…". Examples, 20 pages: page 1 "1 2 … 20", page 4 "1 2 3 4 5 … 20", page 10 "1 … 9 10 11 … 20", page 20 "1 … 19 20". Phone: stacked, pagination full width as ‹ "PAGE 1 OF 4" ›.
 7. **FAB** (phone only): 56px espresso circle with +, bottom-right, aria-label "Add brew".
-8. **Toast** (bottom-center; on phone top-center, 16px from the top edge and at least 16px from the sides, long text wraps): espresso bar, check icon, ivory text.
+8. **Toast** (bottom-center; on phone top-center, 16px from the top edge and at least 16px from the sides; at most 672px wide, long text wraps inside the bar at every width): espresso bar, check icon, ivory text.
 
 ## Data shown
 | Field | Source/type | Notes |

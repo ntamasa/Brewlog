@@ -37,6 +37,8 @@ New `design/DESIGN.md` (Google Stitch format) and generated `design/prototype/to
 
 **Phone toast (after review of PR #32, BREW-220):** below 768px every toast now shows at the top of the screen, centered, 16px below the top edge (before: 96px above the bottom edge, where it covered "Add to journal" / "Save changes" for up to 4 s after a quick "Done" in the methods over the form). It keeps at least 16px to both sides; a long text wraps to two lines instead of overflowing, and the icon never shrinks or gets cut. From 768px it stays bottom-center as before. Look, texts and the 4 s are unchanged. New screenshots (`.mobile.png`): `brews.saved`, `brews.delete-gone`, `methods.added`, `methods.gone`, `methods.delete-load-error`; before: the same names with `_deprecated`.
 
+**Long toasts wrap at every width (after the third review of PR #32, BREW-220):** from 768px too, a toast is at most 672px wide and a longer text wraps onto more lines inside the bar, also inside a name without spaces, and the 16 × 16px icon is always whole (before: one line that ran out of the bar). Short toasts look the same, so no screenshot changed.
+
 ## Screens
 
 All screens are new. Screenshots exist for every state at both viewports: `design/screenshots/<screen>.<state>.desktop.png` and `.mobile.png`. The full element-level spec of each screen is in `design/screens/<screen>.md`; the flows between them are in `design/screens/index.md`.
