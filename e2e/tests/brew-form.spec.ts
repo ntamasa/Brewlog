@@ -531,6 +531,26 @@ test.describe("brew form", () => {
     );
   });
 
+  test("keeps the Brew name hint on one line in the drawer", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+
+    for (const width of [768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const panel = await openFormFromJournal(page, false);
+      const hint = panel.locator('[data-field="name"] mat-hint');
+
+      await expect
+        .poll(async () => {
+          const box = await hint.boundingBox();
+          return Math.abs(box!.width - 455) <= 1;
+        })
+        .toBe(true);
+      await expectOneLine(hint);
+    }
+  });
+
   test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({
     page,
   }, testInfo) => {

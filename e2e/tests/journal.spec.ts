@@ -232,6 +232,44 @@ test.describe("journal toolbar layout", () => {
       .toBe(true);
   });
 
+  test("starts the search text 42 px into the field", async ({
+    page,
+  }, testInfo) => {
+    await openJournalWithBrew(page, testInfo.project.name);
+
+    const wrapper = page
+      .locator("app-journal-toolbar mat-form-field", {
+        has: page.locator("#q"),
+      })
+      .locator(".mat-mdc-text-field-wrapper");
+    const icon = wrapper.locator("svg");
+    const search = page.locator("#q");
+    const offsets = async () => {
+      const wrapperBox = await wrapper.boundingBox();
+      const iconBox = await icon.boundingBox();
+      const searchBox = await search.boundingBox();
+      return [
+        iconBox!.x - wrapperBox!.x,
+        iconBox!.width,
+        iconBox!.height,
+        searchBox!.x - wrapperBox!.x,
+      ];
+    };
+    const near = (actual: number[], expected: number[]) =>
+      actual.every((value, i) => Math.abs(value - expected[i]) <= 1);
+
+    await expect
+      .poll(async () => near(await offsets(), [14, 20, 20, 42]))
+      .toBe(true);
+
+    if (testInfo.project.name === "desktop") {
+      await page.setViewportSize({ width: 900, height: 900 });
+      await expect
+        .poll(async () => near(await offsets(), [14, 20, 20, 42]))
+        .toBe(true);
+    }
+  });
+
   test("shows the Sort select on desktop with its name and Newest first", async ({
     page,
   }, testInfo) => {
