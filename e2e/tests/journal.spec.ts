@@ -2133,6 +2133,116 @@ test.describe("journal brew detail", () => {
     await expect(detail).toHaveCSS("padding-bottom", "48px");
     await expect(detail).toHaveCSS("padding-left", "48px");
   });
+
+  // the × of the detail: its fill and Material's ring, read as the methods tests read them
+  async function detailClose(page: Page): Promise<Locator> {
+    return page
+      .locator("app-brew-detail-dialog")
+      .getByRole("button", { name: "Close", exact: true });
+  }
+
+  test("opened by mouse, the detail's × is focused with no fill and no ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Mouse");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await expect(close).toBeFocused();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("opened by keyboard, the detail's × shows only the 2 px terracotta ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Keyboard");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "solid");
+    await expect(close).toHaveCSS("outline-width", "2px");
+    await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
+    await expect(close).toHaveCSS("outline-offset", "2px");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("hovering the detail's × shows the hover fill", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Hover");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await close.hover();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0.08");
+  });
 });
 
 test.describe("journal URL", () => {
