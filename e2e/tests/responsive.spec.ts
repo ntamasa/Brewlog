@@ -282,4 +282,56 @@ test.describe("journal layout on tablet", () => {
       await deleteBrews(page.request, ids);
     }
   });
+
+  test("opens Filter & sort as wide as a 1024 px screen, with its two buttons side by side", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const p = uniqueName("R");
+    const ids: number[] = [];
+    try {
+      await createNamedBrews(page.request, p, ids);
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(`/journal?q=${encodeURIComponent(p)}`);
+      await cardPlaces(page);
+      await expect(page.locator("#q")).toBeVisible();
+      await expect(page.locator("#f-method")).toHaveCount(0);
+
+      await page.getByRole("button", { name: /Filters/ }).click();
+      const sheet = page.locator("mat-bottom-sheet-container");
+      await expect(sheet).toBeVisible();
+      await expect(page.locator("mat-dialog-container")).toHaveCount(0);
+      await expect
+        .poll(() =>
+          sheet.evaluate(
+            (el) =>
+              el
+                .getAnimations({ subtree: true })
+                .filter((a) => a.playState === "running").length,
+          ),
+        )
+        .toBe(0);
+
+      const sheetBox = await sheet.boundingBox();
+      const clearBox = await sheet
+        .getByRole("button", { name: "Clear all", exact: true })
+        .boundingBox();
+      const showBox = await sheet
+        .getByRole("button", { name: "Show 13 brews", exact: true })
+        .boundingBox();
+      if (!sheetBox || !clearBox || !showBox) throw new Error("no box");
+      const near = (actual: number, expected: number) =>
+        expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+      near(sheetBox.x, 0);
+      near(sheetBox.width, 1024);
+      expect(sheetBox.height).toBeLessThanOrEqual(691.2 + 1);
+      near(clearBox.x, 24);
+      near(clearBox.width, 484);
+      near(showBox.x, 516);
+      near(showBox.width, 484);
+      near(clearBox.y, showBox.y);
+    } finally {
+      await deleteBrews(page.request, ids);
+    }
+  });
 });
