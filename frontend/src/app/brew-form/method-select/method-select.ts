@@ -111,7 +111,7 @@ export class MethodSelect implements ControlValueAccessor {
 
   // R66: focuses the select when the methods close over a moved form
   focus(): void {
-    throw new Error('BREW-225: not implemented: MethodSelect.focus()');
+    this.matSelect()?.focus();
   }
 
   protected readonly manageValue = MANAGE_VALUE;

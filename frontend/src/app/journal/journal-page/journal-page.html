@@ -18,11 +18,18 @@
           ><span class="brand-name">Brewlog</span></a
         >
         <span class="spacer"></span>
-        <button matButton="text" type="button" class="desktop-only" (click)="openMethods()">
+        <button
+          #methodsText
+          matButton="text"
+          type="button"
+          class="desktop-only"
+          (click)="openMethods()"
+        >
           <mat-icon svgIcon="sliders" class="icon icon-sm" aria-hidden="true"></mat-icon>Manage
           methods
         </button>
         <button
+          #methodsIcon
           matIconButton
           type="button"
           class="mobile-only"
@@ -31,7 +38,13 @@
         >
           <mat-icon svgIcon="sliders" class="icon" aria-hidden="true"></mat-icon>
         </button>
-        <button matButton="filled" type="button" class="desktop-only" (click)="openCreate($event)">
+        <button
+          #addBrew
+          matButton="filled"
+          type="button"
+          class="desktop-only"
+          (click)="openCreate($event)"
+        >
           <mat-icon svgIcon="plus" class="icon icon-sm" aria-hidden="true"></mat-icon>Add brew
         </button>
       </div>
@@ -171,6 +184,7 @@
     </main>
 
     <button
+      #fab
       matFab
       type="button"
       class="mobile-only"

@@ -106,6 +106,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   protected readonly methodStore = inject(MethodStore);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly methodSelect = viewChild(MethodSelect);
   private readonly bannerEl = viewChild<ElementRef<HTMLElement>>('banner');
   private readonly goneBanner = viewChild<ElementRef<HTMLElement>>('goneBanner');
   private readonly cancelButton = viewChild('cancelButton', {
@@ -272,7 +273,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
 
   // R66: focuses the method select when the methods close over a moved form
   focusMethodSelect(): void {
-    throw new Error('BREW-225: not implemented: BrewForm.focusMethodSelect()');
+    this.methodSelect()?.focus();
   }
 
   submit(): void {

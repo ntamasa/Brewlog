@@ -95,8 +95,22 @@ export class JournalPage implements OnInit {
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
+  // the counterparts of the create form's opener and of the methods' opener, one per width (R66)
+  private readonly addBrew = viewChild.required('addBrew', { read: ElementRef });
+  private readonly fab = viewChild.required('fab', { read: ElementRef });
+  private readonly methodsText = viewChild.required('methodsText', { read: ElementRef });
+  private readonly methodsIcon = viewChild.required('methodsIcon', { read: ElementRef });
+  // the overlays a width crossing moved: each is reset when it opens (Re-host on crossing)
+  private formMoved = false;
+  private methodsMoved = false;
+  private detailMoved = false;
+  private detail: { ref: SheetOrDialogRef<BrewDetailDialog, BrewDetailResult>; brew: Brew } | null =
+    null;
+  private filtersRef: MatBottomSheetRef<FiltersSheet> | null = null;
   private readonly urlReady = signal(false);
   private readonly destroyRef = inject(DestroyRef);
+  // a container that closes with the page (tests, navigation) must not schedule focus after it
+  private destroyed = false;
   protected readonly store = inject(JournalStore);
   protected readonly methodStore = inject(MethodStore);
   protected readonly sidenav = viewChild.required(MatSidenav);
@@ -117,6 +131,7 @@ export class JournalPage implements OnInit {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     // the only writer of the URL: a change replaces the entry only when the store says so (B29)
     effect(() => {
       if (!this.urlReady()) return;
@@ -138,12 +153,12 @@ export class JournalPage implements OnInit {
     // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
     let firstRun = true;
     effect(() => {
-      this.viewport.isPhone(); // read only to be tracked: the effect runs again on every change
+      const phone = this.viewport.isPhone(); // the effect runs again on every change
       if (firstRun) {
         firstRun = false;
         return;
       }
-      untracked(() => this.rehost());
+      untracked(() => this.rehost(phone));
     });
   }
 
@@ -187,6 +202,7 @@ export class JournalPage implements OnInit {
     this.dropForm();
     if (this.methodStore.status() === 'idle') this.methodStore.load();
     this.focusReturn = focusReturn;
+    this.formMoved = false;
     this.createForm(brew ? 'edit' : 'create', brew);
     this.hostForm(false);
   }
@@ -334,8 +350,9 @@ export class JournalPage implements OnInit {
     const target = this.focusReturn;
     this.focusReturn = null;
     if (target?.kind === 'create') {
-      if (target.opener.isConnected) {
-        target.opener.focus();
+      const opener = this.formMoved ? this.counterpart(target.opener) : target.opener;
+      if (opener.isConnected) {
+        opener.focus();
       } else {
         this.heading().nativeElement.focus();
       }
@@ -352,25 +369,49 @@ export class JournalPage implements OnInit {
     this.heading().nativeElement.focus();
   }
 
-  protected openDetail(brew: Brew): void {
-    this.sheetOrDialog
-      .open<BrewDetailDialog, BrewDetailResult | undefined>(BrewDetailDialog, {
+  // after a move, the header or FAB button of the new width stands in for the one that opened the form
+  private counterpart(opener: HTMLElement): HTMLElement {
+    const addBrew = this.addBrew().nativeElement;
+    const fab = this.fab().nativeElement;
+    if (opener !== addBrew && opener !== fab) return opener;
+    return this.viewport.isPhone() ? fab : addBrew;
+  }
+
+  protected openDetail(brew: Brew, restoreFocus = true): void {
+    if (restoreFocus) this.detailMoved = false;
+    const ref = this.sheetOrDialog.open<BrewDetailDialog, BrewDetailResult | undefined>(
+      BrewDetailDialog,
+      {
         data: { brew },
         ariaLabel: brew.name,
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
         autoFocus: '[cdkFocusInitial]',
+        restoreFocus,
         panelClass: 'brew-detail-panel',
-      })
-      .afterClosed()
-      .subscribe((result) => {
-        if (result === 'edit') {
-          this.openEdit(brew, 'detail');
-        } else if (result === 'delete') {
-          this.openDelete(brew, 'detail');
-        }
-      });
+      },
+    );
+    this.detail = { ref, brew };
+    ref.afterClosed().subscribe((result) => {
+      if (ref !== this.detail?.ref) return; // closed by a move: it runs no effect
+      this.detail = null;
+      if (result === 'edit') {
+        this.openEdit(brew, 'detail');
+      } else if (result === 'delete') {
+        this.openDelete(brew, 'detail');
+      } else if (this.detailMoved && !this.destroyed) {
+        // the card's name, or the heading when a search has taken the card away
+        afterNextRender(
+          () => {
+            const card = this.cards().find((c) => c.brew().id === brew.id);
+            if (card) card.focusName();
+            else this.heading().nativeElement.focus();
+          },
+          { injector: this.injector },
+        );
+      }
+    });
   }
 
   protected onPageChange(page: number): void {
@@ -393,6 +434,7 @@ export class JournalPage implements OnInit {
       }),
     });
     this.methodsFrom = this.formRef ? 'form' : 'header';
+    this.methodsMoved = false;
     this.hostMethods(false);
   }
 
@@ -443,10 +485,25 @@ export class JournalPage implements OnInit {
     this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
     ref.destroy();
     this.methodsRef = null;
+    if (this.methodsMoved) this.focusAfterMethodsMoved();
+  }
+
+  // R66: the methods that were moved go back to their opener's counterpart, or to the form's method select
+  private focusAfterMethodsMoved(): void {
+    if (this.destroyed) return;
+    const from = this.methodsFrom;
+    afterNextRender(
+      () => {
+        if (from === 'form') this.formRef?.instance.focusMethodSelect();
+        else
+          (this.viewport.isPhone() ? this.methodsIcon() : this.methodsText()).nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   // R66: the open form and methods move into the container of the new width, with their state
-  private rehost(): void {
+  private rehost(phone: boolean): void {
     const active = document.activeElement as HTMLElement | null;
     const keep = [this.formRef, this.methodsRef].some((ref) =>
       ref?.location.nativeElement.contains(active),
@@ -476,9 +533,26 @@ export class JournalPage implements OnInit {
         void this.sidenav().close();
       }
       this.hostForm(true);
+      this.formMoved = true;
     }
     // after the form, so the methods stay on top of it
-    if (methodsOpen) this.hostMethods(true);
+    if (methodsOpen) {
+      this.hostMethods(true);
+      this.methodsMoved = true;
+    }
+    if (this.detail) {
+      const { ref, brew } = this.detail;
+      this.detail = null; // no longer current: its afterClosed does nothing
+      ref.close();
+      this.openDetail(brew, false); // opens with focus on × "Close"
+      this.detailMoved = true;
+    }
+    if (this.filtersRef && !phone) {
+      this.filtersRef.dismiss();
+      afterNextRender(() => document.querySelector<HTMLElement>('#q')?.focus(), {
+        injector: this.injector,
+      });
+    }
     if (this.formRef || methodsOpen) {
       afterNextRender(
         () => {
@@ -508,12 +582,16 @@ export class JournalPage implements OnInit {
   }
 
   protected openFilters(): void {
-    this.bottomSheet.open(FiltersSheet, {
+    const ref = this.bottomSheet.open(FiltersSheet, {
       ariaLabel: 'Filter & sort',
       ariaModal: true,
       backdropClass: 'brewlog-backdrop',
       autoFocus: '[cdkFocusInitial]',
       panelClass: 'brewlog-sheet',
+    });
+    this.filtersRef = ref;
+    ref.afterDismissed().subscribe(() => {
+      if (this.filtersRef === ref) this.filtersRef = null;
     });
   }
 }
