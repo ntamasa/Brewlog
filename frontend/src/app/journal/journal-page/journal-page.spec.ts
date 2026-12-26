@@ -263,6 +263,29 @@ describe('JournalPage', () => {
     http.expectOne('/api/brews?sort=NEWEST&page=2');
   });
 
+  it('shows the count, the footer and the truncated page numbers for page 10 of 20', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal?page=10', JournalPage);
+    await answerMethods(http, harness);
+    http.expectOne('/api/brews?sort=NEWEST&page=10').flush({
+      ...page(109, 12, 10),
+      totalPages: 20,
+      matchingCount: 240,
+      totalCount: 240,
+    });
+    await harness.fixture.whenStable();
+    const element: HTMLElement = harness.fixture.nativeElement;
+    const nav = must(element, 'nav.pagination');
+
+    expect(element.textContent).toContain('240 brews');
+    expect(element.textContent).toContain('Showing 109–120 of 240');
+    expect(
+      Array.from<HTMLElement>(nav.querySelectorAll('button, .page-gap')).map((e) =>
+        e.textContent.trim(),
+      ),
+    ).toEqual(['‹', '1', '…', '9', '10', '11', '…', '20', '›']);
+  });
+
   it('sends the search 250 ms after it is set, from page 1, and writes it to the URL', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/journal', JournalPage);

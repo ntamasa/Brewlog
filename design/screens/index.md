@@ -23,7 +23,7 @@ Prototype support files: `prototype/components.css` (component styles built only
 - brews → methods: "Manage methods" (header) → Done → brews.
 - brew-form → method-open → "Add new method…" → add-method → Add → brew-form with the new method selected.
 - brew-form → method-open → "Manage methods…" → methods → Done → back to brew-form.
-- brews (phone) → filters-sheet: "Filters" button → "Show n brews" → brews (filtered).
+- brews (phone, tablet) → filters-sheet: "Filters" button → "Show n brews" → brews (filtered).
 - brews (filtered / no-results) → brews (default): "Clear all" chip action or "Clear search and filters".
 - brew-form (edit) → brew-gone on Save when the brew was deleted elsewhere → "Save as new brew" → brews (saved), or "Close" → brews.
 - brew-form → method-gone on Save when the chosen method was deleted elsewhere → choose another method → Save.

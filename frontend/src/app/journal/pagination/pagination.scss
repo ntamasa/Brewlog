@@ -25,6 +25,16 @@
   background: var(--color-surface-sunken);
 }
 
+.page-gap {
+  min-width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--color-on-surface-muted);
+  font-size: var(--text-label-md);
+  user-select: none;
+}
+
 .page:disabled {
   color: var(--color-outline-strong);
   cursor: default;
