@@ -30,7 +30,8 @@
 }
 
 .kicker .close {
-  margin-left: auto;
+  align-self: flex-start;
+  margin: -10px -10px 0 auto;
   color: var(--color-on-surface);
 }
 

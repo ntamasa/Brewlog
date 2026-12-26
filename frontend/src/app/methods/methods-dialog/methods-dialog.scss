@@ -12,6 +12,7 @@
 
 /* R47 keeps initial focus on ×: no state-layer fill from focus, ring only on :focus-visible (DESIGN.md Focus rings). */
 .dialog-head .close {
+  margin: -10px -10px 0 0;
   --mat-icon-button-focus-state-layer-opacity: 0;
   --mat-focus-indicator-display: none;
 }
@@ -83,10 +84,6 @@ h2[tabindex='-1']:focus-visible {
 @media (max-width: 767px) {
   :host {
     padding: var(--spacing-lg);
-  }
-
-  .dialog-head .close {
-    margin: -10px -10px 0 0;
   }
 
   .dialog-foot .mat-mdc-button-base {
