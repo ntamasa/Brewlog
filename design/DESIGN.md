@@ -282,7 +282,7 @@ Warm paper neutrals, espresso ink and a single burnt-terracotta accent.
 
 - 8px rhythm (`xs` 4 … `5xl` 144). Content max width 1200px, centered, page margins 48px desktop / 16px mobile.
 - **Landing:** full-viewport hero; sections separated by `4xl`/`5xl` vertical space on desktop, `3xl` on mobile.
-- **App:** sticky header (64px) → page title row → toolbar → 3-column card grid (gutter 24px) → pagination. Mobile: one column, toolbar collapses to search + "Filters" button, FAB bottom-right.
+- **App:** sticky header (64px) → page title row → toolbar → 3-column card grid (gutter 24px) → pagination. Below 1120px the toolbar collapses to search + "Filters" button, which opens a full-width bottom sheet. Mobile: one column, FAB bottom-right.
 - **Drawer** 520px from the right on desktop; on mobile the form is a bottom sheet at 90% viewport height. Dialogs max 480px wide (methods dialog 560px), full-width minus 16px margins on mobile.
 - Breakpoints: mobile < 768px (1 col), tablet 768–1119px (2 col), desktop ≥ 1120px (3 col).
 

@@ -7,8 +7,8 @@
 1. **App header** (sticky, 64px desktop / 56px phone, ivory at 92% with blur, hairline bottom): brand mark + "Brewlog" (links to landing) · spacer · `button-ghost` "Manage methods" with sliders icon (phone: `icon-button`, aria-label "Manage methods") · `button-primary` "+ Add brew" (desktop only).
 2. **Page head**: eyebrow "Tasting journal" (`label-caps`, terracotta) + `headline-lg` "Your brews" (phone `headline-md`); right-aligned muted count ("41 brews" / "3 of 41 brews" / "No brews yet"; singular for exactly 1: "1 brew", "1 of 41 brews"), `aria-live="polite"`.
 3. **Toolbar**, between hairlines:
-   - Desktop: one row, labelled controls (`label-caps` labels): Search input with search icon (2.2fr) · Method select (All methods, then every method incl. custom ones A–Z, "Other" last) · Roast select (All roasts, Light, Medium, Dark) · Min. rating select (Any rating, 2+, 3+, 4+, 5 beans only) · Sort select (Newest first [default], Oldest first, Highest rated, Lowest rated).
-   - Phone: Search input + `button-secondary` "Filters" with a terracotta count badge: counts the active search (non-blank after trimming), method, roast and min rating (0–4); hidden at 0; sort never counts. Method, roast, min rating and sort live in the filters sheet.
+   - Desktop (≥1120px): one row, labelled controls (`label-caps` labels): Search input with search icon (2.2fr) · Method select (All methods, then every method incl. custom ones A–Z, "Other" last) · Roast select (All roasts, Light, Medium, Dark) · Min. rating select (Any rating, 2+, 3+, 4+, 5 beans only) · Sort select (Newest first [default], Oldest first, Highest rated, Lowest rated).
+   - Phone and tablet (<1120px): one row, Search input (fills the row, no visible label) + `button-secondary` "Filters" with a terracotta count badge: counts the active search (non-blank after trimming), method, roast and min rating (0–4); hidden at 0; sort never counts. Method, roast, min rating and sort live in the filters sheet.
 4. **Active filter chips** (only when filters or search are active): `chip-filter` per active search/method/roast/min-rating, each with an × button, then a ghost "Clear all". Sort is not shown as a chip.
 5. **Card grid**: 3 columns ≥1120px, 2 columns 768–1119px, 1 column on phone; gutter 24px (16px phone). 12 cards per page.
    - `brew-card`: top row = 40px fine-line method icon (terracotta) + method name (`label-caps`, muted) + ⋮ `icon-button` (aria-label "Actions for <name>"). Brew name (`headline-sm`, serif). "Bean · Origin" (`body-sm`, muted). Hairline. `bean-rating` (5 thin-line beans, filled = score, `role="img"` "n of 5 beans") left, `roast-tag` (roast swatch + LIGHT/MEDIUM/DARK) right. Tasting notes `body-md` clamped to 3 lines, or muted italic "No tasting notes". Date `body-sm` muted ("28 Oct 2026") pinned to the bottom.
@@ -38,9 +38,9 @@
 |---|---|---|
 | default | Brews loaded, no filters | 12 cards, page 1 of 4, newest first |
 | many-pages | More than 7 pages (example: 240 brews, page 10 of 20) | Count "240 brews"; footer "Showing 109–120 of 240" + ‹ 1 … 9 10 11 … 20 ›; phone ‹ "PAGE 10 OF 20" › |
-| filtered | Search/filters active | Toolbar shows values (Pour Over, Light, 4+ beans, Highest rated); chip row; count "3 of 41 brews"; 3 cards; footer "Showing 1–3 of 3", no pagination when one page; Filters badge "3" on phone |
-| filters-sheet | Phone: "Filters" tapped | Bottom sheet (90% max height) "Filter & sort" over a backdrop: Method select, Roast segmented (All/Light/Medium/Dark), Minimum rating bean picker (44px targets; bean 1 = "Any rating": no min-rating filter, shown with 1 bean filled and the legend "Any rating"; beans 2–5 set the minimum, legend "2+ beans" / "3+ beans" / "4+ beans" / "5 beans only"; screen-reader labels "Any rating", "At least 2 beans" … "At least 5 beans"), Sort select; footer with "Show 3 brews" (live result count; "Show 1 brew" for one) above "Clear all", both full width. Desktop renders like filtered (sheet is phone-only) |
-| filters-sheet-any | Phone sheet with no min rating chosen | Like filters-sheet, but the bean picker shows 1 filled bean, legend "Any rating", primary "Show 7 brews" |
+| filtered | Search/filters active | Toolbar shows values (Pour Over, Light, 4+ beans, Highest rated); chip row; count "3 of 41 brews"; 3 cards; footer "Showing 1–3 of 3", no pagination when one page; Filters badge "3" on phone and tablet |
+| filters-sheet | Phone or tablet: "Filters" tapped | Bottom sheet (full width at both, 90% max height) "Filter & sort" over a backdrop: Method select, Roast segmented (All/Light/Medium/Dark), Minimum rating bean picker (44px targets; bean 1 = "Any rating": no min-rating filter, shown with 1 bean filled and the legend "Any rating"; beans 2–5 set the minimum, legend "2+ beans" / "3+ beans" / "4+ beans" / "5 beans only"; screen-reader labels "Any rating", "At least 2 beans" … "At least 5 beans"), Sort select; footer with "Show 3 brews" (live result count; "Show 1 brew" for one) above "Clear all", both full width; on tablet they sit side by side, each half the width, "Clear all" left. Desktop renders like filtered (the sheet exists only below 1120px) |
+| filters-sheet-any | Phone or tablet sheet with no min rating chosen | Like filters-sheet, but the bean picker shows 1 filled bean, legend "Any rating", primary "Show 7 brews" |
 | card-menu | ⋮ on a card | Popover menu under the ⋮: "Edit brew", "Delete brew" (error color) |
 | saved | Right after create/edit | Toast "“Kenyan Morning” saved to your journal" (4s); that card gets `brew-card-highlight` (terracotta-soft fill + terracotta border), fading back over ~1.2s |
 | delete-gone | A delete answered 404 (brew already deleted elsewhere) | Delete dialog closed; toast "This brew no longer exists" (alert icon, 4 s); list reloaded on the same page (or previous if empty); focus on the heading "Your brews" |
@@ -54,6 +54,7 @@
 - Typing in search filters by brew name (case-insensitive contains), debounced ~250ms; all filters, search and sort combine.
 - Changing search, any filter or sort resets to page 1.
 - Chip × removes just that filter; "Clear all" resets search + filters (sort stays).
+- An open filters sheet stays open with its choices when the width crosses 768px. It closes when the width reaches 1120px: the toolbar then shows the chosen values and focus goes to Search.
 - Pagination: ‹/› and page numbers; ‹ disabled on page 1, › disabled on the last page; scroll to top of the grid after paging.
 - Card click/Enter → brew-detail. ⋮ → card-menu; Esc or outside click closes; arrow keys move between items.
 - "Edit brew" → brew-form (edit). "Delete brew" → brew-delete.
@@ -66,9 +67,10 @@
 - Long names on cards (method label, brew name, bean and origin) wrap and clamp to 2 lines, no tooltip; the detail shows them in full (from grilling).
 - Cards grid (3/2/1 columns) — journal feel, collapses naturally to one column on phone.
 - Numbered pagination, 12 per page — chosen over load-all; page resets to 1 on any search/filter/sort change. Kept custom (not mat-paginator) by spec decision; truncated with "…" beyond 7 pages, never hiding a single page behind "…".
-- Phone min-rating picker: bean 1 means "Any rating" (the API only filters 2–5), so the picker needs no extra control.
+- Sheet min-rating picker (phone and tablet): bean 1 means "Any rating" (the API only filters 2–5), so the picker needs no extra control.
 - Filters badge counts search too (spec decision), so in no-results with a search it shows 4.
-- Toolbar on desktop; on phone, search + "Filters (n)" button opening a bottom sheet, with active filters as removable chips.
+- Five-control toolbar only from 1120px; on phone and tablet, search + "Filters (n)" button opening a bottom sheet, with active filters as removable chips. On tablet the five boxes were too narrow to read their values (from grilling).
+- The tablet filters sheet is the phone's bottom sheet at full width, not a dialog like the other tablet overlays, so it can stay open when a phone is rotated (from grilling).
 - Cards are typographic with a fine-line method icon (no photos, no doodles) — premium restraint; replaces the earlier random doodles.
 - Rating shown as thin-line coffee beans in terracotta, also used as the min-rating picker in the sheet.
 - ⋮ overflow menu (always visible, works on touch) with Edit/Delete, plus card click opens the detail modal.
