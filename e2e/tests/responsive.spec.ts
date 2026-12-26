@@ -65,6 +65,57 @@ async function removeMethod(page: Page, id: number): Promise<void> {
   expect([200, 404]).toContain(removed.status());
 }
 
+// the text of a toast: its surface and one rect per text line
+async function toastText(toast: Locator): Promise<{
+  surface: { left: number; top: number; right: number; bottom: number };
+  lines: { left: number; top: number; right: number; bottom: number }[];
+}> {
+  return toast.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector(".toast")!.lastChild!);
+    const surface = el.getBoundingClientRect();
+    return {
+      surface: {
+        left: surface.left,
+        top: surface.top,
+        right: surface.right,
+        bottom: surface.bottom,
+      },
+      lines: Array.from(range.getClientRects()).map((r) => ({
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+      })),
+    };
+  });
+}
+
+// the icon is whole inside the toast, and the text is inside it on more than one line (R69)
+async function expectWrappedInside(toast: Locator): Promise<void> {
+  const box = await toast.boundingBox();
+  const icon = await toast.locator(".toast .mat-icon").boundingBox();
+  expect(Math.abs(icon!.width - 16)).toBeLessThanOrEqual(1);
+  expect(Math.abs(icon!.height - 16)).toBeLessThanOrEqual(1);
+  expect(icon!.x).toBeGreaterThanOrEqual(box!.x);
+  expect(icon!.y).toBeGreaterThanOrEqual(box!.y);
+  expect(icon!.x + icon!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  expect(icon!.y + icon!.height).toBeLessThanOrEqual(box!.y + box!.height);
+
+  // the text is the last child of .toast, after the icon: one rect per line
+  const text = await toastText(toast);
+  expect(text.lines.length).toBeGreaterThan(1);
+  expect(
+    new Set(text.lines.map((line) => Math.round(line.top))).size,
+  ).toBeGreaterThan(1);
+  for (const line of text.lines) {
+    expect(line.left).toBeGreaterThanOrEqual(text.surface.left - 1);
+    expect(line.right).toBeLessThanOrEqual(text.surface.right + 1);
+    expect(line.top).toBeGreaterThanOrEqual(text.surface.top - 1);
+    expect(line.bottom).toBeLessThanOrEqual(text.surface.bottom + 1);
+  }
+}
+
 test.describe("methods over the phone form sheet", () => {
   test("the methods opened from the form sheet look like the methods bottom sheet and leave the form open", async ({
     page,
@@ -142,6 +193,23 @@ test.describe("methods over the phone form sheet", () => {
       await expect.poll(top).toBeGreaterThanOrEqual(15);
       await expect.poll(top).toBeLessThanOrEqual(17);
 
+      // a short toast is centered, only as wide as its text, with its icon at the start of the text
+      const shortBox = await toast.boundingBox();
+      const shortIcon = await toast.locator(".toast .mat-icon").boundingBox();
+      const shortText = await toastText(toast);
+      expect(shortText.lines).toHaveLength(1);
+      expect(
+        Math.abs(shortBox!.x - (390 - (shortBox!.x + shortBox!.width))),
+      ).toBeLessThanOrEqual(1);
+      expect(shortBox!.width).toBeLessThan(358);
+      expect(
+        Math.abs(
+          shortIcon!.x -
+            shortBox!.x -
+            (shortBox!.x + shortBox!.width - shortText.lines[0].right),
+        ),
+      ).toBeLessThanOrEqual(1);
+
       await dialog
         .getByRole("button", { name: "Done" })
         .click({ timeout: 2000 });
@@ -182,46 +250,7 @@ test.describe("methods over the phone form sheet", () => {
         expect(box!.x).toBeGreaterThanOrEqual(15);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width - 15);
 
-        const icon = await toast.locator(".toast .mat-icon").boundingBox();
-        expect(Math.abs(icon!.width - 16)).toBeLessThanOrEqual(1);
-        expect(Math.abs(icon!.height - 16)).toBeLessThanOrEqual(1);
-        expect(icon!.x).toBeGreaterThanOrEqual(box!.x);
-        expect(icon!.y).toBeGreaterThanOrEqual(box!.y);
-        expect(icon!.x + icon!.width).toBeLessThanOrEqual(box!.x + box!.width);
-        expect(icon!.y + icon!.height).toBeLessThanOrEqual(
-          box!.y + box!.height,
-        );
-
-        // the text is the last child of .toast, after the icon: one rect per line
-        const text = await toast.evaluate((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el.querySelector(".toast")!.lastChild!);
-          const surface = el.getBoundingClientRect();
-          return {
-            surface: {
-              left: surface.left,
-              top: surface.top,
-              right: surface.right,
-              bottom: surface.bottom,
-            },
-            lines: Array.from(range.getClientRects()).map((r) => ({
-              left: r.left,
-              top: r.top,
-              right: r.right,
-              bottom: r.bottom,
-            })),
-          };
-        });
-        expect(text.lines.length).toBeGreaterThan(1);
-        expect(
-          new Set(text.lines.map((line) => Math.round(line.top))).size,
-        ).toBeGreaterThan(1);
-        for (const line of text.lines) {
-          expect(line.left).toBeGreaterThanOrEqual(text.surface.left - 1);
-          expect(line.right).toBeLessThanOrEqual(text.surface.right + 1);
-          expect(line.top).toBeGreaterThanOrEqual(text.surface.top - 1);
-          expect(line.bottom).toBeLessThanOrEqual(text.surface.bottom + 1);
-        }
+        await expectWrappedInside(toast);
       } finally {
         await removeMethod(page, id);
       }
@@ -248,6 +277,48 @@ test.describe("methods over the phone form sheet", () => {
         .toBeGreaterThan(852);
     } finally {
       await removeMethod(page, id);
+    }
+  });
+
+  test("desktop: a long toast wraps inside its bar", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const method = uniqueName("Toast");
+      const brew = uniqueName("Toast brew");
+      const { id, brewIds } = await createMethodWithBrews(page, method, [
+        {
+          name: brew,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          brewDate: today(),
+        },
+      ]);
+      try {
+        await page.goto(`/journal?q=${encodeURIComponent(brew)}`);
+        await page.getByRole("button", { name: `Actions for ${brew}` }).click();
+        await page.getByRole("menuitem", { name: "Edit brew" }).click();
+        const name = `LongToast${Date.now().toString(36)}`.padEnd(100, "x");
+        await page.locator("#name").fill(name);
+        await page.getByRole("button", { name: "Save changes" }).click();
+
+        const toast = await settledToast(
+          page,
+          `“${name}” saved to your journal`,
+        );
+        const box = await toast.boundingBox();
+        expect(box!.width).toBeLessThanOrEqual(672);
+        expect(Math.abs(box!.y + box!.height - (900 - 8))).toBeLessThanOrEqual(
+          1,
+        );
+        await expectWrappedInside(toast);
+      } finally {
+        const deleted = await page.request.delete(`/api/brews/${brewIds[0]}`);
+        expect(deleted.status()).toBe(204);
+        await removeMethod(page, id);
+      }
     }
   });
 });
