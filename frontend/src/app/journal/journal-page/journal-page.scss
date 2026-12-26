@@ -200,6 +200,14 @@ h1[tabindex='-1']:focus-visible {
     height: 56px;
   }
 
+  .page-head {
+    padding: var(--spacing-xl) 0 var(--spacing-md);
+  }
+
+  .page-head h1 {
+    font-size: var(--text-headline-md);
+  }
+
   .grid-top {
     scroll-margin-top: calc(57px + var(--spacing-md));
   }

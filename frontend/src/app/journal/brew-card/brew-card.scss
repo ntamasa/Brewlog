@@ -13,6 +13,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-outline);
   border-radius: var(--radius-md);
+  // flat by default: no shadow at rest (DESIGN.md → Elevation & Depth)
+  box-shadow: none;
   transition:
     border-color 200ms ease,
     transform 200ms ease,
@@ -39,6 +41,7 @@
   margin-left: auto;
   position: relative;
   z-index: 1;
+  color: var(--color-on-surface-muted);
 }
 
 // the name covers the whole card, so a click anywhere on it opens the detail
