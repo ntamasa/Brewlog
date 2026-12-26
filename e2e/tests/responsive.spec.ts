@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { deleteAllBrews } from "../cleanup";
-import { uniqueName } from "./support";
+import { openMethodsDialog, uniqueName } from "./support";
 
 function today(): string {
   const now = new Date();
@@ -78,6 +78,101 @@ test.describe("methods over the phone form sheet", () => {
       .getByRole("button", { name: "Cancel", exact: true })
       .click();
     await page.getByRole("button", { name: "Discard", exact: true }).click();
+  });
+
+  test("phone: the toast after a method delete leaves Done free to tap", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const method = uniqueName("Toast");
+    const created = await page.request.post("/api/methods", {
+      data: { name: method },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      const name = uniqueName("R65");
+      await page.goto("/journal");
+      await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+      await page.locator("#name").fill(name);
+      await page.getByRole("combobox", { name: "Brew method" }).click();
+      await page.getByRole("option", { name: "Manage methods…" }).click();
+
+      const dialog = page.locator(".brewlog-sheet-dialog mat-dialog-container");
+      await dialog
+        .getByRole("button", { name: `Delete ${method}`, exact: true })
+        .click();
+      await dialog
+        .getByRole("button", { name: "Delete method", exact: true })
+        .click();
+
+      const toast = page.locator("mat-snack-bar-container");
+      await expect(toast).toContainText(`“${method}” deleted`);
+      const bottom = async () => {
+        const box = await toast.boundingBox();
+        return box ? box.y + box.height : null;
+      };
+      await expect.poll(bottom).toBeGreaterThanOrEqual(747);
+      await expect.poll(bottom).toBeLessThanOrEqual(749);
+      const done = await dialog
+        .getByRole("button", { name: "Done", exact: true })
+        .boundingBox();
+      expect(done).not.toBeNull();
+      expect((await bottom())!).toBeLessThanOrEqual(done!.y);
+
+      await dialog
+        .getByRole("button", { name: "Done" })
+        .click({ timeout: 2000 });
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator("#name")).toHaveValue(name);
+
+      // nothing is saved: the form's Cancel, then Discard
+      await page
+        .locator("mat-bottom-sheet-container")
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Discard", exact: true }).click();
+    } finally {
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect([200, 404]).toContain(removed.status());
+    }
+  });
+
+  test("desktop: the toast stays at the bottom of the screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const method = uniqueName("Toast");
+    const created = await page.request.post("/api/methods", {
+      data: { name: method },
+    });
+    expect(created.status()).toBe(201);
+    const id = ((await created.json()) as { id: number }).id;
+    try {
+      const { dialog } = await openMethodsDialog(page);
+      await dialog
+        .getByRole("button", { name: `Delete ${method}`, exact: true })
+        .click();
+      await dialog
+        .getByRole("button", { name: "Delete method", exact: true })
+        .click();
+
+      const toast = page.locator("mat-snack-bar-container");
+      await expect(toast).toContainText(`“${method}” deleted`);
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox();
+          return box ? box.y + box.height : null;
+        })
+        .toBeGreaterThan(852);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${id}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect([200, 404]).toContain(removed.status());
+    }
   });
 });
 
