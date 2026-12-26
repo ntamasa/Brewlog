@@ -244,17 +244,19 @@ test.describe("journal toolbar layout", () => {
     await expect(page.locator('label[for="q"]')).toHaveCount(0);
   });
 
-  test("shows the Sort select from 768 px wide, and hides it below", async ({
+  test("shows the Sort select from 1120 px wide, and hides it below", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
     await openJournalWithBrew(page, testInfo.project.name);
 
-    await page.setViewportSize({ width: 767, height: 900 });
+    await page.setViewportSize({ width: 1119, height: 900 });
     await expect(page.locator("#f-sort")).toBeHidden();
+    await expect(page.getByRole("button", { name: /Filters/ })).toBeVisible();
 
-    await page.setViewportSize({ width: 768, height: 900 });
+    await page.setViewportSize({ width: 1120, height: 900 });
     await expect(page.locator("#f-sort")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Filters/ })).toBeHidden();
   });
 });
 
