@@ -6252,20 +6252,16 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
       setUpWidth('desktop');
       const { harness } = await openJournalPage(http, listWithSaved());
       await openEditFromMenu(harness);
-      const trigger = openCalendarFrom(opener);
-      await vi.waitFor(() => expect(calendarShown()).toBe(true));
+      for (const to of ['phone', 'desktop'] as const) {
+        const trigger = openCalendarFrom(opener);
+        await vi.waitFor(() => expect(calendarShown()).toBe(true));
 
-      await cross(harness, 'phone');
-      await pastFlip();
-      expect(calendarShown()).toBe(false);
-      expect(document.activeElement).toBe(trigger);
-      expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
-
-      openCalendarFrom(opener);
-      await vi.waitFor(() => expect(calendarShown()).toBe(true));
-      await cross(harness, 'desktop');
-      await pastFlip();
-      expect(calendarShown()).toBe(false);
+        await cross(harness, to);
+        await pastFlip();
+        expect(calendarShown()).toBe(false);
+        expect(document.activeElement).toBe(trigger);
+        expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
+      }
       noApiRequest();
     },
   );
@@ -6288,45 +6284,104 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
       } else {
         await openMokaStep(harness);
       }
-      const select = await openSelectList(harness, selector);
-      await vi.waitFor(() => expect(listShown()).toBe(true));
+      for (const to of ['phone', 'desktop'] as const) {
+        const select = await openSelectList(harness, selector);
+        await vi.waitFor(() => expect(listShown()).toBe(true));
 
-      await cross(harness, 'phone');
-      await pastFlip();
-      expect(listShown()).toBe(false);
-      expect(document.activeElement).toBe(select);
-      expect(
-        await (
-          await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))
-        ).getValueText(),
-      ).toBe(value);
-
-      await openSelectList(harness, selector);
-      await vi.waitFor(() => expect(listShown()).toBe(true));
-      await cross(harness, 'desktop');
-      await pastFlip();
-      expect(listShown()).toBe(false);
+        await cross(harness, to);
+        await pastFlip();
+        expect(listShown()).toBe(false);
+        expect(document.activeElement).toBe(select);
+        expect(
+          await (
+            await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))
+          ).getValueText(),
+        ).toBe(value);
+      }
       noApiRequest();
     },
   );
 
-  it('the Move list of the delete step with the methods over the form closes on a crossing, focus on the select (R66)', async () => {
-    setUpWidth('desktop');
-    const harness = await openJournalForm(http, false);
-    await chooseManageMethods(http, harness);
-    must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
-    await harness.fixture.whenStable();
-    http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
-    await harness.fixture.whenStable();
-    const select = await openSelectList(harness, '#dl-all');
-    await vi.waitFor(() => expect(listShown()).toBe(true));
+  it.each([
+    { name: '"Move all brews to"', selector: '#dl-all' },
+    { name: 'the "Move “Brew 1” to" list', selector: '[aria-label="Move “Brew 1” to"]' },
+  ])(
+    '$name with the methods over the form closes on a crossing, keeps every choice, and focus is on the select (R66)',
+    async ({ selector }) => {
+      setUpWidth('desktop');
+      const harness = await openJournalForm(http, false);
+      await chooseManageMethods(http, harness);
+      must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+      await harness.fixture.whenStable();
+      http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+      await harness.fixture.whenStable();
+      await (
+        await docLoader(harness).getHarness(
+          MatSelectHarness.with({ selector: '[aria-label="Move “Brew 2” to"]' }),
+        )
+      ).clickOptions({ text: 'AeroPress' });
 
-    await cross(harness, 'phone');
-    await pastFlip();
-    expect(listShown()).toBe(false);
-    expect(document.activeElement).toBe(select);
-    noApiRequest();
-  });
+      for (const to of ['phone', 'desktop'] as const) {
+        const select = await openSelectList(harness, selector);
+        await vi.waitFor(() => expect(listShown()).toBe(true));
+
+        await cross(harness, to);
+        await pastFlip();
+        expect(listShown()).toBe(false);
+        expect(document.activeElement).toBe(select);
+        expect(
+          await (
+            await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))
+          ).getValueText(),
+        ).toBe('Other');
+        expect(must(document.body, 'p.summary').textContent.trim()).toBe(
+          '2 to Other · 1 to AeroPress',
+        );
+      }
+      noApiRequest();
+    },
+  );
+
+  it.each([
+    { from: 'desktop' as const, to: 'phone' as const },
+    { from: 'phone' as const, to: 'desktop' as const },
+  ])(
+    'a crossing while the form is closing keeps the form, $from to $to (R66)',
+    async ({ from, to }) => {
+      setUpWidth(from);
+      const { harness } = await openJournalPage(http, listWithSaved());
+      if (from === 'desktop') {
+        await openEditFromMenu(harness);
+      } else {
+        await openEditSheet(harness);
+      }
+      const form = must(document.body, 'app-brew-form');
+
+      // no await between the click and the crossing: the form is still closing when the width changes
+      buttonWithText(form, 'Cancel').click();
+      await cross(harness, to);
+      await pastFlip();
+
+      expect(document.querySelectorAll('app-brew-form')).toHaveLength(1);
+      expect(document.querySelector('app-brew-form')).toBe(form);
+      if (to === 'phone') {
+        expect(sheetOf()?.contains(form)).toBe(true);
+      } else {
+        expect(must(document.body, 'mat-sidenav.mat-drawer-opened').contains(form)).toBe(true);
+      }
+      expect(brewFormName()).toBe('Kenyan Morning');
+      noApiRequest();
+
+      buttonWithText(must(document.body, 'app-brew-form'), 'Cancel').click();
+      await harness.fixture.whenStable();
+      await vi.waitFor(() => expect(document.querySelector('app-brew-form')).toBeNull());
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(
+          must(document.body, 'button[aria-label="Actions for Kenyan Morning"]'),
+        ),
+      );
+    },
+  );
 
   it('a calendar flipped right after its opening click closes too, and the next click opens it (R66)', async () => {
     setUpWidth('desktop');
