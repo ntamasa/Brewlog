@@ -266,9 +266,12 @@ describe.each([
         maxWidth: '100vw',
         maxHeight: '90vh',
         autoFocus: '[cdkFocusInitial]',
+        backdropClass: 'brewlog-backdrop',
       }),
     );
     await vi.waitFor(() => expect(dialogContainer()!.getAttribute('aria-modal')).toBe('true'));
+    await vi.waitFor(() => expect(backdrop().classList).toContain('brewlog-backdrop'));
+    expect(backdrop().classList).not.toContain('cdk-overlay-dark-backdrop');
     expect(ref.componentInstance).toBeInstanceOf(Probe);
     expect(ref.componentInstance.data.n).toBe(1);
     ref.close('done');
