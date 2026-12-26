@@ -421,6 +421,74 @@ test.describe("journal page look", () => {
     ).toHaveCSS("color", "rgb(107, 90, 78)");
   });
 
+  test("puts the card's ⋮ 15 px from the card's edge", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Menu`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const card = page.locator("app-brew-card mat-card").first();
+    const top = card.locator(".card-top");
+    const menu = page.getByRole("button", {
+      name: `Actions for ${name}`,
+      exact: true,
+    });
+    await expect
+      .poll(async () => {
+        const cardBox = await boxOf(card);
+        const topBox = await boxOf(top);
+        const menuBox = await boxOf(menu);
+        return {
+          size: [Math.round(menuBox.width), Math.round(menuBox.height)],
+          rightGap: Math.round(
+            cardBox.x + cardBox.width - (menuBox.x + menuBox.width),
+          ),
+          topHeight: Math.round(topBox.height),
+          centreGap: Math.round(
+            menuBox.y + menuBox.height / 2 - (topBox.y + topBox.height / 2),
+          ),
+        };
+      })
+      .toEqual({ size: [44, 44], rightGap: 15, topHeight: 40, centreGap: 0 });
+  });
+
+  test("puts the detail's × in its corner", async ({ page }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const name = uniqueName(`L ${testInfo.project.name} Corner`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, phone);
+
+    const scope = phone
+      ? page.locator("mat-bottom-sheet-container")
+      : page.locator("mat-dialog-container");
+    const close = scope.getByRole("button", { name: "Close", exact: true });
+    const detail = page.locator("app-brew-detail-dialog");
+    const kicker = detail.locator(".kicker");
+    await expect
+      .poll(async () => {
+        const detailBox = await boxOf(detail);
+        const kickerBox = await boxOf(kicker);
+        const closeBox = await boxOf(close);
+        return {
+          size: [Math.round(closeBox.width), Math.round(closeBox.height)],
+          aboveKicker: Math.round(kickerBox.y - closeBox.y),
+          kickerHeight: Math.round(kickerBox.height),
+          rightGap: Math.round(
+            detailBox.x + detailBox.width - (closeBox.x + closeBox.width),
+          ),
+        };
+      })
+      .toEqual({
+        size: [44, 44],
+        aboveKicker: 10,
+        kickerHeight: 40,
+        rightGap: phone ? 14 : 38,
+      });
+  });
+
   test("gives the page head its phone and desktop title and padding", async ({
     page,
   }, testInfo) => {

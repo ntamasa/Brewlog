@@ -421,8 +421,8 @@ test.describe("brew methods", () => {
       })
       .toEqual({
         closeSize: [44, 44],
-        closeRightGap: 32,
-        closeAboveTitle: 0,
+        closeRightGap: 22,
+        closeAboveTitle: 10,
         doneWidth: 84,
         doneRightGap: 32,
       });
