@@ -85,6 +85,7 @@ export class SheetOrDialog {
       maxHeight: '90vh',
       position: { bottom: '0' },
       ariaModal: true,
+      backdropClass: 'brewlog-backdrop',
       panelClass: 'brewlog-sheet-dialog',
     });
   }
