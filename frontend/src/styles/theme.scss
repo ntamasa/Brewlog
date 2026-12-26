@@ -390,3 +390,15 @@ html {
     )
   );
 }
+
+// phone: the toast is 16 px from the top and the sides, and as wide as its text (R69). Material's own
+// styles load after this file, so .cdk-overlay-pane is there to win the tie
+@media (max-width: 767px) {
+  .cdk-overlay-pane .mat-mdc-snack-bar-container {
+    margin: var(--spacing-md);
+  }
+  .cdk-overlay-pane .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+    width: auto;
+    min-width: 0;
+  }
+}

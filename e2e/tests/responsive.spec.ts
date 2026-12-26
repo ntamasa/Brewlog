@@ -1,12 +1,256 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { deleteAllBrews } from "../cleanup";
-import { uniqueName } from "./support";
+import {
+  createMethodWithBrews,
+  openMethodsDialog,
+  uniqueName,
+} from "./support";
 
 function today(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+// the methods dialog over the create form, on a phone
+async function openMethodsOverForm(page: Page, name: string): Promise<Locator> {
+  await page.goto("/journal");
+  await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+  await page.locator("#name").fill(name);
+  await page.getByRole("combobox", { name: "Brew method" }).click();
+  await page.getByRole("option", { name: "Manage methods…" }).click();
+  return page.locator(".brewlog-sheet-dialog mat-dialog-container");
+}
+
+async function deleteInDialog(dialog: Locator, method: string): Promise<void> {
+  await dialog
+    .getByRole("button", { name: `Delete ${method}`, exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Delete method", exact: true })
+    .click();
+}
+
+// waits until the toast holds the text and its opening animation has ended, then returns its surface
+async function settledToast(page: Page, text: string): Promise<Locator> {
+  const bar = page.locator("mat-snack-bar-container");
+  await expect(bar).toContainText(text);
+  await expect(bar).toHaveClass(/\bmat-snack-bar-container-enter\b/);
+  await expect
+    .poll(() =>
+      bar.evaluate(
+        (el) =>
+          el
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation.playState === "running").length,
+      ),
+    )
+    .toBe(0);
+  return page.locator(".mat-mdc-snackbar-surface");
+}
+
+// nothing is saved: the form's Cancel, then Discard
+async function discardForm(page: Page): Promise<void> {
+  await page
+    .locator("mat-bottom-sheet-container")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+}
+
+async function removeMethod(page: Page, id: number): Promise<void> {
+  const removed = await page.request.post(`/api/methods/${id}/delete`, {
+    data: { reassignments: [] },
+  });
+  expect([200, 404]).toContain(removed.status());
+}
+
+test.describe("methods over the phone form sheet", () => {
+  test("the methods opened from the form sheet look like the methods bottom sheet and leave the form open", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("R65");
+    const dialog = await openMethodsOverForm(page, name);
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
+      )
+      .toBe(0);
+    await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+    await expect(page.locator("#name")).toHaveValue(name);
+
+    const box = await surface.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.width - 390)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.y + box!.height - 844)).toBeLessThanOrEqual(1);
+    expect(box!.height).toBeLessThanOrEqual(0.9 * 844 + 1);
+
+    const radii = await surface.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomLeftRadius,
+        style.borderBottomRightRadius,
+      ];
+    });
+    expect(radii).toEqual(["4px", "4px", "0px", "0px"]);
+
+    const handle = dialog.locator(".sheet-handle");
+    await expect(handle).toBeVisible();
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
+
+    const backdrops = page.locator(
+      ".cdk-overlay-backdrop.cdk-overlay-backdrop-showing",
+    );
+    await expect(backdrops).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await expect(backdrops.nth(index)).toHaveCSS(
+        "background-color",
+        "rgba(43, 29, 22, 0.5)",
+      );
+    }
+
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#name")).toHaveValue(name);
+
+    await discardForm(page);
+  });
+
+  test("phone: the toast after a method delete is at the top and leaves Add to journal free to tap", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const method = uniqueName("Toast");
+    const { id } = await createMethodWithBrews(page, method, []);
+    try {
+      const name = uniqueName("R65");
+      const dialog = await openMethodsOverForm(page, name);
+      await deleteInDialog(dialog, method);
+
+      const toast = await settledToast(page, `“${method}” deleted`);
+      const top = async () => (await toast.boundingBox())!.y;
+      await expect.poll(top).toBeGreaterThanOrEqual(15);
+      await expect.poll(top).toBeLessThanOrEqual(17);
+
+      await dialog
+        .getByRole("button", { name: "Done" })
+        .click({ timeout: 2000 });
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator("#name")).toHaveValue(name);
+
+      const add = page
+        .locator("mat-bottom-sheet-container")
+        .getByRole("button", { name: "Add to journal" });
+      const toastBox = await toast.boundingBox();
+      const addBox = await add.boundingBox();
+      expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(addBox!.y + 1);
+      await add.click({ trial: true, timeout: 2000 });
+
+      await discardForm(page);
+    } finally {
+      await removeMethod(page, id);
+    }
+  });
+
+  test("phone: a long toast wraps and keeps 16 px to the sides", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    for (const width of [390, 320]) {
+      const method = `LongToast${Date.now().toString(36)}`.padEnd(50, "x");
+      await page.setViewportSize({ width, height: 844 });
+      const { id } = await createMethodWithBrews(page, method, []);
+      try {
+        const { dialog } = await openMethodsDialog(page);
+        await deleteInDialog(dialog, method);
+
+        const toast = await settledToast(page, `“${method}” deleted`);
+        const top = async () => (await toast.boundingBox())!.y;
+        await expect.poll(top).toBeGreaterThanOrEqual(15);
+        await expect.poll(top).toBeLessThanOrEqual(17);
+        const box = await toast.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(15);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width - 15);
+
+        const icon = await toast.locator(".toast .mat-icon").boundingBox();
+        expect(Math.abs(icon!.width - 16)).toBeLessThanOrEqual(1);
+        expect(Math.abs(icon!.height - 16)).toBeLessThanOrEqual(1);
+        expect(icon!.x).toBeGreaterThanOrEqual(box!.x);
+        expect(icon!.y).toBeGreaterThanOrEqual(box!.y);
+        expect(icon!.x + icon!.width).toBeLessThanOrEqual(box!.x + box!.width);
+        expect(icon!.y + icon!.height).toBeLessThanOrEqual(
+          box!.y + box!.height,
+        );
+
+        // the text is the last child of .toast, after the icon: one rect per line
+        const text = await toast.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.querySelector(".toast")!.lastChild!);
+          const surface = el.getBoundingClientRect();
+          return {
+            surface: {
+              left: surface.left,
+              top: surface.top,
+              right: surface.right,
+              bottom: surface.bottom,
+            },
+            lines: Array.from(range.getClientRects()).map((r) => ({
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+            })),
+          };
+        });
+        expect(text.lines.length).toBeGreaterThan(1);
+        expect(
+          new Set(text.lines.map((line) => Math.round(line.top))).size,
+        ).toBeGreaterThan(1);
+        for (const line of text.lines) {
+          expect(line.left).toBeGreaterThanOrEqual(text.surface.left - 1);
+          expect(line.right).toBeLessThanOrEqual(text.surface.right + 1);
+          expect(line.top).toBeGreaterThanOrEqual(text.surface.top - 1);
+          expect(line.bottom).toBeLessThanOrEqual(text.surface.bottom + 1);
+        }
+      } finally {
+        await removeMethod(page, id);
+      }
+    }
+  });
+
+  test("desktop: the toast stays at the bottom of the screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const method = uniqueName("Toast");
+    const { id } = await createMethodWithBrews(page, method, []);
+    try {
+      const { dialog } = await openMethodsDialog(page);
+      await deleteInDialog(dialog, method);
+
+      const toast = page.locator("mat-snack-bar-container");
+      await expect(toast).toContainText(`“${method}” deleted`);
+      await expect
+        .poll(async () => {
+          const box = await toast.boundingBox();
+          return box ? box.y + box.height : null;
+        })
+        .toBeGreaterThan(852);
+    } finally {
+      await removeMethod(page, id);
+    }
+  });
+});
 
 test.describe("journal pagination on phone", () => {
   test("keeps a 7-page journal inside the phone screen and opens the form from the FAB", async ({
