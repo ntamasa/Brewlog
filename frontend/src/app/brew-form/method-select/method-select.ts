@@ -114,6 +114,14 @@ export class MethodSelect implements ControlValueAccessor {
     this.matSelect()?.focus();
   }
 
+  // R66: closes an open list and returns the element that opened it, or null when none is open
+  closePopups(): HTMLElement | null {
+    const select = this.matSelect();
+    if (!select?.panelOpen) return null;
+    select.close();
+    return select._elementRef.nativeElement;
+  }
+
   protected readonly manageValue = MANAGE_VALUE;
   protected readonly addValue = ADD_VALUE;
 

@@ -527,7 +527,10 @@ export class JournalPage implements OnInit {
 
   // R66: the open form and methods move into the container of the new width, with their state
   private rehost(): void {
-    const active = document.activeElement as HTMLElement | null;
+    // an open calendar or list closes first: it would stay behind the moved view
+    const opener =
+      this.methodsRef?.instance.closePopups() ?? this.formRef?.instance.closePopups() ?? null;
+    const active = opener ?? (document.activeElement as HTMLElement | null);
     const keep = [this.formRef, this.methodsRef].some((ref) =>
       ref?.location.nativeElement.contains(active),
     )

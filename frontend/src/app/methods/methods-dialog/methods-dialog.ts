@@ -69,6 +69,7 @@ export class MethodsDialog {
   private readonly newMatInput = viewChild('newInput', { read: MatInput });
   private readonly renameInput = viewChild<ElementRef<HTMLInputElement>>('renameInput');
   private readonly renameMatInput = viewChild('renameInput', { read: MatInput });
+  private readonly deleteStepView = viewChild(DeleteStep);
   private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
   // R34: set by a successful inline delete; the title takes focus once the list has reloaded
   private readonly focusTitleAfterLoad = signal(false);
@@ -424,6 +425,11 @@ export class MethodsDialog {
     this.renamingId.set(null);
     if (id === null) return;
     this.focusPencil(id);
+  }
+
+  // R66: closes the open list of the delete step, and returns the element that opened it
+  closePopups(): HTMLElement | null {
+    return this.deleteStepView()?.closePopups() ?? null;
   }
 
   // R56: the backdrop, routed by JournalPage: nothing while a change is in flight
