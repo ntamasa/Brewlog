@@ -6351,6 +6351,49 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     noApiRequest();
   });
 
+  it('with animations on, a calendar flipped right after its opening click closes with focus back on its button (R66)', async () => {
+    TestBed.overrideProvider(MATERIAL_ANIMATIONS, { useValue: { animationsDisabled: false } });
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+
+    await cross(harness, 'phone');
+    expect(calendarShown()).toBe(true);
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
+    noApiRequest();
+  });
+
+  it('focus moved to Origin while the calendar is still open stays there (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    openCalendarFrom('button');
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('.mat-datepicker-content')).toBeTruthy(),
+    );
+    const close = vi
+      .spyOn(MatDatepicker.prototype, 'close')
+      .mockImplementationOnce(() => undefined);
+
+    let shownAtMove = false;
+    setTimeout(() => {
+      shownAtMove = calendarShown();
+      must(document.body, '#origin').focus();
+    }, 10);
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(shownAtMove).toBe(true);
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(must(document.body, '#origin'));
+    close.mockRestore();
+    noApiRequest();
+  });
+
   it('with no popup open, a crossing keeps the focus in Origin (R66)', async () => {
     setUpWidth('desktop');
     const harness = await editInDrawer();
