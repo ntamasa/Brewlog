@@ -378,14 +378,14 @@ test.describe("journal button icons", () => {
     if (testInfo.project.name === "desktop") {
       await page.setViewportSize({ width: 900, height: 900 });
     }
-    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.goto("/journal");
 
     const filters = page.getByRole("button", { name: /Filters/ });
     await expect
       .poll(() => paddingOf(filters))
       .toEqual({ left: 17, right: 17, width: 100 });
 
-    await page.goto(`/journal?q=${encodeURIComponent(name)}&roast=LIGHT`);
+    await page.goto("/journal?roast=LIGHT");
     const badge = filters.locator(".badge");
     await expect(badge).toHaveText("1");
     await expect
