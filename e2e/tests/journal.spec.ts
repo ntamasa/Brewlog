@@ -300,6 +300,125 @@ test.describe("journal button icons", () => {
       .toEqual({ sized: true, centredY: true, centredX: true });
   }
 
+  // the right edge of a button's text: its text nodes only, outside icons and the badge
+  async function textEnd(button: Locator): Promise<number> {
+    return button.evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let right = -Infinity;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        if (node.parentElement?.closest("mat-icon, svg, .badge")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of Array.from(range.getClientRects())) {
+          right = Math.max(right, rect.right);
+        }
+      }
+      return right;
+    });
+  }
+
+  // a button's side padding, from its icon to its left edge and from its text to its right edge,
+  // and its width, in whole pixels
+  async function paddingOf(
+    button: Locator,
+  ): Promise<{ left: number; right: number; width: number }> {
+    const box = await boxOf(button);
+    const icon = await boxOf(button.locator("svg").first());
+    const end = await textEnd(button);
+    return {
+      left: Math.round(icon.x - box.x),
+      right: Math.round(box.x + box.width - end),
+      width: Math.round(box.width),
+    };
+  }
+
+  test("pads the header's buttons evenly", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("I desktop Header");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const addBrew = page.locator(".app-header button", {
+      hasText: "Add brew",
+    });
+    const manage = page.getByRole("button", {
+      name: "Manage methods",
+      exact: true,
+    });
+    await expect
+      .poll(() => paddingOf(addBrew))
+      .toEqual({ left: 25, right: 25, width: 140 });
+    await expect
+      .poll(() => paddingOf(manage))
+      .toEqual({ left: 17, right: 17, width: 174 });
+
+    // the focus ring of each button sits on its whole box, so its gap is measured from the edge
+    for (const button of [addBrew, manage]) {
+      await expect
+        .poll(async () => {
+          const box = await boxOf(button);
+          const ring = await boxOf(button.locator(".mat-focus-indicator"));
+          return [
+            Math.abs(ring.x - box.x) <= 0.5,
+            Math.abs(ring.y - box.y) <= 0.5,
+            Math.abs(ring.width - box.width) <= 0.5,
+            Math.abs(ring.height - box.height) <= 0.5,
+          ];
+        })
+        .toEqual([true, true, true, true]);
+    }
+  });
+
+  test("pads Filters evenly, with its badge 8 px after the text", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`I ${testInfo.project.name} Badge`);
+    await createBrew(page, name);
+    if (testInfo.project.name === "desktop") {
+      await page.setViewportSize({ width: 900, height: 900 });
+    }
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const filters = page.getByRole("button", { name: /Filters/ });
+    await expect
+      .poll(() => paddingOf(filters))
+      .toEqual({ left: 17, right: 17, width: 100 });
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}&roast=LIGHT`);
+    const badge = filters.locator(".badge");
+    await expect(badge).toHaveText("1");
+    await expect
+      .poll(async () => {
+        const button = await boxOf(filters);
+        const badgeBox = await boxOf(badge);
+        const end = await textEnd(filters);
+        return {
+          gap: Math.round(badgeBox.x - end),
+          rightGap: Math.round(
+            button.x + button.width - (badgeBox.x + badgeBox.width),
+          ),
+        };
+      })
+      .toEqual({ gap: 8, rightGap: 17 });
+  });
+
+  test("pads the detail's Edit brew evenly", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("I desktop EditBrew");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, false);
+
+    const edit = page
+      .locator("mat-dialog-container")
+      .getByRole("button", { name: "Edit brew", exact: true });
+    await expect
+      .poll(() => paddingOf(edit))
+      .toEqual({ left: 25, right: 25, width: 138 });
+  });
+
   test("centres the icons in the journal's buttons", async ({
     page,
   }, testInfo) => {

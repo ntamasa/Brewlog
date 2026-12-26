@@ -423,7 +423,7 @@ test.describe("brew methods", () => {
         closeSize: [44, 44],
         closeRightGap: 22,
         closeAboveTitle: 10,
-        doneWidth: 84,
+        doneWidth: 86,
         doneRightGap: 32,
       });
   });
