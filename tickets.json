@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing, Popups on crossing: BREW-223; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing, Popups on crossing: BREW-223; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`), BREW-220 (\"Phone toast (R69)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -5381,11 +5381,19 @@
           "heading": "R65"
         },
         {
+          "from": "spec.md",
+          "heading": "R69"
+        },
+        {
           "text": "## Business rules"
         },
         {
           "from": "spec.md",
           "heading": "B14"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B24"
         },
         {
           "from": "spec.md",
@@ -5403,7 +5411,7 @@
           "heading": "Closing blocked during a change"
         },
         {
-          "text": "Technical design → Overlay hosting, Overlay focus and Frontend: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+          "text": "Technical design → Overlay hosting, Overlay focus, Frontend and UI implementation (\"Phone toast (R69)\"): in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
@@ -5417,7 +5425,16 @@
       "attachments": [
         "design/screenshots/methods.default.mobile.png",
         "design/screenshots/methods.added.mobile.png",
-        "design/screenshots/brew-form.create.mobile.png"
+        "design/screenshots/brew-form.create.mobile.png",
+        "design/screenshots/methods.added.mobile_deprecated.png",
+        "design/screenshots/methods.gone.mobile.png",
+        "design/screenshots/methods.gone.mobile_deprecated.png",
+        "design/screenshots/methods.delete-load-error.mobile.png",
+        "design/screenshots/methods.delete-load-error.mobile_deprecated.png",
+        "design/screenshots/brews.saved.mobile.png",
+        "design/screenshots/brews.saved.mobile_deprecated.png",
+        "design/screenshots/brews.delete-gone.mobile.png",
+        "design/screenshots/brews.delete-gone.mobile_deprecated.png"
       ]
     },
     {
@@ -5481,6 +5498,21 @@
         "S29.3"
       ],
       "done": true
+    },
+    {
+      "id": "S29.5",
+      "type": "subtask",
+      "key": "BREW-265",
+      "parent": "S29",
+      "summary": "Fix: phone toast at the top of the screen, clear of the form's buttons",
+      "description": [
+        {
+          "file": "tickets/S29.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S29.4"
+      ]
     },
     {
       "id": "S28",
