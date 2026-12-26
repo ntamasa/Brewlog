@@ -130,7 +130,15 @@ html {
       container-height: var(--spacing-control-height),
       container-vertical-padding: 10px,
       container-text-size: var(--text-body-md),
+      container-text-font: var(--font-body-md),
+      container-text-weight: var(--font-weight-body-md),
+      container-text-line-height: 1.6,
+      container-text-tracking: normal,
       subscript-text-size: var(--text-body-sm),
+      subscript-text-font: var(--font-body-sm),
+      subscript-text-weight: var(--font-weight-body-sm),
+      subscript-text-line-height: 1.5,
+      subscript-text-tracking: normal,
     )
   );
 
@@ -141,6 +149,11 @@ html {
       enabled-arrow-color: var(--color-on-surface-muted),
       focused-arrow-color: var(--color-tertiary),
       panel-background-color: var(--color-surface),
+      trigger-text-font: var(--font-body-md),
+      trigger-text-size: var(--text-body-md),
+      trigger-text-weight: var(--font-weight-body-md),
+      trigger-text-line-height: 1.6,
+      trigger-text-tracking: normal,
     )
   );
 
