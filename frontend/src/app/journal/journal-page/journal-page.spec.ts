@@ -12,6 +12,7 @@ import { provideAppInitializer } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatDatepicker } from '@angular/material/datepicker';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MATERIAL_ANIMATIONS, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
@@ -6192,6 +6193,173 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     must(methodsContainer()!, 'button[aria-label="Close"]').click();
     await vi.waitFor(() => expect(methodsContainer()).toBeNull());
     await vi.waitFor(() => expect(document.activeElement).toBe(must(element, 'h1[tabindex="-1"]')));
+    noApiRequest();
+  });
+
+  // the calendar of the edit form, opened from its button or from #date with Alt + Down
+  function openCalendarFrom(opener: 'button' | 'date'): HTMLElement {
+    if (opener === 'button') {
+      const button = must(document.body, '[data-field="date"] .mat-datepicker-toggle button');
+      button.focus();
+      button.click();
+      return button;
+    }
+    const input = must(document.body, '#date');
+    input.focus();
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true });
+    Object.defineProperty(event, 'keyCode', { value: 40 });
+    input.dispatchEvent(event);
+    return input;
+  }
+
+  // the list of a select: its trigger is the mat-select element, which takes the focus
+  async function openSelectList(
+    harness: RouterTestingHarness,
+    selector: string,
+  ): Promise<HTMLElement> {
+    const select = must(document.body, `mat-select${selector}`);
+    select.focus();
+    await (await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))).open();
+    return select;
+  }
+
+  function calendarShown(): boolean {
+    return document.querySelector('.mat-datepicker-content') !== null;
+  }
+
+  function listShown(): boolean {
+    return document.querySelector('.mat-mdc-select-panel') !== null;
+  }
+
+  it.each([
+    { name: 'the calendar button', opener: 'button' as const },
+    { name: '#date', opener: 'date' as const },
+  ])(
+    'the calendar opened from $name closes on a crossing with focus back on it and the date kept (R66)',
+    async ({ opener }) => {
+      setUpWidth('desktop');
+      const { harness } = await openJournalPage(http, listWithSaved());
+      await openEditFromMenu(harness);
+      const trigger = openCalendarFrom(opener);
+      await vi.waitFor(() => expect(calendarShown()).toBe(true));
+
+      await cross(harness, 'phone');
+      await pastFlip();
+      expect(calendarShown()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+      expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
+
+      openCalendarFrom(opener);
+      await vi.waitFor(() => expect(calendarShown()).toBe(true));
+      await cross(harness, 'desktop');
+      await pastFlip();
+      expect(calendarShown()).toBe(false);
+      noApiRequest();
+    },
+  );
+
+  it.each([
+    { name: 'the Brew method list', selector: '#method-btn', value: 'Pour Over' },
+    { name: 'the "Move all brews to" list', selector: '#dl-all', value: 'Other' },
+    {
+      name: 'the "Move “Brew 1” to" list',
+      selector: '[aria-label="Move “Brew 1” to"]',
+      value: 'Other',
+    },
+  ])(
+    '$name closes on a crossing, keeps its choice, and focus is on the select (R66)',
+    async ({ selector, value }) => {
+      setUpWidth('desktop');
+      const { harness } = await openJournalPage(http, listWithSaved());
+      if (selector === '#method-btn') {
+        await openEditFromMenu(harness);
+      } else {
+        await openMokaStep(harness);
+      }
+      const select = await openSelectList(harness, selector);
+      await vi.waitFor(() => expect(listShown()).toBe(true));
+
+      await cross(harness, 'phone');
+      await pastFlip();
+      expect(listShown()).toBe(false);
+      expect(document.activeElement).toBe(select);
+      expect(
+        await (
+          await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))
+        ).getValueText(),
+      ).toBe(value);
+
+      await openSelectList(harness, selector);
+      await vi.waitFor(() => expect(listShown()).toBe(true));
+      await cross(harness, 'desktop');
+      await pastFlip();
+      expect(listShown()).toBe(false);
+      noApiRequest();
+    },
+  );
+
+  it('the Move list of the delete step with the methods over the form closes on a crossing, focus on the select (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await openJournalForm(http, false);
+    await chooseManageMethods(http, harness);
+    must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+    await harness.fixture.whenStable();
+    const select = await openSelectList(harness, '#dl-all');
+    await vi.waitFor(() => expect(listShown()).toBe(true));
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(listShown()).toBe(false);
+    expect(document.activeElement).toBe(select);
+    noApiRequest();
+  });
+
+  it('a calendar flipped right after its opening click closes too, and the next click opens it (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+
+    button.click();
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    noApiRequest();
+  });
+
+  it('a calendar whose close Material ignores is closed by the next try (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    const close = vi
+      .spyOn(MatDatepicker.prototype, 'close')
+      .mockImplementationOnce(() => undefined);
+
+    await cross(harness, 'phone');
+    expect(calendarShown()).toBe(true);
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+    close.mockRestore();
+    noApiRequest();
+  });
+
+  it('with no popup open, a crossing keeps the focus in Origin (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(document.activeElement).toBe(must(document.body, '#origin'));
+    expect(calendarShown()).toBe(false);
+    expect(listShown()).toBe(false);
     noApiRequest();
   });
 });
