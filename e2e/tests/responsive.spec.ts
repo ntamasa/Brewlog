@@ -145,7 +145,7 @@ test.describe("overlays follow the screen width", () => {
         await page.setViewportSize(second);
         await settledContainer(page, "app-methods-dialog");
         await page.mouse.click(5, 5);
-        await expect(methodsContainer(page)).toHaveCount(0);
+        await expect(page.locator("mat-dialog-container")).toHaveCount(0);
         await expect(page.locator("#method-btn")).toBeFocused();
         await expect(page.locator("app-brew-form")).toHaveCount(1);
       }
