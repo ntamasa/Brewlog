@@ -8,6 +8,72 @@ function today(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+test.describe("methods over the phone form sheet", () => {
+  test("the methods opened from the form sheet look like the methods bottom sheet and leave the form open", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("R65");
+    await page.goto("/journal");
+    await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+    await page.locator("#name").fill(name);
+    await page.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Manage methods…" }).click();
+
+    const dialog = page.locator(".brewlog-sheet-dialog mat-dialog-container");
+    const surface = dialog.locator(".mat-mdc-dialog-surface");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveClass(/\bmdc-dialog--open\b/);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
+      )
+      .toBe(0);
+    await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+    await expect(page.locator("#name")).toHaveValue(name);
+
+    const box = await surface.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.width - 390)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.y + box!.height - 844)).toBeLessThanOrEqual(1);
+    expect(box!.height).toBeLessThanOrEqual(0.9 * 844 + 1);
+
+    const radii = await surface.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomLeftRadius,
+        style.borderBottomRightRadius,
+      ];
+    });
+    expect(radii).toEqual(["4px", "4px", "0px", "0px"]);
+
+    const handle = dialog.locator(".sheet-handle");
+    await expect(handle).toBeVisible();
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
+
+    await expect(
+      page.locator(".cdk-overlay-backdrop.cdk-overlay-backdrop-showing"),
+    ).toHaveCount(2);
+
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#name")).toHaveValue(name);
+
+    // nothing is saved: the form's Cancel, then Discard
+    await page
+      .locator("mat-bottom-sheet-container")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Discard", exact: true }).click();
+  });
+});
+
 test.describe("journal pagination on phone", () => {
   test("keeps a 7-page journal inside the phone screen and opens the form from the FAB", async ({
     page,
