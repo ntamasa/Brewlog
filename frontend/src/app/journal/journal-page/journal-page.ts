@@ -13,6 +13,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -134,6 +135,16 @@ export class JournalPage implements OnInit {
         afterNextRender(() => this.returnFocus(), { injector: this.injector });
       }
     });
+    // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
+    let firstRun = true;
+    effect(() => {
+      this.viewport.isPhone(); // read only to be tracked: the effect runs again on every change
+      if (firstRun) {
+        firstRun = false;
+        return;
+      }
+      untracked(() => this.rehost());
+    });
   }
 
   ngOnInit(): void {
@@ -177,7 +188,7 @@ export class JournalPage implements OnInit {
     if (this.methodStore.status() === 'idle') this.methodStore.load();
     this.focusReturn = focusReturn;
     this.createForm(brew ? 'edit' : 'create', brew);
-    this.hostForm();
+    this.hostForm(false);
   }
 
   private dropForm(): void {
@@ -203,7 +214,7 @@ export class JournalPage implements OnInit {
   }
 
   // below 768 px the form's live view goes into a bottom sheet, from 768 px into the drawer
-  private hostForm(): void {
+  private hostForm(rehost: boolean): void {
     const ref = this.formRef;
     if (!ref) return;
     if (this.viewport.isPhone()) {
@@ -212,7 +223,7 @@ export class JournalPage implements OnInit {
         ariaLabel: ref.instance.mode() === 'edit' ? 'Edit brew' : 'Log a brew',
         ariaModal: true,
         backdropClass: 'brewlog-backdrop',
-        autoFocus: '[cdkFocusInitial]',
+        autoFocus: rehost ? false : '[cdkFocusInitial]',
         disableClose: true,
         restoreFocus: false,
         panelClass: ['brewlog-sheet', 'brew-form-sheet'],
@@ -227,6 +238,7 @@ export class JournalPage implements OnInit {
       return;
     }
     this.formSlot().insert(ref.hostView);
+    this.sidenav().autoFocus = rehost ? false : '[cdkFocusInitial]';
     void this.sidenav().open();
   }
 
@@ -293,7 +305,8 @@ export class JournalPage implements OnInit {
     void this.sidenav()
       .close()
       .then(() => {
-        if (ref === this.formRef) this.formClosed();
+        // a crossing that interrupted this close has re-hosted the form: it stays
+        if (ref === this.formRef && this.formClosing) this.formClosed();
       });
   }
 
@@ -380,12 +393,14 @@ export class JournalPage implements OnInit {
       }),
     });
     this.methodsFrom = this.formRef ? 'form' : 'header';
-    this.hostMethods();
+    this.hostMethods(false);
   }
 
-  private hostMethods(): void {
+  private hostMethods(rehost: boolean): void {
     const ref = this.methodsRef;
     if (!ref) return;
+    // a moved container gets no initial focus and no focus return: rehost() puts the focus back
+    const moved = rehost ? ({ autoFocus: false, restoreFocus: false } as const) : {};
     // below 768 px over an open form sheet: a sheet-styled dialog, as Material allows one sheet
     const host =
       this.viewport.isPhone() && this.formRef !== null
@@ -393,6 +408,7 @@ export class JournalPage implements OnInit {
             data: { view: ref.hostView },
             ariaLabel: 'Brew methods',
             disableClose: true,
+            ...moved,
           })
         : this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
             data: { view: ref.hostView },
@@ -400,6 +416,7 @@ export class JournalPage implements OnInit {
             width: '560px',
             maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
             disableClose: true,
+            ...moved,
           });
     this.methodsHost = host;
     host.backdropClick().subscribe(() => ref.instance.requestClose());
@@ -426,6 +443,53 @@ export class JournalPage implements OnInit {
     this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
     ref.destroy();
     this.methodsRef = null;
+  }
+
+  // R66: the open form and methods move into the container of the new width, with their state
+  private rehost(): void {
+    const active = document.activeElement as HTMLElement | null;
+    const keep = [this.formRef, this.methodsRef].some((ref) =>
+      ref?.location.nativeElement.contains(active),
+    )
+      ? active
+      : null;
+    const methodsOpen = this.methodsRef !== null && this.methodsHost !== null;
+    if (methodsOpen) {
+      const old = this.methodsHost!;
+      this.methodsHost = null; // no longer current: its close runs no effect
+      this.methodsEscOff?.(); // before release(): the listener sits on the old container
+      this.methodsEscOff = null;
+      old.componentInstance.release(); // before the close, or Material destroys the view
+      old.close();
+    }
+    if (this.formRef) {
+      this.formClosing = false; // a crossing during the close animation re-hosts the form
+      if (this.formSheet) {
+        const old = this.formSheet;
+        this.formSheet = null;
+        this.formEscOff?.();
+        this.formEscOff = null;
+        old.instance.release();
+        old.dismiss();
+      } else {
+        this.formSlot().detach();
+        void this.sidenav().close();
+      }
+      this.hostForm(true);
+    }
+    // after the form, so the methods stay on top of it
+    if (methodsOpen) this.hostMethods(true);
+    if (this.formRef || methodsOpen) {
+      afterNextRender(
+        () => {
+          const shown: HTMLElement = (methodsOpen ? this.methodsRef : this.formRef)!.location
+            .nativeElement;
+          const fallback = shown.querySelector<HTMLElement>('[cdkFocusInitial]');
+          (keep?.isConnected ? keep : fallback)?.focus();
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
   // Esc on a container itself: the host handler of the component inside never sees it
