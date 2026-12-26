@@ -270,6 +270,11 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
     methodId.setValue(other.id);
   }
 
+  // R66: focuses the method select when the methods close over a moved form
+  focusMethodSelect(): void {
+    throw new Error('BREW-225: not implemented: BrewForm.focusMethodSelect()');
+  }
+
   submit(): void {
     if (this.saving() || this.quickAddPending()) return;
     this.send(this.mode() === 'edit' && !this.brewGone() ? 'patch' : 'create');

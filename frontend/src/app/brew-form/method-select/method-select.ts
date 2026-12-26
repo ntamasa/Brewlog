@@ -109,6 +109,11 @@ export class MethodSelect implements ControlValueAccessor {
     this.isDisabled.set(disabled);
   }
 
+  // R66: focuses the select when the methods close over a moved form
+  focus(): void {
+    throw new Error('BREW-225: not implemented: MethodSelect.focus()');
+  }
+
   protected readonly manageValue = MANAGE_VALUE;
   protected readonly addValue = ADD_VALUE;
 
