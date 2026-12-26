@@ -12,6 +12,7 @@ import { provideAppInitializer } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatDatepicker } from '@angular/material/datepicker';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MATERIAL_ANIMATIONS, MAT_DATE_LOCALE } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
@@ -22,7 +23,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { enGB } from 'date-fns/locale';
-import { of } from 'rxjs';
+import { BehaviorSubject, map, of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
@@ -5371,5 +5372,1049 @@ describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', 
         'Kenyan Morning',
       ),
     );
+  });
+});
+
+type Width = 'phone' | 'tablet' | 'desktop';
+
+// each width answers only its own query, tablet neither
+const WIDTH_QUERY: Record<Width, string | null> = {
+  phone: '(max-width: 767.98px)',
+  tablet: null,
+  desktop: '(min-width: 1120px)',
+};
+
+// a BreakpointObserver whose width the test flips with setWidth()
+function flipBreakpoints(width: Width): {
+  observer: Partial<BreakpointObserver>;
+  setWidth(width: Width): void;
+} {
+  const width$ = new BehaviorSubject<Width>(width);
+  const matches = (query: string | string[]) => query === WIDTH_QUERY[width$.value];
+  return {
+    observer: {
+      observe: (query: string | string[]) =>
+        width$.pipe(map(() => ({ matches: matches(query), breakpoints: {} }))),
+      isMatched: matches,
+    },
+    setWidth: (value: Width) => width$.next(value),
+  };
+}
+
+describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
+  let http: HttpTestingController;
+  let flip: ReturnType<typeof flipBreakpoints>;
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const MOKA_EMPTY: BrewMethod = { ...HOSTED_MOKA, brewCount: 0 };
+  const MOKA_BREWS: MethodBrew[] = [1, 2, 3].map((n) => ({
+    id: n,
+    name: `Brew ${n}`,
+    beanName: 'AA Kiambu',
+    origin: 'Kenya',
+    brewDate: '2026-10-28',
+  }));
+
+  // the width the test starts at; each test sets it before its page opens
+  function setUpWidth(width: Width): void {
+    flip = flipBreakpoints(width);
+    http = configureOverlayTest(flip.observer);
+  }
+
+  async function cross(harness: RouterTestingHarness, width: Width): Promise<void> {
+    flip.setWidth(width);
+    TestBed.tick();
+    await harness.fixture.whenStable();
+  }
+
+  // the 400 ms a crossing needs before the focus has settled (the next subtasks use it too)
+  async function pastFlip(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+
+  function noApiRequest(): void {
+    http.expectNone((request) => request.url.startsWith('/api/'));
+  }
+
+  function ratingRadio(scope: HTMLElement, rating: number): HTMLInputElement {
+    return scope.querySelectorAll<HTMLInputElement>('.rating-input input[type="radio"]')[
+      rating - 1
+    ];
+  }
+
+  // the value of the step's select for "Brew 1"
+  async function brewOneTarget(loader: HarnessLoader): Promise<string> {
+    return (
+      await loader.getHarness(
+        MatSelectHarness.with({ selector: '[aria-label="Move “Brew 1” to"]' }),
+      )
+    ).getValueText();
+  }
+
+  // the edit form of Kenyan Morning in the drawer, rating 4 and the cursor in Origin
+  async function editInDrawer(): Promise<RouterTestingHarness> {
+    const { harness } = await openJournalPage(http, listWithSaved());
+    const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await harness.fixture.whenStable();
+    await settle();
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    ratingRadio(drawer, 4).click();
+    must(drawer, '#origin').focus();
+    return harness;
+  }
+
+  // the header's "Manage methods", its list answered with Moka Pot
+  async function openHeaderMethods(harness: RouterTestingHarness): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+  }
+
+  // Moka Pot's trash, then its three brews answered: the delete step is open
+  async function openMokaStep(harness: RouterTestingHarness): Promise<void> {
+    await openHeaderMethods(harness);
+    must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Delete “Moka Pot”?'));
+  }
+
+  // the create form with Moka Pot listed without brews, the methods opened from its list
+  async function openMethodsOverForm(harness: RouterTestingHarness): Promise<void> {
+    const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+    await (
+      await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+    ).clickOptions({ text: 'Manage methods…' });
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, MOKA_EMPTY]);
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+  }
+
+  it('the edit form in the drawer moves into a bottom sheet below 768 px with its rating, focus and "Discard changes?" kept, and sends no request (R66, R21)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+
+    await cross(harness, 'phone');
+
+    const sheet = sheetOf()!;
+    expect(sheet.querySelector('app-brew-form')).not.toBeNull();
+    expect(
+      must(harness.fixture.nativeElement, 'mat-sidenav').querySelector('app-brew-form'),
+    ).toBeNull();
+    expect(
+      must(harness.fixture.nativeElement, 'mat-sidenav').classList.contains('mat-drawer-opened'),
+    ).toBe(false);
+    expect(ratingRadio(sheet, 4).checked).toBe(true);
+    await vi.waitFor(() => expect(document.activeElement).toBe(must(sheet, '#origin')));
+    noApiRequest();
+    buttonWithText(sheet, 'Save changes');
+
+    buttonWithText(sheet, 'Cancel').click();
+    await vi.waitFor(() => expect(sheet.textContent).toContain('Discard changes?'));
+  });
+
+  it('the form goes back into the drawer at 768 px and above with the same values and focus, and sends no request (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+    await cross(harness, 'phone');
+
+    await cross(harness, 'desktop');
+
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
+    expect(drawer.querySelector('app-brew-form')).not.toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(ratingRadio(drawer, 4).checked).toBe(true);
+    await vi.waitFor(() => expect(document.activeElement).toBe(must(drawer, '#origin')));
+    noApiRequest();
+  });
+
+  it('a save in flight keeps "Saving…" in the moved sheet, and the 200 answer closes it with the toast (R66, R48)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+    buttonWithText(must(harness.fixture.nativeElement, 'mat-sidenav'), 'Save changes').click();
+    const patch = http.expectOne({ method: 'PATCH', url: '/api/brews/7' });
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'phone');
+
+    noApiRequest();
+
+    buttonWithText(sheetOf()!, 'Saving…');
+    patch.flush({ ...SAVED, rating: 4 });
+    await harness.fixture.whenStable();
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(listWithSaved());
+    await harness.fixture.whenStable();
+    await sheetClosed();
+    expect(TestBed.inject(Toaster).show).toHaveBeenCalledWith(
+      '“Kenyan Morning” saved to your journal',
+    );
+    noApiRequest();
+  });
+
+  it('the methods step "Delete “Moka Pot”?" moves into a bottom sheet with its choices and summary, and back into a dialog (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openMokaStep(harness);
+    const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+    await (
+      await loader.getHarness(
+        MatSelectHarness.with({ selector: '[aria-label="Move “Brew 1” to"]' }),
+      )
+    ).clickOptions({ text: 'AeroPress' });
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'phone');
+
+    const sheet = sheetOf()!;
+    expect(sheet.querySelector('app-methods-dialog')).not.toBeNull();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(sheet.textContent).toContain('Delete “Moka Pot”?');
+    expect(await brewOneTarget(loader)).toBe('AeroPress');
+    expect(must(sheet, 'p.summary').textContent.trim()).toBe('2 to Other · 1 to AeroPress');
+    noApiRequest();
+
+    await cross(harness, 'desktop');
+
+    await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
+    const dialog = methodsContainer()!;
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(dialog.textContent).toContain('Delete “Moka Pot”?');
+    expect(await brewOneTarget(loader)).toBe('AeroPress');
+    expect(must(dialog, 'p.summary').textContent.trim()).toBe('2 to Other · 1 to AeroPress');
+    noApiRequest();
+  });
+
+  it('a methods dialog over the phone form moves into the drawer side: the form to the drawer, the methods to a dialog, and "Done" shows "Other" (R66, R40)', async () => {
+    setUpWidth('phone');
+    const harness = await openJournalForm(http, true);
+    await openMethodsOverForm(harness);
+    must(methodsContainer()!, 'button[aria-label="Delete Moka Pot"]').click();
+    await harness.fixture.whenStable();
+    buttonWithText(methodsContainer()!, 'Delete method').click();
+    await harness.fixture.whenStable();
+    http.expectOne(DELETE_MOKA).flush({ reassignedBrewCount: 0 });
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'desktop');
+    noApiRequest();
+
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
+    expect(drawer.querySelector('app-brew-form')).not.toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(methodsContainer()!.closest('.cdk-overlay-pane')!.classList).not.toContain(
+      'brewlog-sheet-dialog',
+    );
+
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(threeBrews());
+    await harness.fixture.whenStable();
+    expect(brewFormName()).toBe('Sunday Moka');
+    expect(await methodValue(harness)).toBe('Other');
+    noApiRequest();
+  });
+
+  it('the methods over the form sheet come back over the sheet at 768 px and below, one bottom sheet holds the form (R66, R65)', async () => {
+    setUpWidth('phone');
+    const harness = await openJournalForm(http, true);
+    await openMethodsOverForm(harness);
+
+    await cross(harness, 'desktop');
+    await cross(harness, 'phone');
+
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1),
+    );
+    expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull();
+    expect(methodsContainer()!.closest('.cdk-overlay-pane')!.classList).toContain(
+      'brewlog-sheet-dialog',
+    );
+    expect(document.querySelectorAll('app-methods-dialog')).toHaveLength(1);
+    noApiRequest();
+  });
+
+  it('the focus on the step\'s "Keep method" stays on it across the move (R66, R35)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openMokaStep(harness);
+    const keep = buttonWithText(methodsContainer()!, 'Keep method');
+    keep.focus();
+
+    await cross(harness, 'phone');
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(keep));
+    noApiRequest();
+  });
+
+  it('Esc on the new methods container itself goes back to the list, then closes the dialog, with one GET of each on close (R66, R35, R40)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openMokaStep(harness);
+    await cross(harness, 'phone');
+
+    escapeOn(sheetOf()!);
+    await vi.waitFor(() => expect(sheetOf()!.textContent).not.toContain('Delete “Moka Pot”?'));
+    expect(sheetOf()!.querySelector('app-methods-dialog')).not.toBeNull();
+
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
+    escapeOn(methodsContainer()!);
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(threeBrews());
+    noApiRequest();
+  });
+
+  it('Esc on the form sheet container itself, after the move, asks "Discard changes?" (R66, R21)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+    await cross(harness, 'phone');
+
+    escapeOn(sheetOf()!);
+
+    await vi.waitFor(() => expect(sheetOf()!.textContent).toContain('Discard changes?'));
+    noApiRequest();
+  });
+
+  it('a crossing with nothing open sends no request and opens nothing (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+
+    await cross(harness, 'phone');
+
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(
+      must(harness.fixture.nativeElement, 'mat-sidenav').classList.contains('mat-drawer-opened'),
+    ).toBe(false);
+    noApiRequest();
+  });
+
+  it('a crossing with the methods open runs none of the close effects: no GET, no toast, one dialog (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openHeaderMethods(harness);
+    const toaster = TestBed.inject(Toaster);
+
+    await cross(harness, 'phone');
+
+    expect(document.querySelectorAll('app-methods-dialog')).toHaveLength(1);
+    expect(toaster.show).not.toHaveBeenCalled();
+    noApiRequest();
+  });
+
+  it('a delete in flight stays "Deleting…" after the move, Esc on the new container does nothing, and the 200 answer leaves the list without Moka Pot (R66, R35)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openMokaStep(harness);
+    buttonWithText(methodsContainer()!, 'Delete method').click();
+    await harness.fixture.whenStable();
+    const post = http.expectOne(DELETE_MOKA);
+
+    await cross(harness, 'phone');
+
+    buttonWithText(sheetOf()!, 'Deleting…');
+    escapeOn(sheetOf()!);
+    await harness.fixture.whenStable();
+    buttonWithText(sheetOf()!, 'Deleting…');
+
+    post.flush({ reassignedBrewCount: 3 });
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(threeBrews());
+    await harness.fixture.whenStable();
+    const sheet = sheetOf()!;
+    expect(sheet.textContent).toContain('Brew methods');
+    expect(sheet.textContent).not.toContain('Delete “Moka Pot”?');
+    expect(sheet.textContent).not.toContain('Deleting…');
+    const rows = sheet.querySelectorAll('li.m-row');
+    expect(rows).toHaveLength(HOSTED_LIST.length);
+    expect(Array.from(rows).some((row) => row.textContent?.includes('Moka Pot'))).toBe(false);
+    noApiRequest();
+  });
+
+  it("the focus on <body> before the move lands on the form's Brew name, not on the body (R66)", async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+    (document.activeElement as HTMLElement).blur();
+
+    await cross(harness, 'phone');
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(must(sheetOf()!, '#name')));
+    noApiRequest();
+  });
+
+  // the edit form of Kenyan Morning from its ⋮ menu, not changed
+  async function openEditFromMenu(harness: RouterTestingHarness): Promise<void> {
+    const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Edit brew' });
+    await harness.fixture.whenStable();
+    await settle();
+  }
+
+  // the detail of Kenyan Morning, opened from its name link in the desktop dialog
+  async function openDetailOnDesktop(
+    harness: RouterTestingHarness,
+    element: HTMLElement,
+  ): Promise<void> {
+    const name = buttonWithText(element, 'Kenyan Morning');
+    name.focus();
+    name.click();
+    await vi.waitFor(() =>
+      expect(methodsContainer()?.getAttribute('aria-label')).toBe('Kenyan Morning'),
+    );
+    await harness.fixture.whenStable();
+    await settle();
+  }
+
+  it('the detail moves into a bottom sheet with focus on ×, back into a dialog with focus on ×, and × returns focus to the card name (R66, R26)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const name = buttonWithText(element, 'Kenyan Morning');
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, 'phone');
+
+    const sheet = sheetOf()!;
+    expect(sheet.querySelector('app-brew-detail-dialog')).not.toBeNull();
+    expect(sheet.textContent).toContain('Kenyan Morning');
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(sheet, 'button[aria-label="Close"]')),
+    );
+    noApiRequest();
+
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const dialog = methodsContainer()!;
+    expect(dialog.querySelector('app-brew-detail-dialog')).not.toBeNull();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(dialog, 'button[aria-label="Close"]')),
+    );
+
+    must(dialog, 'button[aria-label="Close"]').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(name));
+    noApiRequest();
+  });
+
+  it('"Filter & sort" stays open with its choice and focus between phone and tablet, and closes from a tablet at 1120 px (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    const loader = docLoader(harness);
+    await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=LIGHT&sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    const sheet = sheetOf()!;
+    const light = Array.from(
+      sheet.querySelectorAll<HTMLButtonElement>('mat-button-toggle button'),
+    ).find((button) => button.textContent?.trim() === 'Light')!;
+    light.focus();
+
+    await cross(harness, 'tablet');
+    await pastFlip();
+    expect(sheetOf()).toBe(sheet);
+    expect(document.activeElement).toBe(light);
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+    ).toBe(true);
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(sheetOf()).toBe(sheet);
+    expect(document.activeElement).toBe(light);
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+    ).toBe(true);
+
+    await cross(harness, 'tablet');
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+      ).getValueText(),
+    ).toBe('Light');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('roast=LIGHT'));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(harness.fixture.nativeElement, '#q')),
+    );
+    noApiRequest();
+  });
+
+  it('a "Filter & sort" closed earlier pulls no focus to Search on a later crossing (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    must(document.body, 'button[aria-label="Close filters"]').click();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const fab = fabOf(element);
+    fab.focus();
+
+    await cross(harness, 'desktop');
+    await pastFlip();
+    expect(document.activeElement).toBe(fab);
+    noApiRequest();
+  });
+
+  it('"Filter & sort" closes when the width crosses from phone to 1120 px, keeps Roast Light and the URL, and focuses Search (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    const loader = docLoader(harness);
+    await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=LIGHT&sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'desktop');
+
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+      ).getValueText(),
+    ).toBe('Light');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('roast=LIGHT'));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(harness.fixture.nativeElement, '#q')),
+    );
+    noApiRequest();
+  });
+
+  it('"Delete this brew?" stays where it is, with focus on "Keep brew", when the width crosses (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
+    );
+    await menu.open();
+    await menu.clickItem({ text: 'Delete brew' });
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Delete this brew?'));
+    const keep = buttonWithText(methodsContainer()!, 'Keep brew');
+    await vi.waitFor(() => expect(document.activeElement).toBe(keep));
+
+    await cross(harness, 'phone');
+
+    const dialogs = document.querySelectorAll('mat-dialog-container');
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0].textContent).toContain('Delete this brew?');
+    expect(document.activeElement).toBe(keep);
+    noApiRequest();
+  });
+
+  it('the create form from "+ Add brew" returns focus to the FAB after a move to phone, and the form from the FAB returns it to "+ Add brew" (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const addBrew = buttonWithText(element, 'Add brew');
+    addBrew.focus();
+    addBrew.click();
+    await harness.fixture.whenStable();
+    await settle();
+
+    await cross(harness, 'phone');
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    const fab = fabOf(element);
+    await vi.waitFor(() => expect(document.activeElement).toBe(fab));
+
+    fab.click();
+    await harness.fixture.whenStable();
+    await settle();
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const drawer = must(element, 'mat-sidenav');
+    await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
+    buttonWithText(drawer, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(addBrew));
+    noApiRequest();
+  });
+
+  it('the form from "+ Log your first brew" returns focus to that button after a move to phone and a Cancel (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, empty());
+    const first = buttonWithText(element, 'Log your first brew');
+    first.focus();
+    first.click();
+    await harness.fixture.whenStable();
+    await settle();
+
+    await cross(harness, 'phone');
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(first));
+    noApiRequest();
+  });
+
+  it('the methods from the header return focus to the header control they came from, text on desktop and icon on phone (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const text = buttonWithText(element, 'Manage methods');
+    text.focus();
+    text.click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'phone');
+
+    headerMethodsIcon(element); // jsdom doesn't focus a hidden element
+    must(sheetOf()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(headerMethodsIcon(element)));
+
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).toBe(text));
+    noApiRequest();
+  });
+
+  it('"Done" in the methods from the form, after a move to the drawer, returns focus to the form\'s Brew method select (R66)', async () => {
+    setUpWidth('phone');
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    buttonWithText(methodsContainer()!, 'Done').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(drawer, 'mat-select#method-btn')),
+    );
+    noApiRequest();
+  });
+
+  it('the edit form from the ⋮ returns focus to that ⋮ after a move to phone and a Cancel (R66, R53)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+
+    await cross(harness, 'phone');
+
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        must(element, 'button[aria-label="Actions for Kenyan Morning"]'),
+      ),
+    );
+    noApiRequest();
+  });
+
+  it('"Edit brew" in the detail moved to a sheet opens the edit form with Kenyan Morning (R66, R26)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, 'phone');
+
+    await vi.waitFor(() =>
+      expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
+    );
+    buttonWithText(sheetOf()!, 'Edit brew').click();
+    await vi.waitFor(() => expect(document.querySelector('app-brew-form')).not.toBeNull());
+    await vi.waitFor(() => expect(brewFormName()).toBe('Kenyan Morning'));
+    noApiRequest();
+  });
+
+  it('the detail crossing runs none of the close: no edit form, no "Delete this brew?" and no request (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+
+    await cross(harness, 'phone');
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    await settle();
+
+    expect(document.querySelector('app-brew-form')).toBeNull();
+    expect(document.body.textContent).not.toContain('Delete this brew?');
+    noApiRequest();
+  });
+
+  it('after a moved overlay closes, focus is never on <body> (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    const addBrew = buttonWithText(element, 'Add brew');
+    addBrew.focus();
+    addBrew.click();
+    await harness.fixture.whenStable();
+    await settle();
+    await cross(harness, 'phone');
+    buttonWithText(sheetOf()!, 'Cancel').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(fabOf(element)));
+    expect(document.activeElement).not.toBe(document.body);
+
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await harness.fixture.whenStable();
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).not.toBe(document.body);
+    noApiRequest();
+  });
+
+  // one of the methods over the form takes the focus: the new name input (typed "Chem"), × "Close",
+  // a row's pencil, or "Keep method" in the delete step
+  async function focusMethodsTarget(
+    harness: RouterTestingHarness,
+    target: MethodsTarget,
+  ): Promise<HTMLElement> {
+    if (target === 'keep') {
+      must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+      await harness.fixture.whenStable();
+      http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+      await harness.fixture.whenStable();
+    }
+    const scope = methodsContainer()!;
+    let element: HTMLElement;
+    if (target === 'add') {
+      element = must(scope, '#new-m');
+      (element as HTMLInputElement).value = 'Chem';
+      element.dispatchEvent(new Event('input'));
+    } else if (target === 'close') {
+      element = must(scope, 'button[aria-label="Close"]');
+    } else if (target === 'rename') {
+      element = must(scope, 'button[aria-label="Rename Espresso"]');
+    } else {
+      element = buttonWithText(scope, 'Keep method');
+    }
+    element.focus();
+    return element;
+  }
+
+  type MethodsTarget = 'add' | 'close' | 'rename' | 'keep';
+  const TARGETS: { name: string; target: MethodsTarget }[] = [
+    { name: 'the new method input', target: 'add' },
+    { name: '"Close"', target: 'close' },
+    { name: '"Rename Espresso"', target: 'rename' },
+    { name: '"Keep method"', target: 'keep' },
+  ];
+  const FOCUS_CASES = TARGETS.flatMap((row) => [
+    { ...row, from: 'desktop' as Width, to: 'phone' as Width },
+    { ...row, from: 'phone' as Width, to: 'desktop' as Width },
+  ]);
+
+  it.each(FOCUS_CASES)(
+    'focus stays on $name in the methods over the form, $from to $to (R66)',
+    async ({ target, from, to }) => {
+      setUpWidth(from);
+      const harness = await openJournalForm(http, from === 'phone');
+      await chooseManageMethods(http, harness);
+      const element = await focusMethodsTarget(harness, target);
+
+      await cross(harness, to);
+      await pastFlip();
+      expect(document.activeElement).toBe(element);
+      expect(methodsContainer()!.contains(element)).toBe(true);
+      if (target === 'add') expect((element as HTMLInputElement).value).toBe('Chem');
+      noApiRequest();
+    },
+  );
+
+  it('focus on <body> before the move lands on × "Close" of the methods over the form (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await openJournalForm(http, false);
+    await chooseManageMethods(http, harness);
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(document.activeElement).toBe(must(methodsContainer()!, 'button[aria-label="Close"]'));
+    noApiRequest();
+  });
+
+  it('a crossing with no "Filter & sort" open leaves the focus on the FAB, not on Search (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    const fab = fabOf(element);
+    fab.focus();
+
+    await cross(harness, 'desktop');
+    await settle();
+
+    expect(document.activeElement).toBe(fab);
+    noApiRequest();
+  });
+
+  it('after a move, × on the detail whose card a search removed returns focus to the heading "Your brews" (R66, R26)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openDetailOnDesktop(harness, element);
+    await cross(harness, 'phone');
+    await vi.waitFor(() =>
+      expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
+    );
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+
+    TestBed.inject(JournalStore).setSearch('Sunday');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const sunday = { ...listWithSaved(), items: [{ ...SAVED, id: 8, name: 'Sunday Moka' }] };
+    await vi.waitFor(() =>
+      http.expectOne((request) => request.url.startsWith('/api/brews')).flush(sunday),
+    );
+    await harness.fixture.whenStable();
+
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(must(element, 'h1[tabindex="-1"]')));
+    noApiRequest();
+  });
+
+  // the calendar of the edit form, opened from its button or from #date with Alt + Down
+  function openCalendarFrom(opener: 'button' | 'date'): HTMLElement {
+    if (opener === 'button') {
+      const button = must(document.body, '[data-field="date"] .mat-datepicker-toggle button');
+      button.focus();
+      button.click();
+      return button;
+    }
+    const input = must(document.body, '#date');
+    input.focus();
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true });
+    Object.defineProperty(event, 'keyCode', { value: 40 });
+    input.dispatchEvent(event);
+    return input;
+  }
+
+  // the list of a select: its trigger is the mat-select element, which takes the focus
+  async function openSelectList(
+    harness: RouterTestingHarness,
+    selector: string,
+  ): Promise<HTMLElement> {
+    const select = must(document.body, `mat-select${selector}`);
+    select.focus();
+    await (await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))).open();
+    return select;
+  }
+
+  function calendarShown(): boolean {
+    return document.querySelector('.mat-datepicker-content') !== null;
+  }
+
+  function listShown(): boolean {
+    return document.querySelector('.mat-mdc-select-panel') !== null;
+  }
+
+  it.each([
+    { name: 'the calendar button', opener: 'button' as const },
+    { name: '#date', opener: 'date' as const },
+  ])(
+    'the calendar opened from $name closes on a crossing with focus back on it and the date kept (R66)',
+    async ({ opener }) => {
+      setUpWidth('desktop');
+      const { harness } = await openJournalPage(http, listWithSaved());
+      await openEditFromMenu(harness);
+      const trigger = openCalendarFrom(opener);
+      await vi.waitFor(() => expect(calendarShown()).toBe(true));
+
+      await cross(harness, 'phone');
+      await pastFlip();
+      expect(calendarShown()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+      expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
+
+      openCalendarFrom(opener);
+      await vi.waitFor(() => expect(calendarShown()).toBe(true));
+      await cross(harness, 'desktop');
+      await pastFlip();
+      expect(calendarShown()).toBe(false);
+      noApiRequest();
+    },
+  );
+
+  it.each([
+    { name: 'the Brew method list', selector: '#method-btn', value: 'Pour Over' },
+    { name: 'the "Move all brews to" list', selector: '#dl-all', value: 'Other' },
+    {
+      name: 'the "Move “Brew 1” to" list',
+      selector: '[aria-label="Move “Brew 1” to"]',
+      value: 'Other',
+    },
+  ])(
+    '$name closes on a crossing, keeps its choice, and focus is on the select (R66)',
+    async ({ selector, value }) => {
+      setUpWidth('desktop');
+      const { harness } = await openJournalPage(http, listWithSaved());
+      if (selector === '#method-btn') {
+        await openEditFromMenu(harness);
+      } else {
+        await openMokaStep(harness);
+      }
+      const select = await openSelectList(harness, selector);
+      await vi.waitFor(() => expect(listShown()).toBe(true));
+
+      await cross(harness, 'phone');
+      await pastFlip();
+      expect(listShown()).toBe(false);
+      expect(document.activeElement).toBe(select);
+      expect(
+        await (
+          await docLoader(harness).getHarness(MatSelectHarness.with({ selector }))
+        ).getValueText(),
+      ).toBe(value);
+
+      await openSelectList(harness, selector);
+      await vi.waitFor(() => expect(listShown()).toBe(true));
+      await cross(harness, 'desktop');
+      await pastFlip();
+      expect(listShown()).toBe(false);
+      noApiRequest();
+    },
+  );
+
+  it('the Move list of the delete step with the methods over the form closes on a crossing, focus on the select (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await openJournalForm(http, false);
+    await chooseManageMethods(http, harness);
+    must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+    await harness.fixture.whenStable();
+    const select = await openSelectList(harness, '#dl-all');
+    await vi.waitFor(() => expect(listShown()).toBe(true));
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(listShown()).toBe(false);
+    expect(document.activeElement).toBe(select);
+    noApiRequest();
+  });
+
+  it('a calendar flipped right after its opening click closes too, and the next click opens it (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+
+    button.click();
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    noApiRequest();
+  });
+
+  it('a calendar whose close Material ignores is closed by the next try (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    const close = vi
+      .spyOn(MatDatepicker.prototype, 'close')
+      .mockImplementationOnce(() => undefined);
+
+    await cross(harness, 'phone');
+    expect(calendarShown()).toBe(true);
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+    close.mockRestore();
+    noApiRequest();
+  });
+
+  it('with animations on, a calendar flipped right after its opening click closes with focus back on its button (R66)', async () => {
+    TestBed.overrideProvider(MATERIAL_ANIMATIONS, { useValue: { animationsDisabled: false } });
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    const button = openCalendarFrom('button');
+
+    await cross(harness, 'phone');
+    expect(calendarShown()).toBe(true);
+    await pastFlip();
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect((must(document.body, '#date') as HTMLInputElement).value).toBe('1 Nov 2026');
+    noApiRequest();
+  });
+
+  it('focus moved to Origin while the calendar is still open stays there (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness } = await openJournalPage(http, listWithSaved());
+    await openEditFromMenu(harness);
+    openCalendarFrom('button');
+    await vi.waitFor(() => expect(calendarShown()).toBe(true));
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('.mat-datepicker-content')).toBeTruthy(),
+    );
+    const close = vi
+      .spyOn(MatDatepicker.prototype, 'close')
+      .mockImplementationOnce(() => undefined);
+
+    let shownAtMove = false;
+    setTimeout(() => {
+      shownAtMove = calendarShown();
+      must(document.body, '#origin').focus();
+    }, 10);
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(shownAtMove).toBe(true);
+    expect(calendarShown()).toBe(false);
+    expect(document.activeElement).toBe(must(document.body, '#origin'));
+    close.mockRestore();
+    noApiRequest();
+  });
+
+  it('with no popup open, a crossing keeps the focus in Origin (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await editInDrawer();
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(document.activeElement).toBe(must(document.body, '#origin'));
+    expect(calendarShown()).toBe(false);
+    expect(listShown()).toBe(false);
+    noApiRequest();
   });
 });

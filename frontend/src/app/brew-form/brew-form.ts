@@ -24,7 +24,7 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDatepicker, MatDatepickerModule } from '@angular/material/datepicker';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -106,6 +106,9 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   protected readonly methodStore = inject(MethodStore);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly methodSelect = viewChild(MethodSelect);
+  private readonly calendar = viewChild<MatDatepicker<Date>>('picker');
+  private calendarOpener: HTMLElement | null = null;
   private readonly bannerEl = viewChild<ElementRef<HTMLElement>>('banner');
   private readonly goneBanner = viewChild<ElementRef<HTMLElement>>('goneBanner');
   private readonly cancelButton = viewChild('cancelButton', {
@@ -268,6 +271,40 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
     const other = this.methodStore.methods().find((m) => m.protected);
     if (other === undefined) return;
     methodId.setValue(other.id);
+  }
+
+  // R66: focuses the method select when the methods close over a moved form
+  focusMethodSelect(): void {
+    this.methodSelect()?.focus();
+  }
+
+  // R66: closes an open calendar or method list, and returns the element that opened it
+  closePopups(): HTMLElement | null {
+    const calendar = this.calendar();
+    if (calendar?.opened) {
+      this.closeCalendar(calendar);
+      return this.calendarOpener;
+    }
+    return this.methodSelect()?.closePopups() ?? null;
+  }
+
+  protected onCalendarOpened(): void {
+    this.calendarOpener = document.activeElement as HTMLElement | null;
+  }
+
+  private closeCalendar(picker: MatDatepicker<Date>): void {
+    picker.restoreFocus = false; // JournalPage puts the focus back, not Material after its animation
+    picker.close();
+    picker.restoreFocus = true;
+    // after every attempt, the first one too: Material ignores close() while the opening animation
+    // runs, and it can focus the calendar's active day after JournalPage has focused the opener
+    setTimeout(() => {
+      if (picker.opened) return this.closeCalendar(picker);
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest('.mat-datepicker-content')) {
+        this.calendarOpener?.focus();
+      }
+    }, 50);
   }
 
   submit(): void {

@@ -2,6 +2,56 @@ import { expect, test } from "@playwright/test";
 import { deleteAllBrews } from "../cleanup";
 import { uniqueName } from "./support";
 
+test.describe("overlays follow the screen width", () => {
+  test("the edit form keeps its changed value when the window narrows", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const name = uniqueName("Rehost");
+    let id: number | undefined;
+    try {
+      const methods = (await (
+        await page.request.get("/api/methods")
+      ).json()) as { id: number; name: string }[];
+      const pourOver = methods.find((m) => m.name === "Pour Over");
+      if (!pourOver) throw new Error("the seeded Pour Over method is missing");
+      const response = await page.request.post("/api/brews", {
+        data: {
+          name,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          methodId: pourOver.id,
+          roast: "LIGHT",
+          rating: 4,
+          brewDate: today(),
+          notes: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+      id = ((await response.json()) as { id: number }).id;
+
+      await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+      await page.getByRole("button", { name: `Actions for ${name}` }).click();
+      await page.getByRole("menuitem", { name: "Edit brew" }).click();
+      await page.locator("mat-sidenav #origin").fill("Ethiopia");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      await expect(
+        page.locator("mat-bottom-sheet-container #origin"),
+      ).toHaveValue("Ethiopia");
+      await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+      await expect(page.locator("mat-sidenav #origin")).toHaveCount(0);
+    } finally {
+      if (id !== undefined) {
+        const deleted = await page.request.delete(`/api/brews/${id}`);
+        expect(deleted.status()).toBe(204);
+      }
+    }
+  });
+});
+
 function today(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");

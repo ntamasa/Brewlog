@@ -172,7 +172,7 @@
       <mat-datepicker-toggle matIconSuffix [for]="picker">
         <mat-icon matDatepickerToggleIcon svgIcon="calendar" aria-hidden="true"></mat-icon>
       </mat-datepicker-toggle>
-      <mat-datepicker #picker></mat-datepicker>
+      <mat-datepicker #picker (opened)="onCalendarOpened()"></mat-datepicker>
       @if (mode() === 'create') {
         <mat-hint class="field-help"
           >Defaults to today. Change it if you’re logging an earlier brew.</mat-hint
