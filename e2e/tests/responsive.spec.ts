@@ -15,12 +15,20 @@ test.describe("overlays follow the screen width", () => {
     await page.getByRole("menuitem", { name: "Edit brew" }).click();
   }
 
-  // the one container that holds `view`, once its opening animation has ended
+  // the container that holds `view` at the current width, once the containers of the other
+  // width are gone and its opening animation has ended
   async function settledContainer(page: Page, view: string): Promise<Locator> {
+    const sheets =
+      "mat-bottom-sheet-container, .brewlog-sheet-dialog mat-dialog-container";
+    const dialogs =
+      ".cdk-overlay-pane:not(.brewlog-sheet-dialog) mat-dialog-container";
+    const isPhone = (page.viewportSize()?.width ?? 0) < 768;
     const box = page
-      .locator("mat-bottom-sheet-container, mat-dialog-container, mat-sidenav")
+      .locator(isPhone ? sheets : `${dialogs}, mat-sidenav`)
       .filter({ has: page.locator(view) });
+    // first the new container: it's there only once the app has moved the view
     await expect(box).toHaveCount(1);
+    await expect(page.locator(isPhone ? dialogs : sheets)).toHaveCount(0);
     await expect(box).toHaveClass(
       /mat-bottom-sheet-container-enter|mdc-dialog--open|mat-drawer-opened/,
     );
