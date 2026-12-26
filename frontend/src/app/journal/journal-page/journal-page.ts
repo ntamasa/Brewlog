@@ -562,15 +562,18 @@ export class JournalPage implements OnInit {
       this.openDetail(brew, false); // opens with focus on × "Close"
       this.detailMoved = true;
     }
-    if (this.formRef || methodsOpen) {
+    const top = this.methodsRef ?? this.formRef; // the methods lie over the form
+    if (top) {
       afterNextRender(
         () => {
-          const shown: HTMLElement = (methodsOpen ? this.methodsRef : this.formRef)!.location
-            .nativeElement;
-          const fallback = shown.querySelector<HTMLElement>('[cdkFocusInitial]');
-          (keep?.isConnected ? keep : fallback)?.focus();
+          const host: HTMLElement = top.location.nativeElement;
+          (keep?.isConnected
+            ? keep
+            : host.querySelector<HTMLElement>('[cdkFocusInitial]')
+          )?.focus();
         },
-        { injector: this.injector },
+        // the moved view's injector: with JournalPage's own, the form sheet's focus hook runs later and wins
+        { injector: top.injector },
       );
     }
   }
