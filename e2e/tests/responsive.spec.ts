@@ -57,9 +57,16 @@ test.describe("methods over the phone form sheet", () => {
     expect(Math.abs(handleBox!.width - 36)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(handleBox!.height - 4)).toBeLessThanOrEqual(0.5);
 
-    await expect(
-      page.locator(".cdk-overlay-backdrop.cdk-overlay-backdrop-showing"),
-    ).toHaveCount(2);
+    const backdrops = page.locator(
+      ".cdk-overlay-backdrop.cdk-overlay-backdrop-showing",
+    );
+    await expect(backdrops).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await expect(backdrops.nth(index)).toHaveCSS(
+        "background-color",
+        "rgba(43, 29, 22, 0.5)",
+      );
+    }
 
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(dialog).toHaveCount(0);
