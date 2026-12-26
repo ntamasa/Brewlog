@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  expectBodyType,
   expectOneLine,
   expectStacked,
   uniqueName,
@@ -16,19 +17,6 @@ function addBrewTriggers(page: Page): { header: Locator; fab: Locator } {
     header: page.locator(".app-header button", { hasText: "Add brew" }),
     fab: page.locator('button.mat-mdc-fab[aria-label="Add brew"]'),
   };
-}
-
-// a design text style: Inter, 400, no letter spacing, with its size and line height
-async function expectBodyType(
-  locator: Locator,
-  size: string,
-  lineHeight: string,
-): Promise<void> {
-  await expect(locator).toHaveCSS("font-family", /Inter/);
-  await expect(locator).toHaveCSS("font-size", size);
-  await expect(locator).toHaveCSS("font-weight", "400");
-  await expect(locator).toHaveCSS("line-height", lineHeight);
-  await expect(locator).toHaveCSS("letter-spacing", "normal");
 }
 
 function isPhone(testName: string): boolean {

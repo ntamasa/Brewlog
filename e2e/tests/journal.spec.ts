@@ -1,5 +1,10 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { expectStacked, uniqueName, waitForSheetSettled } from "./support";
+import {
+  expectBodyType,
+  expectStacked,
+  uniqueName,
+  waitForSheetSettled,
+} from "./support";
 
 async function createBrew(
   page: Page,
@@ -46,19 +51,6 @@ async function dialogOpened(dialog: Locator): Promise<void> {
 }
 
 // the element's box; fails the test when it has none (not rendered, or hidden)
-// a design text style: Inter, 400, no letter spacing, with its size and line height
-async function expectBodyType(
-  locator: Locator,
-  size: string,
-  lineHeight: string,
-): Promise<void> {
-  await expect(locator).toHaveCSS("font-family", /Inter/);
-  await expect(locator).toHaveCSS("font-size", size);
-  await expect(locator).toHaveCSS("font-weight", "400");
-  await expect(locator).toHaveCSS("line-height", lineHeight);
-  await expect(locator).toHaveCSS("letter-spacing", "normal");
-}
-
 async function boxOf(locator: Locator): Promise<{
   x: number;
   y: number;
@@ -2141,6 +2133,24 @@ test.describe("journal brew detail", () => {
       .getByRole("button", { name: "Close", exact: true });
   }
 
+  async function closeFillOpacity(close: Locator): Promise<string> {
+    return close.evaluate(
+      (el) =>
+        getComputedStyle(
+          el.querySelector(".mat-mdc-button-persistent-ripple")!,
+          "::before",
+        ).opacity,
+    );
+  }
+
+  async function closeRingDisplay(close: Locator): Promise<string> {
+    return close.evaluate(
+      (el) =>
+        getComputedStyle(el.querySelector(".mat-focus-indicator")!, "::before")
+          .display,
+    );
+  }
+
   test("opened by mouse, the detail's × is focused with no fill and no ring", async ({
     page,
   }, testInfo) => {
@@ -2153,29 +2163,9 @@ test.describe("journal brew detail", () => {
 
     const close = await detailClose(page);
     await expect(close).toBeFocused();
-    await expect
-      .poll(() =>
-        close.evaluate(
-          (el) =>
-            getComputedStyle(
-              el.querySelector(".mat-mdc-button-persistent-ripple")!,
-              "::before",
-            ).opacity,
-        ),
-      )
-      .toBe("0");
+    await expect.poll(() => closeFillOpacity(close)).toBe("0");
     await expect(close).toHaveCSS("outline-style", "none");
-    await expect
-      .poll(() =>
-        close.evaluate(
-          (el) =>
-            getComputedStyle(
-              el.querySelector(".mat-focus-indicator")!,
-              "::before",
-            ).display,
-        ),
-      )
-      .toBe("none");
+    await expect.poll(() => closeRingDisplay(close)).toBe("none");
   });
 
   test("opened by keyboard, the detail's × shows only the 2 px terracotta ring", async ({
@@ -2195,28 +2185,8 @@ test.describe("journal brew detail", () => {
     await expect(close).toHaveCSS("outline-width", "2px");
     await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
     await expect(close).toHaveCSS("outline-offset", "2px");
-    await expect
-      .poll(() =>
-        close.evaluate(
-          (el) =>
-            getComputedStyle(
-              el.querySelector(".mat-mdc-button-persistent-ripple")!,
-              "::before",
-            ).opacity,
-        ),
-      )
-      .toBe("0");
-    await expect
-      .poll(() =>
-        close.evaluate(
-          (el) =>
-            getComputedStyle(
-              el.querySelector(".mat-focus-indicator")!,
-              "::before",
-            ).display,
-        ),
-      )
-      .toBe("none");
+    await expect.poll(() => closeFillOpacity(close)).toBe("0");
+    await expect.poll(() => closeRingDisplay(close)).toBe("none");
   });
 
   test("hovering the detail's × shows the hover fill", async ({
@@ -2231,17 +2201,7 @@ test.describe("journal brew detail", () => {
 
     const close = await detailClose(page);
     await close.hover();
-    await expect
-      .poll(() =>
-        close.evaluate(
-          (el) =>
-            getComputedStyle(
-              el.querySelector(".mat-mdc-button-persistent-ripple")!,
-              "::before",
-            ).opacity,
-        ),
-      )
-      .toBe("0.08");
+    await expect.poll(() => closeFillOpacity(close)).toBe("0.08");
   });
 });
 

@@ -6,6 +6,19 @@ export function uniqueName(prefix: string): string {
 
 export const LONG_NAME = "ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs";
 
+// a design text style: Inter, 400, no letter spacing, with its size and line height
+export async function expectBodyType(
+  locator: Locator,
+  size: string,
+  lineHeight: string,
+): Promise<void> {
+  await expect(locator).toHaveCSS("font-family", /Inter/);
+  await expect(locator).toHaveCSS("font-size", size);
+  await expect(locator).toHaveCSS("font-weight", "400");
+  await expect(locator).toHaveCSS("line-height", lineHeight);
+  await expect(locator).toHaveCSS("letter-spacing", "normal");
+}
+
 export function methodsContainer(page: Page): Locator {
   return page.locator(
     page.viewportSize()!.width < 768
