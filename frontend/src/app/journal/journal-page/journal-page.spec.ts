@@ -6002,6 +6002,41 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     noApiRequest();
   });
 
+  it('a backdrop click on the moved methods puts focus on "Manage methods" once they have closed, and leaves a focus moved to Search (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openHeaderMethods(harness);
+    await cross(harness, 'phone');
+    await pastFlip();
+
+    headerMethodsIcon(element); // jsdom doesn't focus a hidden element
+    (document.activeElement as HTMLElement).blur(); // a real mouse press on the backdrop does this
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+    await pastFlip();
+    expect(sheetOf()).toBeNull();
+    expect(document.activeElement).toBe(headerMethodsIcon(element));
+    flushReloads(http);
+    await harness.fixture.whenStable();
+
+    // the methods opened again over the phone sheet, then moved to the dialog
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+    await cross(harness, 'desktop');
+    await pastFlip();
+
+    must(methodsContainer()!, 'button[aria-label="Close"]').click();
+    must(document.body, '#q').focus();
+    await pastFlip();
+    expect(sheetOf()).toBeNull();
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    expect(document.activeElement).toBe(must(document.body, '#q'));
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    noApiRequest();
+  });
+
   it('"Done" in the methods from the form, after a move to the drawer, returns focus to the form\'s Brew method select (R66)', async () => {
     setUpWidth('phone');
     const harness = await openJournalForm(http, true);
