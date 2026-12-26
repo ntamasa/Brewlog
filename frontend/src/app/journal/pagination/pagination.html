@@ -12,15 +12,19 @@
     @if (phone()) {
       <span class="page-count t-caps">PAGE {{ page() }} OF {{ totalPages() }}</span>
     } @else {
-      @for (n of pages(); track n) {
-        <button
-          type="button"
-          class="page"
-          [attr.aria-current]="n === page() ? 'page' : null"
-          (click)="pageChange.emit(n)"
-        >
-          {{ n }}
-        </button>
+      @for (item of items(); track $index) {
+        @if (item === 'gap') {
+          <span class="page-gap" aria-hidden="true">…</span>
+        } @else {
+          <button
+            type="button"
+            class="page"
+            [attr.aria-current]="item === page() ? 'page' : null"
+            (click)="pageChange.emit(item)"
+          >
+            {{ item }}
+          </button>
+        }
       }
     }
     <button

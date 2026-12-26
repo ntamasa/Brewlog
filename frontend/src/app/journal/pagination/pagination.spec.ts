@@ -32,6 +32,13 @@ function nav(fixture: ComponentFixture<Pagination>): HTMLElement {
   return fixture.nativeElement.querySelector('nav');
 }
 
+// the nav's buttons and "…" gaps in reading order
+function navItems(fixture: ComponentFixture<Pagination>): string[] {
+  return Array.from<HTMLElement>(nav(fixture).querySelectorAll('button, .page-gap')).map((e) =>
+    e.textContent.trim(),
+  );
+}
+
 describe('Pagination', () => {
   beforeEach(() => {
     phoneMatch = false;
@@ -135,6 +142,42 @@ describe('Pagination', () => {
     expect(nav(fixture)).toBeNull();
   });
 
+  it('truncates 20 pages around page 10 with a gap on each side, and marks and emits the page numbers', () => {
+    const fixture = render(10, 20);
+    const emitted: number[] = [];
+    fixture.componentInstance.pageChange.subscribe((p) => emitted.push(p));
+
+    expect(navItems(fixture)).toEqual(['‹', '1', '…', '9', '10', '11', '…', '20', '›']);
+    expect(button(fixture, '10').getAttribute('aria-current')).toBe('page');
+    expect(nav(fixture).getAttribute('aria-label')).toBe('Pages, page 10 of 20');
+    button(fixture, '20').click();
+
+    expect(emitted).toEqual([20]);
+  });
+
+  it('renders each gap as a muted, hidden, non-clickable "…" that emits nothing', () => {
+    const fixture = render(10, 20);
+    const emitted: number[] = [];
+    fixture.componentInstance.pageChange.subscribe((p) => emitted.push(p));
+    const gaps = Array.from<HTMLElement>(nav(fixture).querySelectorAll('.page-gap'));
+
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) {
+      expect(gap.textContent.trim()).toBe('…');
+      expect(gap.getAttribute('aria-hidden')).toBe('true');
+      expect(gap.tagName).not.toBe('BUTTON');
+      gap.click();
+    }
+    expect(emitted).toEqual([]);
+  });
+
+  it('shows every page number, and no gap, when there are exactly 7 pages', () => {
+    const fixture = render(4, 7);
+
+    expect(navItems(fixture)).toEqual(['‹', '1', '2', '3', '4', '5', '6', '7', '›']);
+    expect(fixture.nativeElement.textContent).not.toContain('…');
+  });
+
   describe('on phone', () => {
     beforeEach(() => {
       phoneMatch = true;
@@ -153,6 +196,14 @@ describe('Pagination', () => {
           ),
         ).toBeUndefined();
       }
+    });
+
+    it('reads PAGE 10 OF 20 between the arrows with no page numbers and no gap', () => {
+      const fixture = render(10, 20);
+
+      expect(navItems(fixture)).toEqual(['‹', '›']);
+      expect(fixture.nativeElement.textContent).toContain('PAGE 10 OF 20');
+      expect(fixture.nativeElement.textContent).not.toContain('…');
     });
 
     it('disables the next arrow on the last page and emits the previous page from the previous arrow', () => {
