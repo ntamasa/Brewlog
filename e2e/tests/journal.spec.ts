@@ -402,6 +402,51 @@ test.describe("journal button icons", () => {
   });
 });
 
+test.describe("journal page look", () => {
+  test("draws the cards flat, with a muted ⋮", async ({ page }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Flat`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const card = page.locator("app-brew-card mat-card").first();
+    await expect(card).toHaveCSS("box-shadow", "none");
+    await expect(card).toHaveCSS("border-top-width", "1px");
+    await expect(
+      page.getByRole("button", { name: `Actions for ${name}`, exact: true }),
+    ).toHaveCSS("color", "rgb(107, 90, 78)");
+  });
+
+  test("gives the page head its phone and desktop title and padding", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const name = uniqueName(`L ${testInfo.project.name} Head`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const head = page.locator(".page-head");
+    await expect(head).toHaveCSS("padding-top", phone ? "32px" : "64px");
+    await expect(head).toHaveCSS("padding-bottom", phone ? "16px" : "32px");
+    await expect(head.locator("h1")).toHaveCSS(
+      "font-size",
+      phone ? "30px" : "40px",
+    );
+  });
+
+  test("keeps the desktop page head at 768 px", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("L desktop Narrow");
+    await createBrew(page, name);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const head = page.locator(".page-head");
+    await expect(head).toHaveCSS("padding-top", "64px");
+    await expect(head).toHaveCSS("padding-bottom", "32px");
+    await expect(head.locator("h1")).toHaveCSS("font-size", "40px");
+  });
+});
+
 test.describe("journal sort", () => {
   function isoDay(daysAgo: number): string {
     const day = new Date();
