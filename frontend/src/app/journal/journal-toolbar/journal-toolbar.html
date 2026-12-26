@@ -1,4 +1,4 @@
-@if (phone()) {
+@if (compact()) {
   <div class="toolbar toolbar-mobile" role="search">
     <mat-form-field>
       <mat-icon matIconPrefix svgIcon="search" aria-hidden="true" />
@@ -91,7 +91,7 @@
         <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
       </mat-form-field>
     </div>
-    <div class="field desktop-only">
+    <div class="field">
       <span class="field-label" id="f-sort-label">Sort</span>
       <mat-form-field>
         <mat-select
