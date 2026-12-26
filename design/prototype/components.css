@@ -259,7 +259,8 @@ h1, h2, h3 { text-wrap: balance; }
   .sheet-foot { flex-direction: column-reverse; }
   .sheet-foot .btn { flex: none; width: 100%; }
   .desktop-only { display: none !important; }
-  .toast { bottom: calc(56px + var(--spacing-xl) + var(--spacing-sm)); }
+  .toast { top: var(--spacing-md); bottom: auto; width: max-content; max-width: calc(100vw - 2 * var(--spacing-md)); white-space: normal; }
+  .toast .icon { flex: none; }
 }
 @media (min-width: 768px) {
   .mobile-only { display: none !important; }

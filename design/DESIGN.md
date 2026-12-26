@@ -305,7 +305,7 @@ Tailored, near-sharp corners: `sm` 2px for buttons, inputs, chips' inner element
 - **Filter chip:** terracotta-soft pill with label and × button, 32px tall (44px hit area via padding).
 - **Dialog / drawer / bottom sheet:** surface, title in `headline-md`, close icon button top-right, actions bottom-right (sticky bar on drawer/sheet); on phones the actions of a sheet or dialog stack, each full width, main action on top. Sheets have a 36×4 grab handle.
 - **Error banner:** error-soft fill, error text, icon, `role="alert"`, lists linked field errors or the server message.
-- **Toast:** espresso pill-ish (2px radius) bar, bottom-center, ivory text, no undo; auto-dismiss 4s; `role="status"`.
+- **Toast:** espresso pill-ish (2px radius) bar, bottom-center, on phones top-center 16px below the top edge (clear of the FAB and of every sheet’s buttons), ivory text, no undo; on phones it keeps at least 16px to both sides of the screen and long text wraps, with the icon always fully visible; auto-dismiss 4s; `role="status"`.
 - **Skeleton:** sunken blocks matching the card layout, gentle 1.6s shimmer (disabled under reduced motion).
 - **Pagination:** prev / numbered pages / next on desktop; prev / "Page 2 of 5" / next on mobile.
 
