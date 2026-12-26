@@ -59,6 +59,21 @@ class GroupLabelHost {
   readonly control = new FormControl<number | null>(null);
 }
 
+@Component({
+  imports: [BeanRating, ReactiveFormsModule],
+  template: `<app-bean-rating mode="input" [formControl]="control" [beanLabels]="labels" />`,
+})
+class BeanLabelsHost {
+  readonly control = new FormControl<number | null>(null);
+  readonly labels = [
+    'Any rating',
+    'At least 2 beans',
+    'At least 3 beans',
+    'At least 4 beans',
+    'At least 5 beans',
+  ];
+}
+
 function radios(root: HTMLElement): HTMLInputElement[] {
   return Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
 }
@@ -287,7 +302,7 @@ describe('BeanRating in input mode', () => {
 describe('BeanRating input-mode options', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [RatingHost, ShowTextHost, GroupLabelHost],
+      imports: [RatingHost, ShowTextHost, GroupLabelHost, BeanLabelsHost],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
   });
@@ -331,5 +346,36 @@ describe('BeanRating input-mode options', () => {
     expect(
       fixture.nativeElement.querySelector('[role="radiogroup"]').getAttribute('aria-label'),
     ).toBe('Minimum rating');
+  });
+
+  it('with bean labels, each bean has only its own label (R44)', async () => {
+    const fixture = TestBed.createComponent(BeanLabelsHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(radios(fixture.nativeElement).map((input) => input.getAttribute('aria-label'))).toEqual(
+      fixture.componentInstance.labels,
+    );
+    expect(fixture.nativeElement.querySelector('.sr-only')).toBeNull();
+  });
+
+  it('without bean labels, each bean keeps its hidden "n of 5 beans"', async () => {
+    const fixture = TestBed.createComponent(RatingHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const hidden = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.sr-only'),
+    ).map((el) => el.textContent?.trim());
+    expect(hidden).toEqual([
+      '1 of 5 beans',
+      '2 of 5 beans',
+      '3 of 5 beans',
+      '4 of 5 beans',
+      '5 of 5 beans',
+    ]);
+    expect(radios(fixture.nativeElement).some((input) => input.hasAttribute('aria-label'))).toBe(
+      false,
+    );
   });
 });

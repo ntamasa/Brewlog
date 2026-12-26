@@ -46,6 +46,19 @@ async function dialogOpened(dialog: Locator): Promise<void> {
 }
 
 // the element's box; fails the test when it has none (not rendered, or hidden)
+// a design text style: Inter, 400, no letter spacing, with its size and line height
+async function expectBodyType(
+  locator: Locator,
+  size: string,
+  lineHeight: string,
+): Promise<void> {
+  await expect(locator).toHaveCSS("font-family", /Inter/);
+  await expect(locator).toHaveCSS("font-size", size);
+  await expect(locator).toHaveCSS("font-weight", "400");
+  await expect(locator).toHaveCSS("line-height", lineHeight);
+  await expect(locator).toHaveCSS("letter-spacing", "normal");
+}
+
 async function boxOf(locator: Locator): Promise<{
   x: number;
   y: number;
@@ -55,6 +68,16 @@ async function boxOf(locator: Locator): Promise<{
   const box = await locator.boundingBox();
   if (!box) throw new Error("the element has no box");
   return box;
+}
+
+// the detail is in a bottom sheet below 768 px and in a dialog from 768 px
+async function detailOpened(page: Page, phone: boolean): Promise<void> {
+  if (phone) {
+    await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+    await waitForSheetSettled(page);
+    return;
+  }
+  await dialogOpened(page.locator("mat-dialog-container"));
 }
 
 test.describe("journal search", () => {
@@ -244,17 +267,214 @@ test.describe("journal toolbar layout", () => {
     await expect(page.locator('label[for="q"]')).toHaveCount(0);
   });
 
-  test("shows the Sort select from 768 px wide, and hides it below", async ({
+  test("shows the Sort select from 1120 px wide, and hides it below", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
     await openJournalWithBrew(page, testInfo.project.name);
 
-    await page.setViewportSize({ width: 767, height: 900 });
+    await page.setViewportSize({ width: 1119, height: 900 });
     await expect(page.locator("#f-sort")).toBeHidden();
+    await expect(page.getByRole("button", { name: /Filters/ })).toBeVisible();
 
-    await page.setViewportSize({ width: 768, height: 900 });
+    await page.setViewportSize({ width: 1120, height: 900 });
     await expect(page.locator("#f-sort")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Filters/ })).toBeHidden();
+  });
+});
+
+test.describe("journal button icons", () => {
+  // the svg of a button is size × size (±0.5) and its centre is the button's centre: vertically,
+  // and horizontally too when `horizontal` (a button without a label)
+  async function expectIcon(
+    button: Locator,
+    size: number,
+    horizontal: boolean,
+  ): Promise<void> {
+    await expect
+      .poll(async () => {
+        const b = await button.boundingBox();
+        const s = await button.locator("svg").first().boundingBox();
+        if (!b || !s) return null;
+        return {
+          sized:
+            Math.abs(s.width - size) <= 0.5 && Math.abs(s.height - size) <= 0.5,
+          centredY: Math.abs(s.y + s.height / 2 - (b.y + b.height / 2)) <= 1,
+          centredX:
+            !horizontal ||
+            Math.abs(s.x + s.width / 2 - (b.x + b.width / 2)) <= 1,
+        };
+      })
+      .toEqual({ sized: true, centredY: true, centredX: true });
+  }
+
+  test("centres the icons in the journal's buttons", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const name = uniqueName(`I ${testInfo.project.name} Icons`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await expect(
+      page.getByRole("button", { name, exact: false }).first(),
+    ).toBeVisible();
+
+    await expectIcon(
+      page.getByRole("button", { name: `Actions for ${name}`, exact: true }),
+      20,
+      true,
+    );
+    const manage = page.getByRole("button", {
+      name: "Manage methods",
+      exact: true,
+    });
+    if (phone) {
+      await expectIcon(manage, 20, true);
+      await expectIcon(
+        page.getByRole("button", { name: /Filters/ }),
+        16,
+        false,
+      );
+      await expectIcon(
+        page.locator('button.mat-mdc-fab[aria-label="Add brew"]'),
+        24,
+        true,
+      );
+    } else {
+      await expectIcon(manage, 16, false);
+      await expectIcon(
+        page.locator(".app-header button", { hasText: "Add brew" }),
+        16,
+        false,
+      );
+    }
+  });
+
+  test("centres the icons in the detail's buttons", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`I ${testInfo.project.name} Detail`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, testInfo.project.name === "phone");
+
+    const scope =
+      testInfo.project.name === "phone"
+        ? page.locator("mat-bottom-sheet-container")
+        : page.locator("mat-dialog-container");
+    await expectIcon(
+      scope.getByRole("button", { name: "Close", exact: true }),
+      20,
+      true,
+    );
+    await expectIcon(
+      scope.getByRole("button", { name: "Delete", exact: true }),
+      16,
+      false,
+    );
+    await expectIcon(
+      scope.getByRole("button", { name: "Edit brew", exact: true }),
+      16,
+      false,
+    );
+  });
+
+  test("fills the secondary buttons with the surface colour", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("I phone Fill");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const filters = page.getByRole("button", { name: /Filters/ });
+    await expect(filters).toHaveCSS("background-color", "rgb(255, 253, 248)");
+    await filters.click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCSS("background-color", "rgb(255, 253, 248)");
+  });
+
+  test("keeps the primary button's colour in the same sheet", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    const name = uniqueName("I phone Primary");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole("button", { name: "Show 1 brew", exact: true }),
+    ).toHaveCSS("background-color", "rgb(43, 29, 22)");
+  });
+});
+
+test.describe("journal page look", () => {
+  test("draws the cards flat, with a muted ⋮", async ({ page }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Flat`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const card = page.locator("app-brew-card mat-card").first();
+    await expect(card).toHaveCSS("box-shadow", "none");
+    await expect(card).toHaveCSS("border-top-width", "1px");
+    await expect(
+      page.getByRole("button", { name: `Actions for ${name}`, exact: true }),
+    ).toHaveCSS("color", "rgb(107, 90, 78)");
+  });
+
+  test("gives the page head its phone and desktop title and padding", async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === "phone";
+    const name = uniqueName(`L ${testInfo.project.name} Head`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const head = page.locator(".page-head");
+    await expect(head).toHaveCSS("padding-top", phone ? "32px" : "64px");
+    await expect(head).toHaveCSS("padding-bottom", phone ? "16px" : "32px");
+    await expect(head.locator("h1")).toHaveCSS(
+      "font-size",
+      phone ? "30px" : "40px",
+    );
+  });
+
+  test("keeps the desktop page head at 768 px", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("L desktop Narrow");
+    await createBrew(page, name);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    const head = page.locator(".page-head");
+    await expect(head).toHaveCSS("padding-top", "64px");
+    await expect(head).toHaveCSS("padding-bottom", "32px");
+    await expect(head.locator("h1")).toHaveCSS("font-size", "40px");
+  });
+
+  test("sets Search and the selects in body-md", async ({ page }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Type`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    await expectBodyType(page.locator("#q"), "15px", "24px");
+    if (testInfo.project.name === "desktop") {
+      await expectBodyType(page.locator("#f-method"), "15px", "24px");
+      await expectBodyType(page.locator("#f-sort"), "15px", "24px");
+      return;
+    }
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await expect(sheet).toBeVisible();
+    await expectBodyType(sheet.locator("#s-method"), "15px", "24px");
+    await expectBodyType(sheet.locator("#s-sort"), "15px", "24px");
   });
 });
 
@@ -1538,16 +1758,6 @@ test.describe("journal filter sheet on phone", () => {
 });
 
 test.describe("journal brew detail", () => {
-  // the detail is in a bottom sheet below 768 px and in a dialog from 768 px
-  async function detailOpened(page: Page, phone: boolean): Promise<void> {
-    if (phone) {
-      await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
-      await waitForSheetSettled(page);
-      return;
-    }
-    await dialogOpened(page.locator("mat-dialog-container"));
-  }
-
   test("shows the detail 640 px wide with 48 px padding on desktop", async ({
     page,
   }, testInfo) => {
@@ -1922,6 +2132,116 @@ test.describe("journal brew detail", () => {
     await expect(detail).toHaveCSS("padding-right", "48px");
     await expect(detail).toHaveCSS("padding-bottom", "48px");
     await expect(detail).toHaveCSS("padding-left", "48px");
+  });
+
+  // the × of the detail: its fill and Material's ring, read as the methods tests read them
+  async function detailClose(page: Page): Promise<Locator> {
+    return page
+      .locator("app-brew-detail-dialog")
+      .getByRole("button", { name: "Close", exact: true });
+  }
+
+  test("opened by mouse, the detail's × is focused with no fill and no ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Mouse");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await expect(close).toBeFocused();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect(close).toHaveCSS("outline-style", "none");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("opened by keyboard, the detail's × shows only the 2 px terracotta ring", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Keyboard");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", "solid");
+    await expect(close).toHaveCSS("outline-width", "2px");
+    await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
+    await expect(close).toHaveCSS("outline-offset", "2px");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0");
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-focus-indicator")!,
+              "::before",
+            ).display,
+        ),
+      )
+      .toBe("none");
+  });
+
+  test("hovering the detail's × shows the hover fill", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName("D desktop Hover");
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name, exact: true }).click();
+    await detailOpened(page, false);
+
+    const close = await detailClose(page);
+    await close.hover();
+    await expect
+      .poll(() =>
+        close.evaluate(
+          (el) =>
+            getComputedStyle(
+              el.querySelector(".mat-mdc-button-persistent-ripple")!,
+              "::before",
+            ).opacity,
+        ),
+      )
+      .toBe("0.08");
   });
 });
 

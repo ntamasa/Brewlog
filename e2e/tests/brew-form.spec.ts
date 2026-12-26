@@ -18,6 +18,19 @@ function addBrewTriggers(page: Page): { header: Locator; fab: Locator } {
   };
 }
 
+// a design text style: Inter, 400, no letter spacing, with its size and line height
+async function expectBodyType(
+  locator: Locator,
+  size: string,
+  lineHeight: string,
+): Promise<void> {
+  await expect(locator).toHaveCSS("font-family", /Inter/);
+  await expect(locator).toHaveCSS("font-size", size);
+  await expect(locator).toHaveCSS("font-weight", "400");
+  await expect(locator).toHaveCSS("line-height", lineHeight);
+  await expect(locator).toHaveCSS("letter-spacing", "normal");
+}
+
 function isPhone(testName: string): boolean {
   return testName === "phone";
 }
@@ -498,6 +511,36 @@ test.describe("brew form", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("app-brew-form")).toHaveCount(0);
     await expect(header).toBeFocused();
+  });
+
+  test("sets the form's fields in body-md and its hints and errors in body-sm", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const panel = await openFormFromJournal(page, phone);
+
+    await expect(
+      panel.locator('[data-field="name"] .mat-mdc-text-field-wrapper'),
+    ).toHaveCSS("height", "44px");
+    await expectBodyType(panel.locator("#name"), "15px", "24px");
+    await expectBodyType(panel.locator("#notes"), "15px", "24px");
+    await expectBodyType(
+      panel.locator("mat-select#method-btn"),
+      "15px",
+      "24px",
+    );
+    await expectBodyType(
+      panel.locator('[data-field="name"] mat-hint'),
+      "13px",
+      "19.5px",
+    );
+
+    await panel.getByRole("button", { name: "Add to journal" }).click();
+    await expectBodyType(
+      panel.locator('[data-field="name"] mat-error'),
+      "13px",
+      "19.5px",
+    );
   });
 
   test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({

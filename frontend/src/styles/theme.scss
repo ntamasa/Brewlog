@@ -130,7 +130,15 @@ html {
       container-height: var(--spacing-control-height),
       container-vertical-padding: 10px,
       container-text-size: var(--text-body-md),
+      container-text-font: var(--font-body-md),
+      container-text-weight: var(--font-weight-body-md),
+      container-text-line-height: 1.6,
+      container-text-tracking: normal,
       subscript-text-size: var(--text-body-sm),
+      subscript-text-font: var(--font-body-sm),
+      subscript-text-weight: var(--font-weight-body-sm),
+      subscript-text-line-height: 1.5,
+      subscript-text-tracking: normal,
     )
   );
 
@@ -141,6 +149,11 @@ html {
       enabled-arrow-color: var(--color-on-surface-muted),
       focused-arrow-color: var(--color-tertiary),
       panel-background-color: var(--color-surface),
+      trigger-text-font: var(--font-body-md),
+      trigger-text-size: var(--text-body-md),
+      trigger-text-weight: var(--font-weight-body-md),
+      trigger-text-line-height: 1.6,
+      trigger-text-tracking: normal,
     )
   );
 
@@ -248,8 +261,31 @@ html {
   );
 }
 
-.btn-secondary {
+// two classes: Material's one-class `background: transparent` loads later and would win a tie
+.btn-secondary.mat-mdc-outlined-button {
   background-color: var(--color-surface);
+}
+
+// The icons in buttons. Material gives them 18px or 24px and lets the box grow to one line of text,
+// so the glyph is off-centre. Three classes beat its later-loaded two-class rules
+.mat-mdc-button-base .mat-icon.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+}
+.mat-mdc-button-base .mat-icon.icon-sm {
+  width: 16px;
+  height: 16px;
+}
+.mat-mdc-fab .mat-icon.icon {
+  width: 24px;
+  height: 24px;
+}
+.mat-mdc-button-base .mat-icon.icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .btn-on-scrim {
@@ -370,6 +406,9 @@ html {
   font: inherit;
   letter-spacing: inherit;
   box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  // Material caps sheets from 960 px wide; on tablets the sheet is the screen's width (R42)
+  min-width: 100vw;
+  max-width: none;
 }
 
 // the sheets' backdrop is the design's espresso at 50%, not Material's black
