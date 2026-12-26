@@ -27,6 +27,7 @@ import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { filter, switchMap, take } from 'rxjs';
 import { BrewForm } from '../../brew-form/brew-form';
 import { brewCount } from '../../core/format';
+import { ScrollPlaces } from '../../core/scroll-places';
 import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
@@ -55,6 +56,7 @@ type FocusReturn =
 @Component({
   selector: 'app-journal-page',
   host: { '(document:keydown.escape)': 'onBodyEscape($event)' },
+  providers: [ScrollPlaces],
   imports: [
     RouterLink,
     MatButtonModule,
@@ -87,6 +89,7 @@ export class JournalPage implements OnInit {
   private methodsEscOff: (() => void) | null = null;
   private readonly sheetOrDialog = inject(SheetOrDialog);
   private readonly viewport = inject(Viewport);
+  private readonly scrollPlaces = inject(ScrollPlaces);
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   // the form's close animation is running: a new form may replace it
@@ -535,6 +538,10 @@ export class JournalPage implements OnInit {
 
   // R66: the open form and methods move into the container of the new width, with their state
   private rehost(): void {
+    this.scrollPlaces.crossed();
+    const restores = [this.formRef, this.methodsRef].flatMap((ref) =>
+      ref ? [this.scrollPlaces.take(ref.location.nativeElement)] : [],
+    );
     // an open calendar or list closes first: it would stay behind the moved view
     const opener =
       this.methodsRef?.instance.closePopups() ?? this.formRef?.instance.closePopups() ?? null;
@@ -578,10 +585,10 @@ export class JournalPage implements OnInit {
       afterNextRender(
         () => {
           const host: HTMLElement = top.location.nativeElement;
-          (keep?.isConnected
-            ? keep
-            : host.querySelector<HTMLElement>('[cdkFocusInitial]')
-          )?.focus();
+          for (const restore of restores) restore();
+          const kept = keep?.isConnected ? keep : null;
+          const target = kept ?? host.querySelector<HTMLElement>('[cdkFocusInitial]');
+          if (target) this.scrollPlaces.focus(target, kept !== null);
         },
         // the moved view's injector: with JournalPage's own, the form sheet's focus hook runs later and wins
         { injector: top.injector },
