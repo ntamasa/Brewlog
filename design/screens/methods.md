@@ -68,7 +68,7 @@
 - Brews load before a step view: the loaded list is the truth, so the step view's texts use its count (e.g. 13 although the row showed 14). If it is empty, the rename saves directly (rename-row-saving) and the delete opens the inline delete-confirm panel; no step view. Row "Cancel", "Done", × or Esc during the load drop the answer, so no step view opens; the row's "Cancel" puts focus on that row's pencil. A "not found" answer is the gone state.
 - Focus: entering a step view moves focus to its title. After a successful rename (inline or "Rename for all n brews") focus goes to the renamed row's pencil, labelled with the new name ("Rename Chemex Classic"), once the row has re-rendered, even if the order moved it. The row's "Cancel" returns focus to that row's pencil. Leaving the rename step view with "Cancel", back or Esc returns to the renaming row with focus in its input (typed name kept). Leaving the delete step view without deleting returns focus to the row's trash button. After a gone answer focus moves to the dialog title.
 - If the brew form is open behind and its selected method was deleted, it switches to "Other" (the form's unsaved brew isn't in the reassignment list).
-- All toasts show for 4 s.
+- All toasts show for 4 s. On phone they show at the top of the screen (brews.md → Toast), clear of "Done" and of the brew form's buttons.
 - Done / × / Esc closes (not while a change request is in flight; during a load they still close); the journal and form reload method data.
 - error: "Try again" reloads the list (error-retrying, then default or error again).
 
