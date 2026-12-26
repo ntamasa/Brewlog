@@ -37,6 +37,60 @@ test.describe("overlays follow the screen width", () => {
     return box;
   }
 
+  // scrolls the area to `ratio` of its scrollable height and returns the scrollTop it reads then
+  async function scrollTo(area: Locator, ratio: number): Promise<number> {
+    return area.evaluate(async (el, r) => {
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) throw new Error("the area does not scroll");
+      el.scrollTop = r * max;
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      return el.scrollTop;
+    }, ratio);
+  }
+
+  // polls until the area is at `ratio` of its scrollable height, within 1 px
+  async function expectPlace(area: Locator, ratio: number): Promise<void> {
+    await expect
+      .poll(async () => {
+        const { top, max } = await area.evaluate((el) => ({
+          top: el.scrollTop,
+          max: el.scrollHeight - el.clientHeight,
+        }));
+        return Math.abs(top - ratio * max) <= 1;
+      })
+      .toBe(true);
+  }
+
+  // a method with one brew whose tasting notes are 60 lines long
+  async function createScrollBrew(page: Page): Promise<{
+    method: { id: number; name: string; brewIds: number[] };
+    brew: string;
+  }> {
+    const brew = uniqueName("Scroll brew");
+    const notes = Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join(
+      "\n",
+    );
+    const method = await createMethodWithBrews(page, uniqueName("Scroll"), [
+      {
+        name: brew,
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: today(),
+        notes,
+      },
+    ]);
+    return { method, brew };
+  }
+
+  // the scroller of the methods: the bottom sheet from the header below 768 px, else the dialog surface
+  function methodsScroller(page: Page, fromHeader: boolean): Locator {
+    return fromHeader && (page.viewportSize()?.width ?? 0) < 768
+      ? page.locator("mat-bottom-sheet-container")
+      : page.locator(".mat-mdc-dialog-surface");
+  }
+
   // deletes the brews, then the method
   async function removeWithBrews(
     page: Page,
@@ -149,6 +203,167 @@ test.describe("overlays follow the screen width", () => {
         await expect(page.locator("#method-btn")).toBeFocused();
         await expect(page.locator("app-brew-form")).toHaveCount(1);
       }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form stays at its end when the phone is rotated", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 1);
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(size);
+        await settledContainer(page, "app-brew-form");
+        await expectPlace(body, 1);
+        await expect(page.locator("#name")).toBeFocused();
+        await expect(page.locator("#name")).not.toBeInViewport();
+      }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form comes back to the same place after a wide layout", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const start = await scrollTo(body, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-brew-form");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      const back = await body.evaluate((el) => el.scrollTop);
+      expect(Math.abs(back - start)).toBeLessThanOrEqual(1);
+      await expect(page.locator("#name")).toBeFocused();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes keep their place", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      await scrollTo(notes, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, 0.5);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps its place, from the header", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method } = await createScrollBrew(page);
+    try {
+      await openMethodsDialog(page);
+      await scrollTo(methodsScroller(page, true), 0.5);
+      await page.setViewportSize({ width: 390, height: 600 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), 0.5);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps its place, over the form", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      await page.getByRole("combobox", { name: "Brew method" }).click();
+      await page.getByRole("option", { name: "Manage methods…" }).click();
+      await settledContainer(page, "app-methods-dialog");
+      await scrollTo(methodsScroller(page, false), 0.5);
+      await page.setViewportSize({ width: 390, height: 600 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, false), 0.5);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, false), 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the delete step's brew list keeps its place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const method = await createMethodWithBrews(
+      page,
+      uniqueName("Scroll"),
+      Array.from({ length: 8 }, (_, i) => ({
+        name: uniqueName(`Scroll brew ${i + 1}`),
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: today(),
+      })),
+    );
+    try {
+      await openMethodsDialog(page);
+      await page.locator(`button[aria-label="Delete ${method.name}"]`).click();
+      const list = page.locator("app-delete-step .rb-list");
+      await expect(list).toBeVisible();
+      await settledContainer(page, "app-delete-step");
+      await scrollTo(list, 0.5);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-delete-step");
+      await expectPlace(list, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-delete-step");
+      await expectPlace(list, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("a focused field that was on screen stays on screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      await scrollTo(page.locator("app-brew-form .body"), 0.5);
+      await page.locator("#origin").click();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-brew-form");
+      await expect(page.locator("#origin")).toBeFocused();
+      await expect(page.locator("#origin")).toBeInViewport();
     } finally {
       await removeWithBrews(page, method);
     }
