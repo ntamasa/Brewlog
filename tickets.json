@@ -5187,7 +5187,8 @@
       "blockedBy": [
         "S22.2",
         "S22.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S23",
@@ -5247,7 +5248,8 @@
           "file": "tickets/S23.1.md"
         }
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "done": true
     },
     {
       "id": "S29",
