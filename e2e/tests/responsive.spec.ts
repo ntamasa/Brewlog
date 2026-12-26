@@ -368,6 +368,42 @@ test.describe("overlays follow the screen width", () => {
       await removeWithBrews(page, method);
     }
   });
+
+  // the brew detail's scroller: the dialog surface from 768 px, the bottom sheet below
+  function detailScroller(page: Page): Locator {
+    return (page.viewportSize()?.width ?? 0) < 768
+      ? page.locator("mat-bottom-sheet-container")
+      : page.locator(".mat-mdc-dialog-surface");
+  }
+
+  test("the brew detail keeps its place", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await page.goto(`/journal?q=${encodeURIComponent(brew)}`);
+      await page.getByRole("button", { name: brew, exact: true }).click();
+      await settledContainer(page, "app-brew-detail-dialog");
+      await scrollTo(detailScroller(page), 0.5);
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize(size);
+        await settledContainer(page, "app-brew-detail-dialog");
+        await expectPlace(detailScroller(page), 0.5);
+        // the focus doesn't pull the view to the top
+        await expect(
+          page
+            .locator("app-brew-detail-dialog")
+            .getByRole("button", { name: "Close", exact: true }),
+        ).toBeFocused();
+        await expectPlace(detailScroller(page), 0.5);
+      }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
 });
 
 function today(): string {
