@@ -1,20 +1,12 @@
+// a long text wraps, also inside a name without spaces, and never squeezes the icon (R69)
 .toast {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
+  overflow-wrap: anywhere;
 }
 
 .toast .mat-icon {
+  flex: none;
   color: var(--color-tertiary-soft);
-}
-
-// phone: a long text wraps, also inside a name without spaces, and never squeezes the icon (R69)
-@media (max-width: 767px) {
-  .toast {
-    overflow-wrap: anywhere;
-  }
-
-  .toast .mat-icon {
-    flex: none;
-  }
 }
