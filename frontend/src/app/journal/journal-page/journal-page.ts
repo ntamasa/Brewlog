@@ -420,7 +420,7 @@ export class JournalPage implements OnInit {
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-        autoFocus: '[cdkFocusInitial]',
+        autoFocus: restoreFocus ? '[cdkFocusInitial]' : false,
         restoreFocus,
         panelClass: 'brew-detail-panel',
       },
@@ -575,10 +575,23 @@ export class JournalPage implements OnInit {
     }
     if (this.detail) {
       const { ref, brew } = this.detail;
+      const old = ref.componentInstance.host;
+      const hadFocus = old.querySelector('[cdkFocusInitial]') === document.activeElement;
+      const restore = this.scrollPlaces.take(old);
       this.detail = null; // no longer current: its afterClosed does nothing
       ref.close();
-      this.openDetail(brew, false); // opens with focus on × "Close"
+      this.openDetail(brew, false);
       this.detailMoved = true;
+      // the old detail is still in the DOM while it closes, so the new one is reached through its host
+      const host = this.detail!.ref.componentInstance.host;
+      afterNextRender(
+        () => {
+          restore(host);
+          const close = host.querySelector<HTMLElement>('[cdkFocusInitial]');
+          if (close) this.scrollPlaces.focus(close, hadFocus);
+        },
+        { injector: this.injector },
+      );
     }
     const top = this.methodsRef ?? this.formRef; // the methods lie over the form
     if (top) {
