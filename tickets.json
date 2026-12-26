@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing, Popups on crossing: BREW-223; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing: BREW-223; Scroll place on crossing, Popups on crossing: `spec.md`, where BREW-223 points; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`), BREW-220 (\"Phone toast (R69)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
       },
       {
         "from": "spec.md",
@@ -5209,7 +5209,8 @@
       ],
       "blockedBy": [
         "S22.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.2",
@@ -5224,7 +5225,8 @@
       ],
       "blockedBy": [
         "S31.1"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.3",
@@ -5239,7 +5241,8 @@
       ],
       "blockedBy": [
         "S31.2"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.4",
@@ -5254,7 +5257,8 @@
       ],
       "blockedBy": [
         "S31.3"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.5",
@@ -5269,7 +5273,8 @@
       ],
       "blockedBy": [
         "S31.4"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.6",
@@ -5284,7 +5289,8 @@
       ],
       "blockedBy": [
         "S31.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.7",
@@ -5299,6 +5305,82 @@
       ],
       "blockedBy": [
         "S31.6"
+      ],
+      "done": true
+    },
+    {
+      "id": "S31.8",
+      "type": "subtask",
+      "key": "BREW-266",
+      "parent": "S31",
+      "summary": "Fix: the journal E2E helpers sit in one place",
+      "description": [
+        {
+          "file": "tickets/S31.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.7"
+      ]
+    },
+    {
+      "id": "S31.9",
+      "type": "subtask",
+      "key": "BREW-267",
+      "parent": "S31",
+      "summary": "Fix: the card ⋮ and the detail and methods × sit in the design's corner",
+      "description": [
+        {
+          "file": "tickets/S31.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.8"
+      ]
+    },
+    {
+      "id": "S31.10",
+      "type": "subtask",
+      "key": "BREW-268",
+      "parent": "S31",
+      "summary": "Fix: buttons with an icon have even side padding",
+      "description": [
+        {
+          "file": "tickets/S31.10.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.9"
+      ]
+    },
+    {
+      "id": "S31.11",
+      "type": "subtask",
+      "key": "BREW-269",
+      "parent": "S31",
+      "summary": "Fix: search text starts at 42 px, and the Brew name hint is one line in the drawer",
+      "description": [
+        {
+          "file": "tickets/S31.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.10"
+      ]
+    },
+    {
+      "id": "S31.12",
+      "type": "subtask",
+      "key": "BREW-270",
+      "parent": "S31",
+      "summary": "Fix: tests for the tablet header, search row and the 1120 px toolbar",
+      "description": [
+        {
+          "file": "tickets/S31.12.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.11"
       ]
     },
     {
@@ -5381,11 +5463,19 @@
           "heading": "R65"
         },
         {
+          "from": "spec.md",
+          "heading": "R69"
+        },
+        {
           "text": "## Business rules"
         },
         {
           "from": "spec.md",
           "heading": "B14"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B24"
         },
         {
           "from": "spec.md",
@@ -5403,7 +5493,7 @@
           "heading": "Closing blocked during a change"
         },
         {
-          "text": "Technical design → Overlay hosting, Overlay focus and Frontend: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+          "text": "Technical design → Overlay hosting, Overlay focus, Frontend and UI implementation (\"Phone toast (R69)\"): in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
@@ -5417,7 +5507,16 @@
       "attachments": [
         "design/screenshots/methods.default.mobile.png",
         "design/screenshots/methods.added.mobile.png",
-        "design/screenshots/brew-form.create.mobile.png"
+        "design/screenshots/brew-form.create.mobile.png",
+        "design/screenshots/methods.added.mobile_deprecated.png",
+        "design/screenshots/methods.gone.mobile.png",
+        "design/screenshots/methods.gone.mobile_deprecated.png",
+        "design/screenshots/methods.delete-load-error.mobile.png",
+        "design/screenshots/methods.delete-load-error.mobile_deprecated.png",
+        "design/screenshots/brews.saved.mobile.png",
+        "design/screenshots/brews.saved.mobile_deprecated.png",
+        "design/screenshots/brews.delete-gone.mobile.png",
+        "design/screenshots/brews.delete-gone.mobile_deprecated.png"
       ]
     },
     {
@@ -5483,6 +5582,37 @@
       "done": true
     },
     {
+      "id": "S29.5",
+      "type": "subtask",
+      "key": "BREW-265",
+      "parent": "S29",
+      "summary": "Fix: phone toast at the top of the screen, clear of the form's buttons",
+      "description": [
+        {
+          "file": "tickets/S29.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S29.4"
+      ],
+      "done": true
+    },
+    {
+      "id": "S29.6",
+      "type": "subtask",
+      "key": "BREW-271",
+      "parent": "S29",
+      "summary": "Fix: long toasts wrap at every width, short phone toasts are tested as centered",
+      "description": [
+        {
+          "file": "tickets/S29.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S29.5"
+      ]
+    },
+    {
       "id": "S28",
       "type": "story",
       "key": "BREW-223",
@@ -5518,11 +5648,7 @@
           "heading": "Re-host on crossing"
         },
         {
-          "from": "spec.md",
-          "heading": "Popups on crossing"
-        },
-        {
-          "text": "Technical design → Overlay hosting, Overlay focus, Brew form focus return and Frontend: in `spec.md` (repo root), by heading. Seams and tests → \"Test widths\": in `spec.md` too. Conventions: in story BREW-49."
+          "text": "Technical design → Scroll place on crossing (also in the subtask that builds it), Popups on crossing, Overlay hosting, Overlay focus, Brew form focus return and Frontend: in `spec.md` (repo root), by heading. Seams and tests → \"Test widths\": in `spec.md` too. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
@@ -5637,7 +5763,8 @@
       ],
       "blockedBy": [
         "S28.5"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S28.7",
@@ -5652,6 +5779,74 @@
       ],
       "blockedBy": [
         "S28.6"
+      ],
+      "done": true
+    },
+    {
+      "id": "S28.8",
+      "type": "subtask",
+      "key": "BREW-272",
+      "parent": "S28",
+      "summary": "Fix: popups and a closing form are tested across 768 px in both directions",
+      "description": [
+        {
+          "file": "tickets/S28.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.7"
+      ]
+    },
+    {
+      "id": "S28.9",
+      "type": "subtask",
+      "key": "BREW-273",
+      "parent": "S28",
+      "summary": "Fix: a click on the backdrop of moved methods returns the focus",
+      "description": [
+        {
+          "file": "tickets/S28.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.8"
+      ]
+    },
+    {
+      "id": "S28.10",
+      "type": "subtask",
+      "key": "BREW-274",
+      "parent": "S28",
+      "summary": "Fix: the form and the methods keep their scroll place across 768 px",
+      "description": [
+        {
+          "file": "tickets/S28.10.md"
+        },
+        {
+          "text": "## Technical design (from the spec)"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Scroll place on crossing"
+        }
+      ],
+      "blockedBy": [
+        "S28.9"
+      ]
+    },
+    {
+      "id": "S28.11",
+      "type": "subtask",
+      "key": "BREW-275",
+      "parent": "S28",
+      "summary": "Fix: the brew detail keeps its scroll place across 768 px",
+      "description": [
+        {
+          "file": "tickets/S28.11.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.10"
       ]
     },
     {
