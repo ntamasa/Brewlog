@@ -502,21 +502,29 @@ export class JournalPage implements OnInit {
   private closeMethods(closed = false): void {
     const ref = this.methodsRef;
     if (!ref || !this.methodsHost) return;
+    const from = this.methodsFrom;
+    // Material takes the focus back into the container on a backdrop click, so not before it has closed
+    if (this.methodsMoved && !closed) {
+      this.methodsHost.afterClosed().subscribe(() => this.focusAfterMethodsMoved(from));
+    }
     this.discardMethodsHost(closed);
     this.methodStore.load();
     this.store.reload();
     this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
     ref.destroy();
     this.methodsRef = null;
-    if (this.methodsMoved) this.focusAfterMethodsMoved();
+    // Back and Forward have already closed the container: its focus return is now
+    if (this.methodsMoved && closed) this.focusAfterMethodsMoved(from);
   }
 
   // R66: the methods that were moved go back to their opener's counterpart, or to the form's method select
-  private focusAfterMethodsMoved(): void {
+  private focusAfterMethodsMoved(from: 'header' | 'form'): void {
     if (this.destroyed) return;
-    const from = this.methodsFrom;
     afterNextRender(
       () => {
+        // the user has moved the focus to another control by now: it stays there
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
         if (from === 'form') this.formRef?.instance.focusMethodSelect();
         else
           (this.viewport.isPhone() ? this.methodsIcon() : this.methodsText()).nativeElement.focus();
