@@ -390,3 +390,12 @@ html {
     )
   );
 }
+
+// phone: the toast's bottom edge is 96 px above the screen's, clear of the FAB and of a sheet's last
+// button. The whole overlay pane moves, not only the toast in it: the pane catches taps too.
+// 8px is Material's own margin around the toast
+@media (max-width: 767px) {
+  .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
+    translate: 0 calc(8px - (56px + var(--spacing-xl) + var(--spacing-sm)));
+  }
+}
