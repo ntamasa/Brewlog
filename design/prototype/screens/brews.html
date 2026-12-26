@@ -37,17 +37,19 @@
   .pagination .page-gap { min-width: 40px; height: 40px; display: grid; place-items: center; color: var(--color-on-surface-muted); font-size: var(--text-label-md); user-select: none; }
   .min-rating { display: flex; gap: var(--spacing-xs); }
 
+  @media (max-width: 1119px) {
+    .toolbar { display: none; }
+    .toolbar-mobile { display: flex; }
+  }
   @media (max-width: 767px) {
     .page-head { padding: var(--spacing-xl) 0 var(--spacing-md); }
     .page-head h1 { font-size: var(--text-headline-md); }
-    .toolbar { display: none; }
-    .toolbar-mobile { display: flex; }
     .list-foot { flex-direction: column-reverse; padding-bottom: calc(var(--spacing-4xl) + var(--spacing-xl)); gap: var(--spacing-md); }
     .list-foot .pagination { width: 100%; }
     .pagination .page-gap { display: none; }
     .panel { padding: var(--spacing-3xl) var(--spacing-lg); }
   }
-  @media (min-width: 768px) {
+  @media (min-width: 1120px) {
     .sheet, .sheet-backdrop { display: none !important; }
   }
 </style>
@@ -105,7 +107,7 @@
     </div>
   </div>
 
-  <!-- Mobile toolbar -->
+  <!-- Phone and tablet toolbar (below 1120px) -->
   <div class="toolbar-mobile" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages long-name">
     <div class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="q-m" type="search" placeholder="Search brew names" aria-label="Search brew names"></div>
     <a class="btn btn-secondary" href="?state=filters-sheet" style="padding: 0 var(--spacing-md)"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"/></svg>Filters<span class="badge" data-states="filtered filters-sheet filters-sheet-any">3</span><span class="badge" data-states="no-results">4</span></a>
@@ -450,7 +452,7 @@
 <div class="toast float-shadow" role="status" data-states="saved"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>“Kenyan Morning” saved to your journal</div>
 <div class="toast float-shadow" role="status" data-states="delete-gone"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>This brew no longer exists</div>
 
-<!-- Mobile filters sheet -->
+<!-- Phone and tablet filters sheet (below 1120px) -->
 <div class="backdrop sheet-backdrop" data-states="filters-sheet filters-sheet-any"></div>
 <div class="sheet float-shadow" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-states="filters-sheet filters-sheet-any">
   <span class="sheet-handle" aria-hidden="true"></span>
