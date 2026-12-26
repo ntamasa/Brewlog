@@ -4518,6 +4518,179 @@ describe('JournalPage: the methods over the brew form on phone (R65, R47, R56)',
     );
     expect(document.querySelector('.cdk-overlay-pane.brewlog-sheet-dialog')).toBeNull();
   });
+
+  describe('closing the methods over the phone form sheet (R65, R40, R35, R56, R67)', () => {
+    const THREE_MOKA_BREWS: MethodBrew[] = [31, 32, 33].map((id) => ({
+      ...MOKA_BREW,
+      id,
+      name: `Moka brew ${id}`,
+    }));
+
+    async function typeOrigin(harness: RouterTestingHarness, origin: string): Promise<void> {
+      const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+      await (await field(loader, '#origin')).setValue(origin);
+      await harness.fixture.whenStable();
+    }
+
+    async function originValue(harness: RouterTestingHarness): Promise<string> {
+      const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+      return (await field(loader, '#origin')).getValue();
+    }
+
+    // Moka Pot's trash, and its brews answered: none opens the inline confirm, some the delete step
+    async function trashMoka(harness: RouterTestingHarness, brews: MethodBrew[]): Promise<void> {
+      methodsContainer()!
+        .querySelector<HTMLButtonElement>('button[aria-label="Delete Moka Pot"]')!
+        .click();
+      await vi.waitFor(() => http.expectOne('/api/methods/5/brews').flush(brews));
+      await harness.fixture.whenStable();
+    }
+
+    // the last backdrop is the methods dialog's own, above the form sheet's
+    function clickDialogBackdrop(): void {
+      const backdrops = document.querySelectorAll<HTMLElement>('.cdk-overlay-backdrop');
+      backdrops[backdrops.length - 1].click();
+    }
+
+    // Moka Pot (no brews) deleted in the dialog: the POST answered 200, then the reload
+    async function deleteMokaWithNoBrews(harness: RouterTestingHarness): Promise<void> {
+      await trashMoka(harness, []);
+      buttonWithText(methodsContainer()!, 'Delete method').click();
+      await harness.fixture.whenStable();
+      http
+        .expectOne({ method: 'POST', url: '/api/methods/5/delete' })
+        .flush({ reassignedBrewCount: 0 });
+      await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
+      await harness.fixture.whenStable();
+    }
+
+    it('Moka Pot deleted in the dialog, then "Done": the dialog closes, both GETs are sent, and the form keeps "Sunday Moka" and "Kenya" with "Other" selected (R65, R40)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+      await deleteMokaWithNoBrews(harness);
+
+      buttonWithText(methodsContainer()!, 'Done').click();
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(http.match((r) => r.method === 'GET' && r.url === '/api/methods')).toHaveLength(1);
+      expect(http.match((r) => r.method === 'GET' && r.url.startsWith('/api/brews'))).toHaveLength(
+        1,
+      );
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(await originValue(harness)).toBe('Kenya');
+      expect(await methodValue(harness)).toBe('Other');
+    });
+
+    it('a backdrop click in the list closes only the methods: the form keeps "Sunday Moka" and asks nothing (R65)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+
+      clickDialogBackdrop();
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(document.querySelector('mat-bottom-sheet-container app-brew-form')).not.toBeNull();
+      expect(document.querySelector('.discard-text')).toBeNull();
+    });
+
+    it('a backdrop click in the step "Delete “Moka Pot”?" closes only the methods: the form keeps "Sunday Moka" and asks nothing (R65)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+      await trashMoka(harness, THREE_MOKA_BREWS);
+      await vi.waitFor(() =>
+        expect(methodsContainer()!.textContent).toContain('Delete “Moka Pot”?'),
+      );
+
+      clickDialogBackdrop();
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(document.querySelector('mat-bottom-sheet-container app-brew-form')).not.toBeNull();
+      expect(document.querySelector('.discard-text')).toBeNull();
+    });
+
+    it('Esc on the dialog in the list closes only the methods (R65, R35)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+
+      escapeOn(must(methodsContainer()!, 'app-methods-dialog'));
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(document.querySelector('.discard-text')).toBeNull();
+    });
+
+    it('Esc on the dialog in the step "Delete “Moka Pot”?" goes back to the list and the dialog stays (R35)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+      await trashMoka(harness, THREE_MOKA_BREWS);
+      await vi.waitFor(() =>
+        expect(methodsContainer()!.textContent).toContain('Delete “Moka Pot”?'),
+      );
+
+      escapeOn(must(methodsContainer()!, 'app-methods-dialog'));
+      await vi.waitFor(() =>
+        expect(
+          methodsContainer()!.querySelector('button[aria-label="Delete Moka Pot"]'),
+        ).not.toBeNull(),
+      );
+
+      expect(methodsContainer()!.textContent).not.toContain('Delete “Moka Pot”?');
+      expect(brewFormName()).toBe('Sunday Moka');
+    });
+
+    it('Esc on document.body, with focus blurred, closes only the methods in the list and keeps the form (R67)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+
+      escapeOnBody();
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(document.querySelector('.discard-text')).toBeNull();
+    });
+
+    it('while the delete POST is in flight, a backdrop click and Esc on the dialog and on document.body close nothing; after the 200, "Done" closes the dialog and the form stays (R65, R56)', async () => {
+      const harness = await openJournalForm(http, true);
+      await typeOrigin(harness, 'Kenya');
+      await chooseManageMethods(http, harness);
+      await trashMoka(harness, []);
+      buttonWithText(methodsContainer()!, 'Delete method').click();
+      await harness.fixture.whenStable();
+      const post = http.expectOne({ method: 'POST', url: '/api/methods/5/delete' });
+
+      clickDialogBackdrop();
+      escapeOn(must(methodsContainer()!, 'app-methods-dialog'));
+      escapeOnBody();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(methodsContainer()).not.toBeNull();
+      expect(brewFormName()).toBe('Sunday Moka');
+
+      post.flush({ reassignedBrewCount: 0 });
+      await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
+      await harness.fixture.whenStable();
+
+      buttonWithText(methodsContainer()!, 'Done').click();
+      await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+      await harness.fixture.whenStable();
+
+      expect(brewFormName()).toBe('Sunday Moka');
+      expect(await originValue(harness)).toBe('Kenya');
+      expect(document.querySelector('.discard-text')).toBeNull();
+    });
+  });
 });
 
 describe('JournalPage: the methods over the brew form on desktop (R65)', () => {
