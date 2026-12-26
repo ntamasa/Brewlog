@@ -6086,6 +6086,77 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     noApiRequest();
   });
 
+  // one of the methods over the form takes the focus: the new name input (typed "Chem"), × "Close",
+  // a row's pencil, or "Keep method" in the delete step
+  async function focusMethodsTarget(
+    harness: RouterTestingHarness,
+    target: MethodsTarget,
+  ): Promise<HTMLElement> {
+    if (target === 'keep') {
+      must(document.body, 'button[aria-label="Delete Moka Pot"]').click();
+      await harness.fixture.whenStable();
+      http.expectOne('/api/methods/5/brews').flush(MOKA_BREWS);
+      await harness.fixture.whenStable();
+    }
+    const scope = methodsContainer()!;
+    let element: HTMLElement;
+    if (target === 'add') {
+      element = must(scope, '#new-m');
+      (element as HTMLInputElement).value = 'Chem';
+      element.dispatchEvent(new Event('input'));
+    } else if (target === 'close') {
+      element = must(scope, 'button[aria-label="Close"]');
+    } else if (target === 'rename') {
+      element = must(scope, 'button[aria-label="Rename Espresso"]');
+    } else {
+      element = buttonWithText(scope, 'Keep method');
+    }
+    element.focus();
+    return element;
+  }
+
+  type MethodsTarget = 'add' | 'close' | 'rename' | 'keep';
+  const TARGETS: { name: string; target: MethodsTarget }[] = [
+    { name: 'the new method input', target: 'add' },
+    { name: '"Close"', target: 'close' },
+    { name: '"Rename Espresso"', target: 'rename' },
+    { name: '"Keep method"', target: 'keep' },
+  ];
+  const FOCUS_CASES = TARGETS.flatMap((row) => [
+    { ...row, from: 'desktop' as Width, to: 'phone' as Width },
+    { ...row, from: 'phone' as Width, to: 'desktop' as Width },
+  ]);
+
+  it.each(FOCUS_CASES)(
+    'focus stays on $name in the methods over the form, $from to $to (R66)',
+    async ({ target, from, to }) => {
+      setUpWidth(from);
+      const harness = await openJournalForm(http, from === 'phone');
+      await chooseManageMethods(http, harness);
+      const element = await focusMethodsTarget(harness, target);
+
+      await cross(harness, to);
+      await pastFlip();
+      expect(document.activeElement).toBe(element);
+      expect(methodsContainer()!.contains(element)).toBe(true);
+      if (target === 'add') expect((element as HTMLInputElement).value).toBe('Chem');
+      noApiRequest();
+    },
+  );
+
+  it('focus on <body> before the move lands on × "Close" of the methods over the form (R66)', async () => {
+    setUpWidth('desktop');
+    const harness = await openJournalForm(http, false);
+    await chooseManageMethods(http, harness);
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(document.activeElement).toBe(must(methodsContainer()!, 'button[aria-label="Close"]'));
+    noApiRequest();
+  });
+
   it('a crossing with no "Filter & sort" open leaves the focus on the FAB, not on Search (R66)', async () => {
     setUpWidth('phone');
     const { harness, element } = await openJournalPage(http, threeBrews());
