@@ -5779,13 +5779,17 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     const loader = docLoader(harness);
     await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
     await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=LIGHT&sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
 
     await cross(harness, false);
 
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     expect(
-      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
-    ).toBe(true);
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+      ).getValueText(),
+    ).toBe('Light');
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('roast=LIGHT'));
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(must(harness.fixture.nativeElement, '#q')),
@@ -5870,6 +5874,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
 
     await cross(harness, true);
 
+    headerMethodsIcon(element); // jsdom doesn't focus a hidden element
     must(sheetOf()!, 'button[aria-label="Close"]').click();
     await harness.fixture.whenStable();
     flushReloads(http);
