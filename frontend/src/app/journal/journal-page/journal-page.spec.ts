@@ -5512,6 +5512,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     expect(ratingRadio(sheet, 4).checked).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(must(sheet, '#origin')));
     noApiRequest();
+    buttonWithText(sheet, 'Save changes');
 
     buttonWithText(sheet, 'Cancel').click();
     await vi.waitFor(() => expect(sheet.textContent).toContain('Discard changes?'));
@@ -5542,6 +5543,8 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
 
     await cross(harness, 'phone');
 
+    noApiRequest();
+
     buttonWithText(sheetOf()!, 'Saving…');
     patch.flush({ ...SAVED, rating: 4 });
     await harness.fixture.whenStable();
@@ -5551,6 +5554,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     expect(TestBed.inject(Toaster).show).toHaveBeenCalledWith(
       '“Kenyan Morning” saved to your journal',
     );
+    noApiRequest();
   });
 
   it('the methods step "Delete “Moka Pot”?" moves into a bottom sheet with its choices and summary, and back into a dialog (R66)', async () => {
@@ -5599,6 +5603,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await harness.fixture.whenStable();
 
     await cross(harness, 'desktop');
+    noApiRequest();
 
     const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
@@ -5616,6 +5621,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await harness.fixture.whenStable();
     expect(brewFormName()).toBe('Sunday Moka');
     expect(await methodValue(harness)).toBe('Other');
+    noApiRequest();
   });
 
   it('the methods over the form sheet come back over the sheet at 768 px and below, one bottom sheet holds the form (R66, R65)', async () => {
@@ -5727,7 +5733,13 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
     http.expectOne((request) => request.url.startsWith('/api/brews')).flush(threeBrews());
     await harness.fixture.whenStable();
-    expect(sheetOf()!.querySelector('button[aria-label="Delete Moka Pot"]')).toBeNull();
+    const sheet = sheetOf()!;
+    expect(sheet.textContent).toContain('Brew methods');
+    expect(sheet.textContent).not.toContain('Delete “Moka Pot”?');
+    expect(sheet.textContent).not.toContain('Deleting…');
+    const rows = sheet.querySelectorAll('li.m-row');
+    expect(rows).toHaveLength(HOSTED_LIST.length);
+    expect(Array.from(rows).some((row) => row.textContent?.includes('Moka Pot'))).toBe(false);
     noApiRequest();
   });
 

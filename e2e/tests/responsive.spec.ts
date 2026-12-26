@@ -42,7 +42,7 @@ test.describe("overlays follow the screen width", () => {
         page.locator("mat-bottom-sheet-container #origin"),
       ).toHaveValue("Ethiopia");
       await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
-      expect(await page.locator("mat-sidenav #origin").count()).toBe(0);
+      await expect(page.locator("mat-sidenav #origin")).toHaveCount(0);
     } finally {
       if (id !== undefined) {
         const deleted = await page.request.delete(`/api/brews/${id}`);
