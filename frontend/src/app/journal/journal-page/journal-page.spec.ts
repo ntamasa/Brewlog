@@ -5374,29 +5374,29 @@ describe('JournalPage: the brew detail in a dialog on desktop (R42, R47, R26)', 
   });
 });
 
-// a BreakpointObserver whose width the test flips with setPhone(): phone, or desktop from 768 px
-function flipBreakpoints(phone: boolean): {
+type Width = 'phone' | 'tablet' | 'desktop';
+
+// each width answers only its own query, tablet neither
+const WIDTH_QUERY: Record<Width, string | null> = {
+  phone: '(max-width: 767.98px)',
+  tablet: null,
+  desktop: '(min-width: 1120px)',
+};
+
+// a BreakpointObserver whose width the test flips with setWidth()
+function flipBreakpoints(width: Width): {
   observer: Partial<BreakpointObserver>;
-  setPhone(phone: boolean): void;
+  setWidth(width: Width): void;
 } {
-  const phone$ = new BehaviorSubject<boolean>(phone);
+  const width$ = new BehaviorSubject<Width>(width);
+  const matches = (query: string | string[]) => query === WIDTH_QUERY[width$.value];
   return {
     observer: {
       observe: (query: string | string[]) =>
-        phone$.pipe(
-          map((isPhone) => ({
-            matches:
-              query === '(max-width: 767.98px)'
-                ? isPhone
-                : query === '(min-width: 1120px)'
-                  ? !isPhone
-                  : false,
-            breakpoints: {},
-          })),
-        ),
-      isMatched: (query: string | string[]) => phone$.value && query === '(max-width: 767.98px)',
+        width$.pipe(map(() => ({ matches: matches(query), breakpoints: {} }))),
+      isMatched: matches,
     },
-    setPhone: (value: boolean) => phone$.next(value),
+    setWidth: (value: Width) => width$.next(value),
   };
 }
 
@@ -5414,15 +5414,20 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   }));
 
   // the width the test starts at; each test sets it before its page opens
-  function setUpWidth(phone: boolean): void {
-    flip = flipBreakpoints(phone);
+  function setUpWidth(width: Width): void {
+    flip = flipBreakpoints(width);
     http = configureOverlayTest(flip.observer);
   }
 
-  async function cross(harness: RouterTestingHarness, phone: boolean): Promise<void> {
-    flip.setPhone(phone);
+  async function cross(harness: RouterTestingHarness, width: Width): Promise<void> {
+    flip.setWidth(width);
     TestBed.tick();
     await harness.fixture.whenStable();
+  }
+
+  // the 400 ms a crossing needs before the focus has settled (the next subtasks use it too)
+  async function pastFlip(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 400));
   }
 
   function noApiRequest(): void {
@@ -5490,10 +5495,10 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   }
 
   it('the edit form in the drawer moves into a bottom sheet below 768 px with its rating, focus and "Discard changes?" kept, and sends no request (R66, R21)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const harness = await editInDrawer();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     const sheet = sheetOf()!;
     expect(sheet.querySelector('app-brew-form')).not.toBeNull();
@@ -5512,11 +5517,11 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the form goes back into the drawer at 768 px and above with the same values and focus, and sends no request (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const harness = await editInDrawer();
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
 
     const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
@@ -5528,13 +5533,13 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a save in flight keeps "Saving…" in the moved sheet, and the 200 answer closes it with the toast (R66, R48)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const harness = await editInDrawer();
     buttonWithText(must(harness.fixture.nativeElement, 'mat-sidenav'), 'Save changes').click();
     const patch = http.expectOne({ method: 'PATCH', url: '/api/brews/7' });
     await harness.fixture.whenStable();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     buttonWithText(sheetOf()!, 'Saving…');
     patch.flush({ ...SAVED, rating: 4 });
@@ -5548,7 +5553,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the methods step "Delete “Moka Pot”?" moves into a bottom sheet with its choices and summary, and back into a dialog (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     await openMokaStep(harness);
     const loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
@@ -5559,7 +5564,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     ).clickOptions({ text: 'AeroPress' });
     await harness.fixture.whenStable();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     const sheet = sheetOf()!;
     expect(sheet.querySelector('app-methods-dialog')).not.toBeNull();
@@ -5569,7 +5574,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     expect(must(sheet, 'p.summary').textContent.trim()).toBe('2 to Other · 1 to AeroPress');
     noApiRequest();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
 
     await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
     const dialog = methodsContainer()!;
@@ -5581,7 +5586,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a methods dialog over the phone form moves into the drawer side: the form to the drawer, the methods to a dialog, and "Done" shows "Other" (R66, R40)', async () => {
-    setUpWidth(true);
+    setUpWidth('phone');
     const harness = await openJournalForm(http, true);
     await openMethodsOverForm(harness);
     must(methodsContainer()!, 'button[aria-label="Delete Moka Pot"]').click();
@@ -5592,7 +5597,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
     await harness.fixture.whenStable();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
 
     const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
@@ -5613,12 +5618,12 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the methods over the form sheet come back over the sheet at 768 px and below, one bottom sheet holds the form (R66, R65)', async () => {
-    setUpWidth(true);
+    setUpWidth('phone');
     const harness = await openJournalForm(http, true);
     await openMethodsOverForm(harness);
 
-    await cross(harness, false);
-    await cross(harness, true);
+    await cross(harness, 'desktop');
+    await cross(harness, 'phone');
 
     await vi.waitFor(() =>
       expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1),
@@ -5632,29 +5637,29 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the focus on the step\'s "Keep method" stays on it across the move (R66, R35)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     await openMokaStep(harness);
     const keep = buttonWithText(methodsContainer()!, 'Keep method');
     keep.focus();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     await vi.waitFor(() => expect(document.activeElement).toBe(keep));
     noApiRequest();
   });
 
   it('Esc on the new methods container itself goes back to the list, then closes the dialog, with one GET of each on close (R66, R35, R40)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     await openMokaStep(harness);
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     escapeOn(sheetOf()!);
     await vi.waitFor(() => expect(sheetOf()!.textContent).not.toContain('Delete “Moka Pot”?'));
     expect(sheetOf()!.querySelector('app-methods-dialog')).not.toBeNull();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
     escapeOn(methodsContainer()!);
     await vi.waitFor(() => expect(methodsContainer()).toBeNull());
@@ -5665,9 +5670,9 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('Esc on the form sheet container itself, after the move, asks "Discard changes?" (R66, R21)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const harness = await editInDrawer();
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     escapeOn(sheetOf()!);
 
@@ -5676,10 +5681,10 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a crossing with nothing open sends no request and opens nothing (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
     expect(document.querySelector('mat-dialog-container')).toBeNull();
@@ -5690,12 +5695,12 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a crossing with the methods open runs none of the close effects: no GET, no toast, one dialog (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     await openHeaderMethods(harness);
     const toaster = TestBed.inject(Toaster);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     expect(document.querySelectorAll('app-methods-dialog')).toHaveLength(1);
     expect(toaster.show).not.toHaveBeenCalled();
@@ -5703,14 +5708,14 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a delete in flight stays "Deleting…" after the move, Esc on the new container does nothing, and the 200 answer leaves the list without Moka Pot (R66, R35)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     await openMokaStep(harness);
     buttonWithText(methodsContainer()!, 'Delete method').click();
     await harness.fixture.whenStable();
     const post = http.expectOne(DELETE_MOKA);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     buttonWithText(sheetOf()!, 'Deleting…');
     escapeOn(sheetOf()!);
@@ -5726,11 +5731,11 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it("the focus on <body> before the move lands on the form's Brew name, not on the body (R66)", async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const harness = await editInDrawer();
     (document.activeElement as HTMLElement).blur();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     await vi.waitFor(() => expect(document.activeElement).toBe(must(sheetOf()!, '#name')));
     noApiRequest();
@@ -5763,12 +5768,12 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   }
 
   it('the detail moves into a bottom sheet with focus on ×, back into a dialog with focus on ×, and × returns focus to the card name (R66, R26)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     const name = buttonWithText(element, 'Kenyan Morning');
     await openDetailOnDesktop(harness, element);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     const sheet = sheetOf()!;
     expect(sheet.querySelector('app-brew-detail-dialog')).not.toBeNull();
@@ -5779,7 +5784,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     );
     noApiRequest();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     const dialog = methodsContainer()!;
     expect(dialog.querySelector('app-brew-detail-dialog')).not.toBeNull();
@@ -5793,8 +5798,73 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     noApiRequest();
   });
 
-  it('"Filter & sort" closes when the width crosses to 768 px, keeps Roast Light and the URL, and focuses Search (R66)', async () => {
-    setUpWidth(true);
+  it('"Filter & sort" stays open with its choice and focus between phone and tablet, and closes from a tablet at 1120 px (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    const loader = docLoader(harness);
+    await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).check();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=LIGHT&sort=NEWEST&page=1').flush(threeBrews());
+    await harness.fixture.whenStable();
+    const sheet = sheetOf()!;
+    const light = Array.from(
+      sheet.querySelectorAll<HTMLButtonElement>('mat-button-toggle button'),
+    ).find((button) => button.textContent?.trim() === 'Light')!;
+    light.focus();
+
+    await cross(harness, 'tablet');
+    await pastFlip();
+    expect(sheetOf()).toBe(sheet);
+    expect(document.activeElement).toBe(light);
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+    ).toBe(true);
+
+    await cross(harness, 'phone');
+    await pastFlip();
+    expect(sheetOf()).toBe(sheet);
+    expect(document.activeElement).toBe(light);
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'Light' }))).isChecked(),
+    ).toBe(true);
+
+    await cross(harness, 'tablet');
+    await cross(harness, 'desktop');
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    expect(
+      await (
+        await loader.getHarness(MatSelectHarness.with({ selector: '#f-roast' }))
+      ).getValueText(),
+    ).toBe('Light');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('roast=LIGHT'));
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(harness.fixture.nativeElement, '#q')),
+    );
+    noApiRequest();
+  });
+
+  it('a "Filter & sort" closed earlier pulls no focus to Search on a later crossing (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, threeBrews());
+    buttonWithText(element, 'Filters').click();
+    await harness.fixture.whenStable();
+    await settle();
+    must(document.body, 'button[aria-label="Close filters"]').click();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+    const fab = fabOf(element);
+    fab.focus();
+
+    await cross(harness, 'desktop');
+    await pastFlip();
+    expect(document.activeElement).toBe(fab);
+    noApiRequest();
+  });
+
+  it('"Filter & sort" closes when the width crosses from phone to 1120 px, keeps Roast Light and the URL, and focuses Search (R66)', async () => {
+    setUpWidth('phone');
     const { harness, element } = await openJournalPage(http, threeBrews());
     buttonWithText(element, 'Filters').click();
     await harness.fixture.whenStable();
@@ -5805,7 +5875,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     http.expectOne('/api/brews?roast=LIGHT&sort=NEWEST&page=1').flush(threeBrews());
     await harness.fixture.whenStable();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
 
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     expect(
@@ -5821,7 +5891,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('"Delete this brew?" stays where it is, with focus on "Keep brew", when the width crosses (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness } = await openJournalPage(http, listWithSaved());
     const menu = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
       MatMenuHarness.with({ selector: '[aria-label="Actions for Kenyan Morning"]' }),
@@ -5833,7 +5903,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     const keep = buttonWithText(methodsContainer()!, 'Keep brew');
     await vi.waitFor(() => expect(document.activeElement).toBe(keep));
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     const dialogs = document.querySelectorAll('mat-dialog-container');
     expect(dialogs).toHaveLength(1);
@@ -5843,7 +5913,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the create form from "+ Add brew" returns focus to the FAB after a move to phone, and the form from the FAB returns it to "+ Add brew" (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     const addBrew = buttonWithText(element, 'Add brew');
     addBrew.focus();
@@ -5851,7 +5921,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await harness.fixture.whenStable();
     await settle();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     buttonWithText(sheetOf()!, 'Cancel').click();
     const fab = fabOf(element);
@@ -5860,7 +5930,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     fab.click();
     await harness.fixture.whenStable();
     await settle();
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     const drawer = must(element, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
@@ -5870,7 +5940,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the form from "+ Log your first brew" returns focus to that button after a move to phone and a Cancel (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, empty());
     const first = buttonWithText(element, 'Log your first brew');
     first.focus();
@@ -5878,7 +5948,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await harness.fixture.whenStable();
     await settle();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     buttonWithText(sheetOf()!, 'Cancel').click();
     await vi.waitFor(() => expect(document.activeElement).toBe(first));
@@ -5886,7 +5956,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the methods from the header return focus to the header control they came from, text on desktop and icon on phone (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     const text = buttonWithText(element, 'Manage methods');
     text.focus();
@@ -5895,7 +5965,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await vi.waitFor(() => expect(methodsContainer()?.textContent).toContain('Brew methods'));
     await harness.fixture.whenStable();
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     headerMethodsIcon(element); // jsdom doesn't focus a hidden element
     must(sheetOf()!, 'button[aria-label="Close"]').click();
@@ -5909,7 +5979,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
     await harness.fixture.whenStable();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     must(methodsContainer()!, 'button[aria-label="Close"]').click();
     await harness.fixture.whenStable();
@@ -5920,11 +5990,11 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('"Done" in the methods from the form, after a move to the drawer, returns focus to the form\'s Brew method select (R66)', async () => {
-    setUpWidth(true);
+    setUpWidth('phone');
     const harness = await openJournalForm(http, true);
     await chooseManageMethods(http, harness);
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     buttonWithText(methodsContainer()!, 'Done').click();
     await harness.fixture.whenStable();
@@ -5939,11 +6009,11 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the edit form from the ⋮ returns focus to that ⋮ after a move to phone and a Cancel (R66, R53)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     await openEditFromMenu(harness);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     buttonWithText(sheetOf()!, 'Cancel').click();
     await vi.waitFor(() =>
@@ -5955,11 +6025,11 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('"Edit brew" in the detail moved to a sheet opens the edit form with Kenyan Morning (R66, R26)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     await openDetailOnDesktop(harness, element);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
 
     await vi.waitFor(() =>
       expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
@@ -5971,15 +6041,15 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('the detail crossing runs none of the close: no edit form, no "Delete this brew?" and no request (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     await openDetailOnDesktop(harness, element);
 
-    await cross(harness, true);
+    await cross(harness, 'phone');
     await vi.waitFor(() =>
       expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
     );
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     await settle();
 
@@ -5989,14 +6059,14 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('after a moved overlay closes, focus is never on <body> (R66)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     const addBrew = buttonWithText(element, 'Add brew');
     addBrew.focus();
     addBrew.click();
     await harness.fixture.whenStable();
     await settle();
-    await cross(harness, true);
+    await cross(harness, 'phone');
     buttonWithText(sheetOf()!, 'Cancel').click();
     await vi.waitFor(() => expect(document.activeElement).toBe(fabOf(element)));
     expect(document.activeElement).not.toBe(document.body);
@@ -6005,7 +6075,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
     await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
     await harness.fixture.whenStable();
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     must(methodsContainer()!, 'button[aria-label="Close"]').click();
     await harness.fixture.whenStable();
@@ -6017,12 +6087,12 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('a crossing with no "Filter & sort" open leaves the focus on the FAB, not on Search (R66)', async () => {
-    setUpWidth(true);
+    setUpWidth('phone');
     const { harness, element } = await openJournalPage(http, threeBrews());
     const fab = fabOf(element);
     fab.focus();
 
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await settle();
 
     expect(document.activeElement).toBe(fab);
@@ -6030,14 +6100,14 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
   });
 
   it('after a move, × on the detail whose card a search removed returns focus to the heading "Your brews" (R66, R26)', async () => {
-    setUpWidth(false);
+    setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
     await openDetailOnDesktop(harness, element);
-    await cross(harness, true);
+    await cross(harness, 'phone');
     await vi.waitFor(() =>
       expect(sheetOf()?.querySelector('app-brew-detail-dialog')).not.toBeNull(),
     );
-    await cross(harness, false);
+    await cross(harness, 'desktop');
     await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
 
     TestBed.inject(JournalStore).setSearch('Sunday');
