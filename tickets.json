@@ -5321,7 +5321,8 @@
       ],
       "blockedBy": [
         "S31.7"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.9",
@@ -5517,7 +5518,8 @@
         "design/screenshots/brews.saved.mobile_deprecated.png",
         "design/screenshots/brews.delete-gone.mobile.png",
         "design/screenshots/brews.delete-gone.mobile_deprecated.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S29.1",
