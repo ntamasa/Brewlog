@@ -153,12 +153,23 @@ export class JournalPage implements OnInit {
     // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
     let firstRun = true;
     effect(() => {
-      const phone = this.viewport.isPhone(); // the effect runs again on every change
+      this.viewport.isPhone(); // the effect runs again on every change
       if (firstRun) {
         firstRun = false;
         return;
       }
-      untracked(() => this.rehost(phone));
+      untracked(() => this.rehost());
+    });
+    // "Filter & sort" closes only when the full toolbar appears, at 1120 px (R66, B33)
+    effect(() => {
+      if (!this.viewport.isDesktop()) return;
+      untracked(() => {
+        if (!this.filtersRef) return;
+        this.filtersRef.dismiss();
+        afterNextRender(() => document.querySelector<HTMLElement>('#q')?.focus(), {
+          injector: this.injector,
+        });
+      });
     });
   }
 
@@ -311,10 +322,7 @@ export class JournalPage implements OnInit {
     this.formClosing = true;
     const sheet = this.formSheet;
     if (sheet) {
-      this.formEscOff?.(); // before release(): the listener sits on this sheet's container
-      this.formEscOff = null;
-      sheet.instance.release(); // first, or the closing sheet destroys the form's view
-      sheet.dismiss(); // hostForm()'s afterDismissed() handler does the rest
+      this.discardFormSheet(sheet); // hostForm()'s afterDismissed() handler does the rest
       return;
     }
     // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
@@ -324,6 +332,28 @@ export class JournalPage implements OnInit {
         // a crossing that interrupted this close has re-hosted the form: it stays
         if (ref === this.formRef && this.formClosing) this.formClosed();
       });
+  }
+
+  // the only place with the release order of the form sheet. It doesn't touch formSheet:
+  // closeForm() leaves it set, so afterDismissed() still calls formClosed()
+  private discardFormSheet(sheet: MatBottomSheetRef<OverlayOutlet>): void {
+    this.formEscOff?.(); // before release(): the listener sits on this sheet's container
+    this.formEscOff = null;
+    sheet.instance.release(); // first, or the closing sheet destroys the form's view
+    sheet.dismiss();
+  }
+
+  // the only place with the release order of the methods' container. closed: it closed itself
+  // (Back, Forward), so Material has already destroyed the view
+  private discardMethodsHost(closed = false): void {
+    const host = this.methodsHost;
+    if (!host) return;
+    this.methodsHost = null; // no longer current: its afterClosed() does nothing
+    this.methodsEscOff?.(); // before release(): the listener sits on the old container
+    this.methodsEscOff = null;
+    if (closed) return;
+    host.componentInstance.release(); // first, or the closing container destroys the view
+    host.close();
   }
 
   private formClosed(): void {
@@ -471,15 +501,8 @@ export class JournalPage implements OnInit {
   // closed: the container closed itself (Back, Forward), so Material has destroyed the view
   private closeMethods(closed = false): void {
     const ref = this.methodsRef;
-    const host = this.methodsHost;
-    if (!ref || !host) return;
-    this.methodsHost = null;
-    this.methodsEscOff?.(); // before release(): the listener sits on the old container
-    this.methodsEscOff = null;
-    if (!closed) {
-      host.componentInstance.release(); // first, or the closing container destroys the view
-      host.close();
-    }
+    if (!ref || !this.methodsHost) return;
+    this.discardMethodsHost(closed);
     this.methodStore.load();
     this.store.reload();
     this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
@@ -503,7 +526,7 @@ export class JournalPage implements OnInit {
   }
 
   // R66: the open form and methods move into the container of the new width, with their state
-  private rehost(phone: boolean): void {
+  private rehost(): void {
     const active = document.activeElement as HTMLElement | null;
     const keep = [this.formRef, this.methodsRef].some((ref) =>
       ref?.location.nativeElement.contains(active),
@@ -512,22 +535,14 @@ export class JournalPage implements OnInit {
       : null;
     const methodsOpen = this.methodsRef !== null && this.methodsHost !== null;
     if (methodsOpen) {
-      const old = this.methodsHost!;
-      this.methodsHost = null; // no longer current: its close runs no effect
-      this.methodsEscOff?.(); // before release(): the listener sits on the old container
-      this.methodsEscOff = null;
-      old.componentInstance.release(); // before the close, or Material destroys the view
-      old.close();
+      this.discardMethodsHost();
     }
     if (this.formRef) {
       this.formClosing = false; // a crossing during the close animation re-hosts the form
       if (this.formSheet) {
         const old = this.formSheet;
-        this.formSheet = null;
-        this.formEscOff?.();
-        this.formEscOff = null;
-        old.instance.release();
-        old.dismiss();
+        this.formSheet = null; // no longer current: its afterDismissed() does nothing
+        this.discardFormSheet(old);
       } else {
         this.formSlot().detach();
         void this.sidenav().close();
@@ -546,12 +561,6 @@ export class JournalPage implements OnInit {
       ref.close();
       this.openDetail(brew, false); // opens with focus on × "Close"
       this.detailMoved = true;
-    }
-    if (this.filtersRef && !phone) {
-      this.filtersRef.dismiss();
-      afterNextRender(() => document.querySelector<HTMLElement>('#q')?.focus(), {
-        injector: this.injector,
-      });
     }
     if (this.formRef || methodsOpen) {
       afterNextRender(
