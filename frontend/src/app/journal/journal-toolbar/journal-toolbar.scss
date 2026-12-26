@@ -31,6 +31,17 @@
   min-width: 0;
 }
 
+.toolbar-mobile .btn-secondary {
+  --mat-button-outlined-horizontal-padding: var(--spacing-md);
+}
+
+/* a flex box: the space between the text and the badge in the template doesn't count */
+.filters-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
 .badge {
   min-width: 20px;
   height: 20px;

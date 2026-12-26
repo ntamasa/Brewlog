@@ -15,10 +15,13 @@
       />
     </mat-form-field>
     <button matButton="outlined" type="button" class="btn-secondary" (click)="openFilters.emit()">
-      <mat-icon svgIcon="filter" class="icon icon-sm" aria-hidden="true" />Filters
-      @if (store.activeFilterCount() > 0) {
-        <span class="badge">{{ store.activeFilterCount() }}</span>
-      }
+      <mat-icon svgIcon="filter" class="icon icon-sm" aria-hidden="true" />
+      <span class="filters-label"
+        >Filters
+        @if (store.activeFilterCount() > 0) {
+          <span class="badge">{{ store.activeFilterCount() }}</span>
+        }
+      </span>
     </button>
   </div>
 } @else {
