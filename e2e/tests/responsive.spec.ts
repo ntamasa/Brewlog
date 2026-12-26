@@ -232,10 +232,11 @@ test.describe("journal layout on desktop", () => {
       await page.goto(`/journal?q=${encodeURIComponent(p)}`);
 
       const places = await cardPlaces(page);
-      const [a, b, c] = places;
-      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(a.y - c.y)).toBeLessThanOrEqual(1);
-      expect(new Set([a.x, b.x, c.x].map((x) => Math.round(x))).size).toBe(3);
+      const firstRowY = places[0].y;
+      const firstRowXs = places
+        .filter((pl) => Math.abs(pl.y - firstRowY) <= 1)
+        .map((pl) => Math.round(pl.x));
+      expect(new Set(firstRowXs).size).toBe(3);
 
       const controls = page.locator(
         "app-journal-toolbar .toolbar mat-form-field",
@@ -248,14 +249,26 @@ test.describe("journal layout on desktop", () => {
         expect(Math.abs(y - boxes[0])).toBeLessThanOrEqual(1);
 
       await expect(
+        page
+          .locator("mat-sidenav")
+          .getByRole("heading", { name: "Log a brew" }),
+      ).toBeHidden();
+      await expect(
         page.locator(".app-header button", { hasText: "Add brew" }),
       ).toBeVisible();
       await page.locator(".app-header button", { hasText: "Add brew" }).click();
+      const drawer = page.locator("mat-sidenav");
+      await expect(
+        drawer.getByRole("heading", { name: "Log a brew" }),
+      ).toBeVisible();
       await expect
-        .poll(
-          async () => (await page.locator("mat-sidenav").boundingBox())?.width,
-        )
-        .toBe(520);
+        .poll(async () => {
+          const box = await drawer.boundingBox();
+          return (
+            box && { width: box.width, right: Math.round(box.x + box.width) }
+          );
+        })
+        .toEqual({ width: 520, right: 1440 });
     } finally {
       await deleteBrews(page.request, ids);
     }
