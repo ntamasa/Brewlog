@@ -370,6 +370,9 @@ html {
   font: inherit;
   letter-spacing: inherit;
   box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  // Material caps sheets from 960 px wide; on tablets the sheet is the screen's width (R42)
+  min-width: 100vw;
+  max-width: none;
 }
 
 // the sheets' backdrop is the design's espresso at 50%, not Material's black
