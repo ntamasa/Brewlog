@@ -4901,7 +4901,8 @@
         "design/screenshots/brews.filters-sheet.mobile.png",
         "design/screenshots/brews.filters-sheet-any.desktop.png",
         "design/screenshots/brews.filters-sheet-any.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.6",
@@ -5109,7 +5110,8 @@
       ],
       "blockedBy": [
         "S30.9"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S30.11",
@@ -5124,7 +5126,8 @@
       ],
       "blockedBy": [
         "S30.10"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31",
@@ -5151,6 +5154,10 @@
         "S22",
         "S30"
       ],
+      "needs": {
+        "S22": "the phone pagination \"PAGE n OF m\" and the header's methods bottom sheet that JournalPage hosts, both checked by its phone tests",
+        "S30": "the phone bottom sheets of the brew form (BREW-82) and the brew detail (BREW-156), checked by its phone tests"
+      },
       "attachments": [
         "design/screenshots/landing.default.desktop.png",
         "design/screenshots/landing.default.mobile.png",
@@ -5219,9 +5226,11 @@
         }
       ],
       "blockedBy": [
-        "S22",
-        "S31"
+        "S22"
       ],
+      "needs": {
+        "S22": "the Pagination component's phone layout \"PAGE n OF m\" and the Viewport service it reads (BREW-81), which stay as they are beside the new page gaps"
+      },
       "attachments": [
         "design/screenshots/brews.many-pages.desktop.png",
         "design/screenshots/brews.many-pages.mobile.png"
@@ -5285,9 +5294,12 @@
       ],
       "blockedBy": [
         "S22",
-        "S30",
-        "S31"
+        "S30"
       ],
+      "needs": {
+        "S22": "JournalPage.hostMethods(), closeMethods() and onBodyEscape(), and MethodsDialog.requestClose() and onEscape(), whose behavior its tests prove",
+        "S30": "the phone form sheet (BREW-82) and SheetOrDialog.openOverSheet() with the .brewlog-sheet-dialog rule (BREW-227), which its tests open and measure"
+      },
       "attachments": [
         "design/screenshots/methods.default.mobile.png",
         "design/screenshots/brew-form.create.mobile.png"
@@ -5365,8 +5377,13 @@
         }
       ],
       "blockedBy": [
-        "S29"
+        "S22",
+        "S30"
       ],
+      "needs": {
+        "S22": "JournalPage.hostForm(), hostMethods() and closeMethods() with OverlayOutlet.release() and Viewport.isPhone(), which its rehost() calls",
+        "S30": "the form sheet (formSheet), openOverSheet() and openDetail() through SheetOrDialog, the phone containers it moves the overlays into and out of"
+      },
       "attachments": [
         "design/screenshots/brew-form.edit.desktop.png",
         "design/screenshots/brew-form.edit.mobile.png",
