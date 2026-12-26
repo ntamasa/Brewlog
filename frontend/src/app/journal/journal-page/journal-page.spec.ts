@@ -5498,7 +5498,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
     expect(drawer.querySelector('app-brew-form')).not.toBeNull();
-    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     expect(ratingRadio(drawer, 4).checked).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(must(drawer, '#origin')));
     noApiRequest();
@@ -5516,7 +5516,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     buttonWithText(sheetOf()!, 'Saving…');
     patch.flush({ ...SAVED, rating: 4 });
     await harness.fixture.whenStable();
-    http.expectOne((request) => request.url.startsWith('/api/brews?')).flush(listWithSaved());
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(listWithSaved());
     await harness.fixture.whenStable();
     await sheetClosed();
     expect(TestBed.inject(Toaster).show).toHaveBeenCalledWith(
@@ -5550,7 +5550,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
 
     await vi.waitFor(() => expect(methodsContainer()).not.toBeNull());
     const dialog = methodsContainer()!;
-    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     expect(dialog.textContent).toContain('Delete “Moka Pot”?');
     expect(await brewOneTarget(loader)).toBe('AeroPress');
     expect(must(dialog, 'p.summary').textContent.trim()).toBe('2 to Other · 1 to AeroPress');
@@ -5574,7 +5574,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
     await vi.waitFor(() => expect(drawer.classList.contains('mat-drawer-opened')).toBe(true));
     expect(drawer.querySelector('app-brew-form')).not.toBeNull();
-    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
     expect(methodsContainer()!.closest('.cdk-overlay-pane')!.classList).not.toContain(
       'brewlog-sheet-dialog',
     );
@@ -5597,7 +5597,9 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     await cross(harness, false);
     await cross(harness, true);
 
-    expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('mat-bottom-sheet-container')).toHaveLength(1),
+    );
     expect(sheetOf()!.querySelector('app-brew-form')).not.toBeNull();
     expect(methodsContainer()!.closest('.cdk-overlay-pane')!.classList).toContain(
       'brewlog-sheet-dialog',
@@ -5694,6 +5696,7 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
 
     post.flush({ reassignedBrewCount: 3 });
     await vi.waitFor(() => http.expectOne('/api/methods').flush(HOSTED_LIST));
+    http.expectOne((request) => request.url.startsWith('/api/brews')).flush(threeBrews());
     await harness.fixture.whenStable();
     expect(sheetOf()!.querySelector('button[aria-label="Delete Moka Pot"]')).toBeNull();
     noApiRequest();
