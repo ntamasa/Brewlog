@@ -46,6 +46,19 @@ async function dialogOpened(dialog: Locator): Promise<void> {
 }
 
 // the element's box; fails the test when it has none (not rendered, or hidden)
+// a design text style: Inter, 400, no letter spacing, with its size and line height
+async function expectBodyType(
+  locator: Locator,
+  size: string,
+  lineHeight: string,
+): Promise<void> {
+  await expect(locator).toHaveCSS("font-family", /Inter/);
+  await expect(locator).toHaveCSS("font-size", size);
+  await expect(locator).toHaveCSS("font-weight", "400");
+  await expect(locator).toHaveCSS("line-height", lineHeight);
+  await expect(locator).toHaveCSS("letter-spacing", "normal");
+}
+
 async function boxOf(locator: Locator): Promise<{
   x: number;
   y: number;
@@ -444,6 +457,24 @@ test.describe("journal page look", () => {
     await expect(head).toHaveCSS("padding-top", "64px");
     await expect(head).toHaveCSS("padding-bottom", "32px");
     await expect(head.locator("h1")).toHaveCSS("font-size", "40px");
+  });
+
+  test("sets Search and the selects in body-md", async ({ page }, testInfo) => {
+    const name = uniqueName(`L ${testInfo.project.name} Type`);
+    await createBrew(page, name);
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+
+    await expectBodyType(page.locator("#q"), "15px", "24px");
+    if (testInfo.project.name === "desktop") {
+      await expectBodyType(page.locator("#f-method"), "15px", "24px");
+      await expectBodyType(page.locator("#f-sort"), "15px", "24px");
+      return;
+    }
+    await page.getByRole("button", { name: /Filters/ }).click();
+    const sheet = page.locator("mat-bottom-sheet-container");
+    await expect(sheet).toBeVisible();
+    await expectBodyType(sheet.locator("#s-method"), "15px", "24px");
+    await expectBodyType(sheet.locator("#s-sort"), "15px", "24px");
   });
 });
 
