@@ -75,6 +75,16 @@ async function detailOpened(page: Page, phone: boolean): Promise<void> {
   await dialogOpened(page.locator("mat-dialog-container"));
 }
 
+// the popover look of a select list, date picker popup or menu: the design's float shadow, a 1px outline, 2px corners
+async function expectPopoverLook(layer: Locator): Promise<void> {
+  await expectFloatShadow(layer);
+  await expect(layer).toHaveCSS("border-top-width", "1px");
+  await expect(layer).toHaveCSS("border-bottom-width", "1px");
+  await expect(layer).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
+  await expect(layer).toHaveCSS("border-top-left-radius", "2px");
+  await expect(layer).toHaveCSS("border-bottom-right-radius", "2px");
+}
+
 test.describe("journal search", () => {
   test("searches brews by name from the toolbar and shows the matches and the chip", async ({
     page,
@@ -286,6 +296,36 @@ test.describe("journal toolbar layout", () => {
     await expect(sort).toBeVisible();
     await expect(sort).toHaveAccessibleName("Sort");
     await expect(sort).toContainText("Newest first");
+  });
+
+  test("the toolbar's Sort list looks like the design's listbox", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await openJournalWithBrew(page, testInfo.project.name);
+
+    await page.locator("#f-sort").click();
+    const panel = page.locator(".mat-mdc-select-panel");
+    await expect(panel).toBeVisible();
+    await expectPopoverLook(panel);
+
+    const options = page.getByRole("option");
+    await expect(options).toHaveCount(4);
+    for (const option of await options.all()) {
+      const height = (await option.boundingBox())!.height;
+      expect(Math.abs(height - 40)).toBeLessThanOrEqual(0.5);
+    }
+
+    const newest = page.getByRole("option", {
+      name: "Newest first",
+      exact: true,
+    });
+    const focused = await newest.evaluate(
+      (el) => el === document.activeElement,
+    );
+    expect(
+      await newest.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe(focused ? "rgb(239, 232, 220)" : "rgba(0, 0, 0, 0)");
   });
 
   test("hides the Sort select on phone, and shows Search as #q named Search brew names with no caption", async ({

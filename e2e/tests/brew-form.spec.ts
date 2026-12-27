@@ -28,6 +28,16 @@ function isPhone(testName: string): boolean {
   return testName === "phone";
 }
 
+// the popover look of a select list, date picker popup or menu: the design's float shadow, a 1px outline, 2px corners
+async function expectPopoverLook(layer: Locator): Promise<void> {
+  await expectFloatShadow(layer);
+  await expect(layer).toHaveCSS("border-top-width", "1px");
+  await expect(layer).toHaveCSS("border-bottom-width", "1px");
+  await expect(layer).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
+  await expect(layer).toHaveCSS("border-top-left-radius", "2px");
+  await expect(layer).toHaveCSS("border-bottom-right-radius", "2px");
+}
+
 // the form is in a bottom sheet below 768 px and in the drawer from 768 px
 function formPanel(page: Page, phone: boolean): Locator {
   return page.locator(phone ? "mat-bottom-sheet-container" : "mat-sidenav");
@@ -320,6 +330,13 @@ test.describe("brew form", () => {
 
     await drawer.getByRole("combobox").click();
     await expect(panel).toBeVisible();
+    await expectPopoverLook(panel);
+    expect(await panel.evaluate((el) => getComputedStyle(el).maxHeight)).toBe(
+      "320px",
+    );
+    expect(
+      await panel.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
 
     const pourOver = page.getByRole("option", {
       name: "Pour Over",
@@ -341,6 +358,15 @@ test.describe("brew form", () => {
     expect(
       await aeroPress.evaluate((el) => getComputedStyle(el).fontWeight),
     ).toBe("400");
+    const aeroLabel = aeroPress.locator(".mdc-list-item__primary-text");
+    expect(
+      await aeroLabel.evaluate((el) => getComputedStyle(el).fontSize),
+    ).toBe("15px");
+    expect(
+      await aeroLabel.evaluate((el) => getComputedStyle(el).letterSpacing),
+    ).toBe("normal");
+    const aeroHeight = (await aeroPress.boundingBox())!.height;
+    expect(Math.abs(aeroHeight - 40)).toBeLessThanOrEqual(0.5);
     const aeroIcon = aeroPress.locator("mat-icon");
     expect(await aeroIcon.evaluate((el) => getComputedStyle(el).color)).toBe(
       "rgb(180, 83, 42)",
@@ -793,6 +819,28 @@ test.describe("brew form", () => {
     await expect(
       drawer.getByText("Everything is required except tasting notes."),
     ).toHaveCSS("color", "rgb(107, 90, 78)");
+  });
+
+  test("the date picker's popup has an outline, 2 px corners and the float shadow", async ({
+    page,
+  }, testInfo) => {
+    await page.goto("/journal");
+    await expect(
+      page.getByRole("heading", { name: "Your brews" }),
+    ).toBeVisible();
+    const { header, fab } = addBrewTriggers(page);
+    await (isPhone(testInfo.project.name) ? fab : header).click();
+
+    const phone = isPhone(testInfo.project.name);
+    const drawer = formPanel(page, phone);
+    await expect(
+      drawer.getByRole("heading", { name: "Log a brew" }),
+    ).toBeVisible();
+
+    await drawer
+      .locator('[data-field="date"] .mat-datepicker-toggle button')
+      .click();
+    await expectPopoverLook(page.locator(".mat-datepicker-content"));
   });
 
   test("gives the phone form sheet the design's backdrop and shadow, named Log a brew", async ({
