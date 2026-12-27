@@ -11,6 +11,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
+import { PageScrollLock } from './page-scroll-lock';
 import { Viewport } from './viewport';
 
 export interface SheetOrDialogRef<T, R> {
@@ -48,6 +49,7 @@ export class SheetOrDialog {
   private readonly viewport = inject(Viewport);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly dialog = inject(MatDialog);
+  private readonly pageScrollLock = inject(PageScrollLock);
 
   open<T, R>(component: Type<T>, config: SheetOrDialogConfig): SheetOrDialogRef<T, R> {
     if (this.viewport.isPhone()) {
@@ -57,6 +59,7 @@ export class SheetOrDialog {
         ...openDefaults(config),
         ariaModal: true,
         backdropClass: 'brewlog-backdrop',
+        scrollStrategy: this.pageScrollLock.strategy(),
         panelClass: config.panelClass ? ['brewlog-sheet', config.panelClass] : ['brewlog-sheet'],
       });
       return {
@@ -100,6 +103,7 @@ export class SheetOrDialog {
       ariaLabel: config.ariaLabel,
       ...openDefaults(config),
       ...extras,
+      scrollStrategy: this.pageScrollLock.strategy(),
     });
     return {
       componentInstance: ref.componentInstance as T,

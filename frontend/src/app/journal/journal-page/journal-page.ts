@@ -33,6 +33,7 @@ import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
 import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
+import { PageScrollLock } from '../../core/page-scroll-lock';
 import { SheetOrDialog, SheetOrDialogRef } from '../../core/sheet-or-dialog';
 import { Viewport } from '../../core/viewport';
 import { BrewCard } from '../brew-card/brew-card';
@@ -90,6 +91,9 @@ export class JournalPage implements OnInit {
   private readonly sheetOrDialog = inject(SheetOrDialog);
   private readonly viewport = inject(Viewport);
   private readonly scrollPlaces = inject(ScrollPlaces);
+  private readonly pageScrollLock = inject(PageScrollLock);
+  // the drawer has no CDK overlay, so the page block of the form drawer is held here (Page scroll block)
+  private readonly drawerLock = this.pageScrollLock.strategy();
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   // the form's close animation is running: a new form may replace it
@@ -134,7 +138,11 @@ export class JournalPage implements OnInit {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => (this.destroyed = true));
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      // Back with the drawer open destroys the page without closing the drawer
+      this.drawerLock.disable();
+    });
     // the only writer of the URL: a change replaces the entry only when the store says so (B29)
     effect(() => {
       if (!this.urlReady()) return;
@@ -256,6 +264,7 @@ export class JournalPage implements OnInit {
         autoFocus: rehost ? false : '[cdkFocusInitial]',
         disableClose: true,
         restoreFocus: false,
+        scrollStrategy: this.pageScrollLock.strategy(),
         panelClass: ['brewlog-sheet', 'brew-form-sheet'],
       });
       this.formSheet = sheet;
@@ -269,6 +278,7 @@ export class JournalPage implements OnInit {
     }
     this.formSlot().insert(ref.hostView);
     this.sidenav().autoFocus = rehost ? false : '[cdkFocusInitial]';
+    this.drawerLock.enable();
     void this.sidenav().open();
   }
 
@@ -329,6 +339,7 @@ export class JournalPage implements OnInit {
       return;
     }
     // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
+    this.drawerLock.disable();
     void this.sidenav()
       .close()
       .then(() => {
@@ -561,6 +572,7 @@ export class JournalPage implements OnInit {
         this.discardFormSheet(old);
       } else {
         this.formSlot().detach();
+        this.drawerLock.disable();
         void this.sidenav().close();
       }
       this.hostForm(true);
