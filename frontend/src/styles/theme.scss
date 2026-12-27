@@ -219,6 +219,16 @@ html {
       container-color: var(--color-surface),
       container-shape: var(--radius-sm),
       container-elevation-shadow: $float-shadow,
+      item-label-text-font: var(--font-body-md),
+      item-label-text-size: var(--text-label-md),
+      item-label-text-weight: var(--font-weight-body-md),
+      item-label-text-line-height: 1.6,
+      item-label-text-tracking: normal,
+      item-icon-color: var(--color-on-surface),
+      item-icon-size: 16px,
+      item-spacing: var(--spacing-sm),
+      item-with-icon-leading-spacing: var(--spacing-md),
+      item-with-icon-trailing-spacing: var(--spacing-md),
     )
   );
 
@@ -430,6 +440,24 @@ html {
 }
 .mat-button-toggle-group.segmented .swatch {
   margin-right: var(--spacing-sm);
+}
+
+// The card's ⋮ menu is the design's popover (components.css, .menu). These have no Material token.
+// Two classes or more: Material's one-class rules load later and would win a tie
+.cdk-overlay-pane .mat-mdc-menu-panel {
+  min-width: 168px;
+  border: 1px solid var(--color-outline);
+}
+.mat-mdc-menu-panel .mat-mdc-menu-content {
+  padding: var(--spacing-xs);
+}
+.mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+}
+// a block, so the glyph fills its 16 px box and isn't moved by the line height
+.mat-mdc-menu-panel .mat-mdc-menu-item .mat-icon svg {
+  display: block;
 }
 
 // the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet
