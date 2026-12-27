@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
   boxOf,
+  ringOf,
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
@@ -51,6 +52,17 @@ async function dialogOpened(dialog: Locator): Promise<void> {
       dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
     )
     .toBe(0);
+}
+
+// the opacity of a Material button's state layer
+async function fillOpacity(button: Locator): Promise<string> {
+  return button.evaluate(
+    (el) =>
+      getComputedStyle(
+        el.querySelector(".mat-mdc-button-persistent-ripple")!,
+        "::before",
+      ).opacity,
+  );
 }
 
 // the detail is in a bottom sheet below 768 px and in a dialog from 768 px
@@ -1213,6 +1225,79 @@ test.describe("journal delete brew", () => {
       "rgb(255, 253, 248)",
     );
     await expect(summary.locator("mat-icon")).toHaveCount(1);
+  });
+
+  test("opened by mouse, Keep brew is focused with no fill and no ring", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`K ${testInfo.project.name} Mouse`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Delete this brew?",
+    });
+    await dialogOpened(dialog);
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+
+    // the pointer is still where the menu item was
+    await page.mouse.move(0, 0);
+    await expect(keep).toBeFocused();
+    await expect.poll(() => fillOpacity(keep)).toBe("0");
+    await expect(keep).toHaveCSS("background-color", "rgb(255, 253, 248)");
+    expect((await ringOf(keep)).content).toBe("none");
+  });
+
+  test("opened by keyboard, Keep brew shows its fill and the 2 px terracotta ring", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`K ${testInfo.project.name} Key`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    const menu = page.getByRole("button", { name: `Actions for ${name}` });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Delete brew" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("alertdialog", {
+      name: "Delete this brew?",
+    });
+    await dialogOpened(dialog);
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+
+    await expect(keep).toBeFocused();
+    await expect.poll(() => fillOpacity(keep)).toBe("0.12");
+    const ring = await ringOf(keep);
+    expect(ring.content).toBe('""');
+    expect(ring.width).toBe("2px");
+    expect(ring.style).toBe("solid");
+    expect(ring.color).toBe("rgb(180, 83, 42)");
+  });
+
+  test("hovering the focused Keep brew shows the hover fill", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`K ${testInfo.project.name} Hover`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Delete this brew?",
+    });
+    await dialogOpened(dialog);
+    const keep = dialog.getByRole("button", { name: "Keep brew" });
+
+    await page.mouse.move(0, 0);
+    await expect(keep).toBeFocused();
+    await keep.hover();
+    await expect(keep).toBeFocused();
+    await expect.poll(() => fillOpacity(keep)).toBe("0.08");
   });
 
   test("stacks the delete dialog's actions full width on phone, Delete brew on top", async ({
@@ -2516,21 +2601,11 @@ test.describe("journal brew detail", () => {
     await expect(detail).toHaveCSS("padding-left", "48px");
   });
 
-  // the × of the detail: its fill and Material's ring, read as the methods tests read them
+  // the × of the detail
   async function detailClose(page: Page): Promise<Locator> {
     return page
       .locator("app-brew-detail-dialog")
       .getByRole("button", { name: "Close", exact: true });
-  }
-
-  async function closeFillOpacity(close: Locator): Promise<string> {
-    return close.evaluate(
-      (el) =>
-        getComputedStyle(
-          el.querySelector(".mat-mdc-button-persistent-ripple")!,
-          "::before",
-        ).opacity,
-    );
   }
 
   async function closeRingDisplay(close: Locator): Promise<string> {
@@ -2553,7 +2628,7 @@ test.describe("journal brew detail", () => {
 
     const close = await detailClose(page);
     await expect(close).toBeFocused();
-    await expect.poll(() => closeFillOpacity(close)).toBe("0");
+    await expect.poll(() => fillOpacity(close)).toBe("0");
     await expect(close).toHaveCSS("outline-style", "none");
     await expect.poll(() => closeRingDisplay(close)).toBe("none");
   });
@@ -2575,7 +2650,7 @@ test.describe("journal brew detail", () => {
     await expect(close).toHaveCSS("outline-width", "2px");
     await expect(close).toHaveCSS("outline-color", "rgb(180, 83, 42)");
     await expect(close).toHaveCSS("outline-offset", "2px");
-    await expect.poll(() => closeFillOpacity(close)).toBe("0");
+    await expect.poll(() => fillOpacity(close)).toBe("0");
     await expect.poll(() => closeRingDisplay(close)).toBe("none");
   });
 
@@ -2591,7 +2666,7 @@ test.describe("journal brew detail", () => {
 
     const close = await detailClose(page);
     await close.hover();
-    await expect.poll(() => closeFillOpacity(close)).toBe("0.08");
+    await expect.poll(() => fillOpacity(close)).toBe("0.08");
   });
 });
 

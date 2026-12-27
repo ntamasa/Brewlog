@@ -229,3 +229,20 @@ export async function expectOneLine(locator: Locator): Promise<void> {
     Math.min(...rects.map((rect) => rect.bottom)),
   );
 }
+
+// Material's ring is the ::before of the button's own .mat-focus-indicator span
+export const ringOf = (button: Locator) =>
+  button.evaluate((el) => {
+    const s = getComputedStyle(
+      el.querySelector(".mat-focus-indicator")!,
+      "::before",
+    );
+    return {
+      display: s.display,
+      content: s.content,
+      width: s.borderTopWidth,
+      style: s.borderTopStyle,
+      color: s.borderTopColor,
+      marginTop: s.marginTop,
+    };
+  });
