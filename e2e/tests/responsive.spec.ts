@@ -565,6 +565,88 @@ test.describe("overlays follow the screen width", () => {
     }
   });
 
+  // the gaps between the detail's content and the edges of what scrolls it, in px
+  async function detailGaps(page: Page): Promise<{
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }> {
+    return detailScroller(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const kicker = el.querySelector(".kicker")!.getBoundingClientRect();
+      const actions = el.querySelector(".actions")!.getBoundingClientRect();
+      return {
+        left: kicker.left - box.left,
+        right: box.left + el.clientWidth - kicker.right,
+        top: kicker.top - box.top + el.scrollTop,
+        bottom: el.scrollHeight - (actions.bottom - box.top + el.scrollTop),
+      };
+    });
+  }
+
+  // the gaps the design asks for: 48 px from 768 px, else the sheet's 24 px (36 px at the top)
+  function designGaps(width: number): {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  } {
+    return width >= 768
+      ? { left: 48, right: 48, top: 48, bottom: 48 }
+      : { left: 24, right: 24, top: 36, bottom: 24 };
+  }
+
+  for (const sizes of [
+    [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ],
+    [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ],
+    [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ],
+  ]) {
+    test(`the brew detail has its design's padding, ${sizes.map((s) => s.width).join(" to ")} px`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop");
+      await page.setViewportSize(sizes[0]);
+      const brewName = uniqueName("Pad brew");
+      const method = await createMethodWithBrews(page, uniqueName("Pad"), [
+        {
+          name: brewName,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          brewDate: today(),
+        },
+      ]);
+      try {
+        await page.goto(`/journal?q=${encodeURIComponent(brewName)}`);
+        await page.getByRole("button", { name: brewName, exact: true }).click();
+        for (const [i, size] of sizes.entries()) {
+          if (i > 0) await page.setViewportSize(size);
+          await settledContainer(page, "app-brew-detail-dialog");
+          const gaps = await detailGaps(page);
+          const expected = designGaps(size.width);
+          for (const side of ["left", "right", "top", "bottom"] as const) {
+            expect(
+              Math.abs(gaps[side] - expected[side]),
+              `${side} gap at ${size.width} × ${size.height}`,
+            ).toBeLessThanOrEqual(1);
+          }
+        }
+      } finally {
+        await removeWithBrews(page, method);
+      }
+    });
+  }
+
   // the heading "Your brews" behind an open overlay, from the top of the screen
   async function headingTop(page: Page): Promise<number> {
     return page
