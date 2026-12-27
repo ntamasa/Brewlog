@@ -1807,6 +1807,20 @@ describe('BrewForm', () => {
       fixture.detectChanges();
     }
 
+    // Add saving with "Discard changes?" already open: the prompt came from the box's Cancel
+    async function startAddSavingWithPrompt(): Promise<void> {
+      await fillValid();
+      await chooseAddNew();
+      await typeNew('Chemex');
+      footCancelEl().click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).toContain(
+        'Discard changes?',
+      );
+      addEl().click();
+      fixture.detectChanges();
+    }
+
     // Esc on a box control: dispatched there, and whether it bubbles up to the BrewForm host
     function escapeOn(target: HTMLElement): { event: KeyboardEvent; reachedForm: Mock } {
       const reachedForm = vi.fn();
@@ -2030,6 +2044,79 @@ describe('BrewForm', () => {
       expect(fixture.nativeElement.querySelector('footer.foot').textContent).toContain(
         'Discard changes?',
       );
+    });
+
+    // with the prompt open, Discard and Keep editing are the foot's two buttons
+    it('with the prompt open, when quick-add Add answers 201, Discard and Keep editing work again and Chemex is selected', async () => {
+      await startAddSavingWithPrompt();
+
+      await answerMethodPost(CHEMEX, 201);
+
+      expect(ariaDisabled(primaryEl())).toBe(false);
+      expect(primaryEl().getAttribute('tabindex')).toBe('0');
+      expect(ariaDisabled(footCancelEl())).toBe(false);
+      expect(footCancelEl().getAttribute('tabindex')).toBe('0');
+
+      footCancelEl().click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('footer.foot').textContent).not.toContain(
+        'Discard changes?',
+      );
+      expect(closed).not.toHaveBeenCalled();
+      expect(
+        await (
+          await loader.getHarness(MatSelectHarness.with({ selector: '#method-btn' }))
+        ).getValueText(),
+      ).toBe('Chemex');
+    });
+
+    it('with the prompt open, when quick-add Add fails with 503, Discard is enabled again and closes the form', async () => {
+      await startAddSavingWithPrompt();
+
+      await answerMethodPost(null, 503);
+
+      expect(ariaDisabled(primaryEl())).toBe(false);
+      primaryEl().click();
+
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('with the prompt open, while quick-add Add saves, Discard and Keep editing are blocked and not focusable', async () => {
+      await startAddSavingWithPrompt();
+
+      try {
+        expect(ariaDisabled(primaryEl())).toBe(true);
+        expect(primaryEl().getAttribute('tabindex')).toBe('-1');
+        expect(primaryEl().hasAttribute('disabled')).toBe(false);
+        expect(primaryEl().hasAttribute('aria-busy')).toBe(false);
+        expect(ariaDisabled(footCancelEl())).toBe(true);
+        expect(footCancelEl().getAttribute('tabindex')).toBe('-1');
+        expect(footCancelEl().hasAttribute('disabled')).toBe(false);
+        expect(footCancelEl().hasAttribute('aria-busy')).toBe(false);
+      } finally {
+        // answer the open POST even when an assertion fails, so no later test sees it
+        await answerMethodPost(CHEMEX, 201);
+      }
+    });
+
+    it('with the prompt open, while quick-add Add saves, Discard and Keep editing do nothing and send no second POST', async () => {
+      await startAddSavingWithPrompt();
+
+      try {
+        primaryEl().click();
+        footCancelEl().click();
+        fixture.detectChanges();
+
+        expect(closed).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelector('footer.foot').textContent).toContain(
+          'Discard changes?',
+        );
+        expect(newMethodEl().value).toBe('Chemex');
+      } finally {
+        // answerMethodPost's expectOne fails here if a second POST /api/methods was sent
+        await answerMethodPost(CHEMEX, 201);
+      }
     });
 
     it('when quick-add Add fails with 503, the box Cancel is enabled again and closes the box', async () => {
