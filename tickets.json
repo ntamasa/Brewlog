@@ -6071,6 +6071,22 @@
       ],
       "blockedBy": [
         "S28.17"
+      ],
+      "done": true
+    },
+    {
+      "id": "S28.19",
+      "type": "subtask",
+      "key": "BREW-288",
+      "parent": "S28",
+      "summary": "Fix: rename the added method's scroll place test so its checks run it",
+      "description": [
+        {
+          "file": "tickets/S28.19.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.18"
       ]
     },
     {
