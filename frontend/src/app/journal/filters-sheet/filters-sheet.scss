@@ -47,6 +47,11 @@
   min-width: 0;
 }
 
+// a legend is no grid item, so the gap of .field doesn't reach it
+.sheet-body legend {
+  margin-bottom: var(--spacing-xs);
+}
+
 .sheet-foot {
   display: flex;
   gap: var(--spacing-sm);
