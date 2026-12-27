@@ -1,4 +1,4 @@
-@if (phone()) {
+@if (compact()) {
   <div class="toolbar toolbar-mobile" role="search">
     <mat-form-field>
       <mat-icon matIconPrefix svgIcon="search" aria-hidden="true" />
@@ -15,10 +15,13 @@
       />
     </mat-form-field>
     <button matButton="outlined" type="button" class="btn-secondary" (click)="openFilters.emit()">
-      <mat-icon svgIcon="filter" class="icon icon-sm" aria-hidden="true" />Filters
-      @if (store.activeFilterCount() > 0) {
-        <span class="badge">{{ store.activeFilterCount() }}</span>
-      }
+      <mat-icon svgIcon="filter" class="icon icon-sm" aria-hidden="true" />
+      <span class="filters-label"
+        >Filters
+        @if (store.activeFilterCount() > 0) {
+          <span class="badge">{{ store.activeFilterCount() }}</span>
+        }
+      </span>
     </button>
   </div>
 } @else {
@@ -91,7 +94,7 @@
         <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
       </mat-form-field>
     </div>
-    <div class="field desktop-only">
+    <div class="field">
       <span class="field-label" id="f-sort-label">Sort</span>
       <mat-form-field>
         <mat-select

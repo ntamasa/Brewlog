@@ -24,8 +24,9 @@ export class JournalToolbar {
   openFilters = output<void>();
 
   protected readonly store = inject(JournalStore);
-  // below 768 px the toolbar is Search and Filters only; the filters sheet holds the rest
-  protected readonly phone = inject(Viewport).isPhone;
+  private readonly viewport = inject(Viewport);
+  // below 1120 px the toolbar is Search and Filters only; the filters sheet holds the rest (R42)
+  protected readonly compact = computed(() => !this.viewport.isDesktop());
 
   protected readonly sortedMethods = computed(() => methodsAz(this.methods()));
 

@@ -53,6 +53,7 @@ describe('JournalToolbar', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: desktopBreakpoints },
       ],
     });
   });
@@ -211,13 +212,31 @@ describe('JournalToolbar', () => {
     expect(minOptions).toEqual(['Any rating', '2+ beans', '3+ beans', '4+ beans', '5 beans only']);
     await min.close();
   });
+
+  it('shows no Filters button on desktop (R42)', async () => {
+    const fixture = render(DEFAULT_QUERY);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(filtersButton(element)).toBeUndefined();
+    expect(element.querySelector('#f-method')).not.toBeNull();
+    expect(element.querySelector('#f-roast')).not.toBeNull();
+    expect(element.querySelector('#f-min')).not.toBeNull();
+    expect(element.querySelector('#f-sort')).not.toBeNull();
+  });
 });
 
-// a phone-width breakpoint: the toolbar and the bottom sheets both ask for it
-const phoneBreakpoints = {
-  observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
-  isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
-};
+// answers each media query by itself (spec.md → Test widths); null is a tablet, which matches neither
+function breakpointsAt(width: string | null): Partial<BreakpointObserver> {
+  const matches = (query: string | readonly string[]) => query === width;
+  return {
+    observe: (query) => of({ matches: matches(query), breakpoints: {} }),
+    isMatched: matches,
+  };
+}
+const phoneBreakpoints = breakpointsAt('(max-width: 767.98px)');
+const tabletBreakpoints = breakpointsAt(null);
+const desktopBreakpoints = breakpointsAt('(min-width: 1120px)');
 
 // the number shown as the Filters badge: a leaf element of the button whose text is only digits
 function badgeText(button: HTMLElement): string | undefined {
@@ -233,7 +252,10 @@ function filtersButton(root: HTMLElement): HTMLButtonElement | undefined {
   );
 }
 
-describe('JournalToolbar on phone', () => {
+describe.each([
+  ['phone', phoneBreakpoints],
+  ['tablet', tabletBreakpoints],
+])('JournalToolbar on %s', (_width, breakpoints) => {
   let fakeStore: { activeFilterCount: WritableSignal<number> };
 
   beforeEach(() => {
@@ -243,7 +265,7 @@ describe('JournalToolbar on phone', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
-        { provide: BreakpointObserver, useValue: phoneBreakpoints },
+        { provide: BreakpointObserver, useValue: breakpoints },
         { provide: JournalStore, useValue: fakeStore },
       ],
     });

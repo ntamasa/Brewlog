@@ -2,8 +2,14 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  boxOf,
+  ensureLongNameMethod,
+  expectBackdrop,
+  expectBodyType,
+  expectFloatShadow,
   expectOneLine,
   expectStacked,
+  LONG_NAME,
   uniqueName,
   waitForSheetSettled,
 } from "./support";
@@ -500,6 +506,126 @@ test.describe("brew form", () => {
     await expect(header).toBeFocused();
   });
 
+  test("sets the form's fields in body-md and its hints and errors in body-sm", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const panel = await openFormFromJournal(page, phone);
+
+    await expect(
+      panel.locator('[data-field="name"] .mat-mdc-text-field-wrapper'),
+    ).toHaveCSS("height", "44px");
+    await expectBodyType(panel.locator("#name"), "15px", "24px");
+    await expectBodyType(panel.locator("#notes"), "15px", "24px");
+    await expectBodyType(
+      panel.locator("mat-select#method-btn"),
+      "15px",
+      "24px",
+    );
+    await expectBodyType(
+      panel.locator('[data-field="name"] mat-hint'),
+      "13px",
+      "19.5px",
+    );
+
+    await panel.getByRole("button", { name: "Add to journal" }).click();
+    await expectBodyType(
+      panel.locator('[data-field="name"] mat-error'),
+      "13px",
+      "19.5px",
+    );
+  });
+
+  test("keeps the Brew name hint on one line in the drawer", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+
+    for (const width of [768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const panel = await openFormFromJournal(page, false);
+      const hint = panel.locator('[data-field="name"] mat-hint');
+
+      await expect
+        .poll(async () => {
+          const box = await hint.boundingBox();
+          return Math.abs(box!.width - 455) <= 1;
+        })
+        .toBe(true);
+      await expectOneLine(hint);
+    }
+  });
+
+  test("keeps the Brew method field 44 px high once a method is picked", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const form = await openFormFromJournal(page, phone);
+    const field = form.locator(
+      '[data-field="method"] .mat-mdc-text-field-wrapper',
+    );
+    const roast = form.locator('[data-field="roast"]');
+    const selectPanel = page.locator(".mat-mdc-select-panel");
+    const distanceToRoast = async () =>
+      (await boxOf(roast)).y - (await boxOf(field)).y;
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+      .toBe(true);
+    const before = await distanceToRoast();
+
+    await form.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Pour Over", exact: true }).click();
+    await expect(selectPanel).toBeHidden();
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+      .toBe(true);
+    await expect
+      .poll(async () => Math.abs((await distanceToRoast()) - before) <= 1)
+      .toBe(true);
+    const fieldBox = await boxOf(field);
+    const fieldMiddle = fieldBox.y + fieldBox.height / 2;
+    for (const selector of [
+      '[data-field="method"] .method-value mat-icon',
+      '[data-field="method"] .method-value > span',
+    ]) {
+      await expect
+        .poll(async () => {
+          const box = await boxOf(form.locator(selector));
+          return Math.abs(box.y + box.height / 2 - fieldMiddle) <= 1;
+        })
+        .toBe(true);
+    }
+  });
+
+  test("keeps the Brew method field 44 px high with a long method name", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const longId = await ensureLongNameMethod(page);
+    try {
+      const form = await openFormFromJournal(page, phone);
+      const field = form.locator(
+        '[data-field="method"] .mat-mdc-text-field-wrapper',
+      );
+      const selectPanel = page.locator(".mat-mdc-select-panel");
+
+      await form.getByRole("combobox", { name: "Brew method" }).click();
+      await page.getByRole("option", { name: LONG_NAME, exact: true }).click();
+      await expect(selectPanel).toBeHidden();
+
+      await expect
+        .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+        .toBe(true);
+    } finally {
+      const removed = await page.request.post(`/api/methods/${longId}/delete`, {
+        data: { reassignments: [] },
+      });
+      expect(removed.status()).toBe(200);
+    }
+  });
+
   test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({
     page,
   }, testInfo) => {
@@ -648,14 +774,8 @@ test.describe("brew form", () => {
     await fab.click();
     await expectFormOpen(page, true);
 
-    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
-      "background-color",
-      "rgba(43, 29, 22, 0.5)",
-    );
-    await expect(formPanel(page, true)).toHaveCSS(
-      "box-shadow",
-      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
-    );
+    await expectBackdrop(page);
+    await expectFloatShadow(formPanel(page, true));
     await expect(
       page.getByRole("dialog", { name: "Log a brew" }),
     ).toBeVisible();

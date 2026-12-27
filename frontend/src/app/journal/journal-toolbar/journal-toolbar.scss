@@ -17,27 +17,7 @@
   color: var(--color-on-surface-muted);
 }
 
-@media (max-width: 767px) {
-  .toolbar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .desktop-only {
-    display: none;
-  }
-
-  /* Visually hidden but still the input's label: the declarations of .sr-only in base.scss. */
-  .toolbar .field-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-}
-
-/* Phone: Search fills the row and Filters sits at its right end. */
+/* Phone and tablet: Search fills the row and Filters sits at its right end. */
 .toolbar.toolbar-mobile {
   display: flex;
   align-items: center;
@@ -49,6 +29,17 @@
 .toolbar-mobile mat-form-field {
   flex: 1;
   min-width: 0;
+}
+
+.toolbar-mobile .btn-secondary {
+  --mat-button-outlined-horizontal-padding: var(--spacing-md);
+}
+
+/* a flex box: the space between the text and the badge in the template doesn't count */
+.filters-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
 }
 
 .badge {

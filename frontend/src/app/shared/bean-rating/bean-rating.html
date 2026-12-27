@@ -27,7 +27,9 @@
             (change)="select(bean)"
             (keydown)="onKey($event, bean)"
           />
-          <span class="sr-only">{{ bean }} of 5 beans</span>
+          @if (beanLabels() === null) {
+            <span class="sr-only">{{ bean }} of 5 beans</span>
+          }
           <mat-icon class="bean" [svgIcon]="bean <= (current() ?? 0) ? 'bean-fill' : 'bean'" />
         </label>
       }

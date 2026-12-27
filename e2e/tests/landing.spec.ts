@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { ringOf } from './support';
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let i = 0; i < 30; i++) {
@@ -7,20 +8,6 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   }
   throw new Error('Tab never reached the element');
 }
-
-// Material's ring is the ::before of the button's own .mat-focus-indicator span
-const ringOf = (button: Locator) =>
-  button.evaluate((el) => {
-    const s = getComputedStyle(el.querySelector('.mat-focus-indicator')!, '::before');
-    return {
-      display: s.display,
-      content: s.content,
-      width: s.borderTopWidth,
-      style: s.borderTopStyle,
-      color: s.borderTopColor,
-      marginTop: s.marginTop,
-    };
-  });
 
 const outlineOf = (link: Locator) =>
   link.evaluate((el) => {

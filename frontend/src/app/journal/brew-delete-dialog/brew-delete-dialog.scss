@@ -58,6 +58,19 @@ h2.mat-mdc-dialog-title::before {
   margin-top: var(--spacing-xl);
 }
 
+/* Focus starts on "Keep brew" (R27). Without :focus-visible (mouse, tap) it has no state-layer fill, so it doesn't look pressed; keyboard focus keeps the fill and the ring. */
+.actions .btn-secondary:not(:focus-visible) {
+  --mat-button-outlined-focus-state-layer-opacity: 0;
+}
+
+/* Material's focus fill rule beats its hover rule; while hovered, focus uses the hover opacity. */
+.actions .btn-secondary:not(:focus-visible):hover {
+  --mat-button-outlined-focus-state-layer-opacity: var(
+    --mat-button-outlined-hover-state-layer-opacity,
+    var(--mat-sys-hover-state-layer-opacity)
+  );
+}
+
 @media (max-width: 767px) {
   :host {
     padding: var(--spacing-lg);

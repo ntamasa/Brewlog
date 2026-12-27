@@ -217,6 +217,7 @@ describe('JournalPage', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: desktopBreakpoints },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -3627,10 +3628,66 @@ describe('JournalPage: the methods dialog hosted in an overlay on phone (R42, R4
   });
 });
 
-const phoneBreakpoints = {
-  observe: () => of({ matches: true, breakpoints: { '(max-width: 767.98px)': true } }),
-  isMatched: (query: string | string[]) => query === '(max-width: 767.98px)',
-};
+// answers each media query by itself (spec.md → Test widths); null is a tablet, which matches neither
+function breakpointsAt(width: string | null): Partial<BreakpointObserver> {
+  const matches = (query: string | readonly string[]) => query === width;
+  return {
+    observe: (query) => of({ matches: matches(query), breakpoints: {} }),
+    isMatched: matches,
+  };
+}
+const phoneBreakpoints = breakpointsAt('(max-width: 767.98px)');
+const tabletBreakpoints = breakpointsAt(null);
+const desktopBreakpoints = breakpointsAt('(min-width: 1120px)');
+
+describe('JournalPage on tablet (R42)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAppInitializer(registerIcons),
+        provideDateFnsAdapter(BREWLOG_DATE_FORMATS),
+        { provide: MAT_DATE_LOCALE, useValue: enGB },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: Toaster, useValue: { show: vi.fn() } },
+        { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: tabletBreakpoints },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('"Filters" opens "Filter & sort" in a bottom sheet, not a dialog (R42)', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/journal', JournalPage);
+    await answerMethods(http, harness);
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    await harness.fixture.whenStable();
+
+    const filters = Array.from(
+      (harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find((button) => (button.textContent ?? '').trim().startsWith('Filters'));
+    filters!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+    expect(document.querySelector('mat-bottom-sheet-container')!.textContent).toContain(
+      'Filter & sort',
+    );
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    document
+      .querySelector<HTMLElement>('mat-bottom-sheet-container [aria-label="Close filters"]')!
+      .click();
+    await vi.waitFor(() => expect(document.querySelector('mat-bottom-sheet-container')).toBeNull());
+  });
+});
 
 describe('JournalPage on phone', () => {
   let http: HttpTestingController;
@@ -3830,6 +3887,7 @@ describe('JournalPage: Brew methods dialog', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: Toaster, useValue: { show: vi.fn() } },
         { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: BREWLOG_FORM_FIELD_OPTIONS },
+        { provide: BreakpointObserver, useValue: desktopBreakpoints },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -4290,11 +4348,6 @@ describe('JournalPage: the brew form on phone, opened twice (R53)', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(fab));
   });
 });
-
-const desktopBreakpoints = {
-  observe: () => of({ matches: false, breakpoints: { '(max-width: 767.98px)': false } }),
-  isMatched: () => false,
-};
 
 function configureOverlayTest(breakpoints: unknown): HttpTestingController {
   TestBed.configureTestingModule({
