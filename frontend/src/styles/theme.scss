@@ -1,6 +1,9 @@
 @use '@angular/material' as mat;
 @use './theme-colors';
 
+// the design's only shadow, under every floating layer (DESIGN.md → Elevation & Depth)
+$float-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+
 html {
   @include mat.theme(
     (
@@ -166,6 +169,7 @@ html {
       container-shape: var(--radius-md),
       subhead-color: var(--color-on-surface),
       supporting-text-color: var(--color-on-surface-muted),
+      container-elevation-shadow: $float-shadow,
     )
   );
 
@@ -214,6 +218,7 @@ html {
     (
       container-color: var(--color-surface),
       container-shape: var(--radius-sm),
+      container-elevation-shadow: $float-shadow,
     )
   );
 
@@ -222,8 +227,7 @@ html {
       container-background-color: var(--color-surface),
       container-width: var(--spacing-drawer-width),
       container-shape: 0,
-      container-elevation-shadow: 0 24px 64px -24px
-        color-mix(in srgb, var(--color-primary) 35%, transparent),
+      container-elevation-shadow: $float-shadow,
       scrim-color: var(--color-backdrop),
     )
   );
@@ -440,14 +444,16 @@ html {
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   font: inherit;
   letter-spacing: inherit;
-  box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+  box-shadow: $float-shadow;
   // Material caps sheets from 960 px wide; on tablets the sheet is the screen's width (R42)
   min-width: 100vw;
   max-width: none;
 }
 
-// the sheets' backdrop is the design's espresso at 50%, not Material's black
-.brewlog-backdrop {
+// the backdrop of sheets and dialogs is the design's espresso at 50%, not Material's black.
+// .cdk-overlay-dark-backdrop is the class of a dialog opened without a backdropClass
+.brewlog-backdrop,
+.cdk-overlay-dark-backdrop {
   background: var(--color-backdrop);
 }
 
