@@ -5405,7 +5405,8 @@
       ],
       "blockedBy": [
         "S31.12"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.14",
@@ -5420,7 +5421,8 @@
       ],
       "blockedBy": [
         "S31.13"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S23",
@@ -5952,13 +5954,6 @@
       "description": [
         {
           "file": "tickets/S28.14.md"
-        },
-        {
-          "text": "## Technical design (from the spec)"
-        },
-        {
-          "from": "spec.md",
-          "heading": "Scroll place on crossing"
         }
       ],
       "blockedBy": [
