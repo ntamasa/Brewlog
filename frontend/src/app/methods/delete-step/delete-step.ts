@@ -16,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { brewCount, formatDate, methodsAz } from '../../core/format';
+import { closeSelect } from '../../core/close-select';
 import { BrewMethod, MethodBrew, Reassignment } from '../../core/models';
 
 @Component({
@@ -42,10 +43,7 @@ export class DeleteStep {
 
   // R66: closes the open list of its selects and returns the element that opened it, or null
   closePopups(): HTMLElement | null {
-    const open = this.selects().find((select) => select.panelOpen);
-    if (!open) return null;
-    open.close();
-    return open._elementRef.nativeElement;
+    return closeSelect(this.selects().find((select) => select.panelOpen));
   }
   private readonly injector = inject(Injector);
 

@@ -24,6 +24,7 @@ import {
   methodSaveErrorMessage,
 } from '../../core/error-messages';
 import { methodsAz } from '../../core/format';
+import { closeSelect } from '../../core/close-select';
 import { BrewMethod } from '../../core/models';
 import { MethodStore } from '../../methods/method.store';
 
@@ -116,10 +117,7 @@ export class MethodSelect implements ControlValueAccessor {
 
   // R66: closes an open list and returns the element that opened it, or null when none is open
   closePopups(): HTMLElement | null {
-    const select = this.matSelect();
-    if (!select?.panelOpen) return null;
-    select.close();
-    return select._elementRef.nativeElement;
+    return closeSelect(this.matSelect());
   }
 
   protected readonly manageValue = MANAGE_VALUE;

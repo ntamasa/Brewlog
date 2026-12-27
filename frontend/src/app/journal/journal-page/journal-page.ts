@@ -392,14 +392,18 @@ export class JournalPage implements OnInit {
       return;
     }
     if (target?.kind === 'edit' || target?.kind === 'delete') {
-      const card = this.cards().find((c) => c.brew().id === target.brewId);
-      if (card !== undefined) {
-        if (target.via === 'menu') card.focusMenu();
-        else card.focusName();
-        return;
-      }
+      this.focusCard(target.brewId, target.via);
+      return;
     }
     this.heading().nativeElement.focus();
+  }
+
+  // the brew's card, its ⋮ or its name, or the heading when the card is gone (R53, R55, R66)
+  private focusCard(brewId: number, via: 'menu' | 'detail'): void {
+    const card = this.cards().find((c) => c.brew().id === brewId);
+    if (!card) this.heading().nativeElement.focus();
+    else if (via === 'menu') card.focusMenu();
+    else card.focusName();
   }
 
   // after a move, the header or FAB button of the new width stands in for the one that opened the form
@@ -410,8 +414,10 @@ export class JournalPage implements OnInit {
     return this.viewport.isPhone() ? fab : addBrew;
   }
 
-  protected openDetail(brew: Brew, restoreFocus = true): void {
-    if (restoreFocus) this.detailMoved = false;
+  protected openDetail(brew: Brew, rehost = false): void {
+    if (!rehost) this.detailMoved = false;
+    // a moved detail gets no initial focus and no focus return: rehost() puts the focus back
+    const moved = rehost ? ({ autoFocus: false, restoreFocus: false } as const) : {};
     const ref = this.sheetOrDialog.open<BrewDetailDialog, BrewDetailResult | undefined>(
       BrewDetailDialog,
       {
@@ -420,9 +426,8 @@ export class JournalPage implements OnInit {
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-        autoFocus: restoreFocus ? '[cdkFocusInitial]' : false,
-        restoreFocus,
         panelClass: 'brew-detail-panel',
+        ...moved,
       },
     );
     this.detail = { ref, brew };
@@ -435,14 +440,7 @@ export class JournalPage implements OnInit {
         this.openDelete(brew, 'detail');
       } else if (this.detailMoved && !this.destroyed) {
         // the card's name, or the heading when a search has taken the card away
-        afterNextRender(
-          () => {
-            const card = this.cards().find((c) => c.brew().id === brew.id);
-            if (card) card.focusName();
-            else this.heading().nativeElement.focus();
-          },
-          { injector: this.injector },
-        );
+        afterNextRender(() => this.focusCard(brew.id, 'detail'), { injector: this.injector });
       }
     });
   }
@@ -580,7 +578,7 @@ export class JournalPage implements OnInit {
       const restore = this.scrollPlaces.take(old);
       this.detail = null; // no longer current: its afterClosed does nothing
       ref.close();
-      this.openDetail(brew, false);
+      this.openDetail(brew, true);
       this.detailMoved = true;
       // the old detail is still in the DOM while it closes, so the new one is reached through its host
       const host = this.detail!.ref.componentInstance.host;
