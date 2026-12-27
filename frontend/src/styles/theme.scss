@@ -374,6 +374,23 @@ html {
 .mat-mdc-form-field .mat-mdc-form-field-error {
   margin-top: var(--spacing-xs);
 }
+/* no field has a second hint at the end of the row, so the hint gets the whole row */
+.mat-mdc-form-field .mat-mdc-form-field-hint-spacer {
+  display: none;
+}
+/* the hint fills the field, like the design's .field-help, and is not only as wide as its text */
+.mat-mdc-form-field .mat-mdc-form-field-hint {
+  flex: 1 1 auto;
+}
+/* the Search icon: 14 px from the edge, 20 px wide, 8 px before the text */
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix {
+  padding: 0;
+}
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix > .mat-icon {
+  width: 20px;
+  height: 20px;
+  padding: 0 var(--spacing-sm) 0 14px;
+}
 .mat-mdc-form-field .mat-mdc-select-arrow-wrapper {
   display: none;
 }
