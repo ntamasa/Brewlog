@@ -5176,7 +5176,11 @@
         "design/screenshots/brew-detail.default.desktop.png",
         "design/screenshots/brew-detail.default.mobile.png",
         "design/screenshots/methods.default.desktop.png",
-        "design/screenshots/methods.default.mobile.png"
+        "design/screenshots/methods.default.mobile.png",
+        "design/screenshots/brews.card-menu.desktop.png",
+        "design/screenshots/brews.card-menu.mobile.png",
+        "design/screenshots/brew-delete.default.desktop.png",
+        "design/screenshots/brew-delete.default.mobile.png"
       ]
     },
     {
@@ -5369,7 +5373,8 @@
       ],
       "blockedBy": [
         "S31.10"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.12",
@@ -5384,6 +5389,37 @@
       ],
       "blockedBy": [
         "S31.11"
+      ],
+      "done": true
+    },
+    {
+      "id": "S31.13",
+      "type": "subtask",
+      "key": "BREW-280",
+      "parent": "S31",
+      "summary": "Fix: the design's backdrop behind dialogs, its shadow under dialogs and the card menu",
+      "description": [
+        {
+          "file": "tickets/S31.13.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.12"
+      ]
+    },
+    {
+      "id": "S31.14",
+      "type": "subtask",
+      "key": "BREW-281",
+      "parent": "S31",
+      "summary": "Fix: the Brew method field stays 44 px, and 4 px under the labels of \"Filter & sort\"",
+      "description": [
+        {
+          "file": "tickets/S31.14.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.13"
       ]
     },
     {
@@ -5881,7 +5917,8 @@
       ],
       "blockedBy": [
         "S28.11"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S28.13",
@@ -5903,7 +5940,8 @@
       ],
       "blockedBy": [
         "S28.12"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S28.14",
