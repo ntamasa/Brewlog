@@ -1,6 +1,12 @@
 import { convertToParamMap } from '@angular/router';
 import { BrewMethod, DEFAULT_QUERY } from '../core/models';
-import { isFiltered, queryFromParams, queryToParams, sanitizeQuery } from './journal-query';
+import {
+  isFiltered,
+  noneToNull,
+  queryFromParams,
+  queryToParams,
+  sanitizeQuery,
+} from './journal-query';
 
 function method(id: number): BrewMethod {
   return {
@@ -166,5 +172,17 @@ describe('queryToParams', () => {
 
   it('omits the sort param for Newest first', () => {
     expect(queryToParams({ ...DEFAULT_QUERY, sort: 'NEWEST' })).toEqual({});
+  });
+});
+
+describe('noneToNull', () => {
+  it('turns the no-filter value "" into null', () => {
+    expect(noneToNull('')).toBeNull();
+  });
+
+  it('keeps every other value as it is, including 0, 4 and DARK', () => {
+    expect(noneToNull(4)).toBe(4);
+    expect(noneToNull(0)).toBe(0);
+    expect(noneToNull('DARK')).toBe('DARK');
   });
 });
