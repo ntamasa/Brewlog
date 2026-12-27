@@ -93,7 +93,7 @@ export function sanitizeQuery(query: BrewQuery, methods: BrewMethod[]): ParsedQu
 
 // the "All" and "Any" options have the value '', which means no filter
 export function noneToNull<T>(value: T | ''): T | null {
-  throw new Error(`BREW-303: not implemented: noneToNull(${JSON.stringify(value)})`);
+  return value === '' ? null : value;
 }
 
 export function queryToParams(query: BrewQuery): Params {

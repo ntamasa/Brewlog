@@ -34,9 +34,16 @@ export const ROAST_LABELS: Record<Roast, string> = {
   DARK: 'Dark',
 };
 
-export const ROAST_OPTIONS: readonly { value: Roast; label: string }[] = [];
+export const ROAST_OPTIONS: readonly { value: Roast; label: string }[] = (
+  ['LIGHT', 'MEDIUM', 'DARK'] as const
+).map((value) => ({ value, label: ROAST_LABELS[value] }));
 
-export const SORT_OPTIONS: readonly { value: SortKey; label: string }[] = [];
+export const SORT_OPTIONS: readonly { value: SortKey; label: string }[] = [
+  { value: 'NEWEST', label: 'Newest first' },
+  { value: 'OLDEST', label: 'Oldest first' },
+  { value: 'HIGHEST', label: 'Highest rated' },
+  { value: 'LOWEST', label: 'Lowest rated' },
+];
 
 export function minRatingLegend(minRating: number | null): string {
   if (minRating === null) {

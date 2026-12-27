@@ -69,9 +69,9 @@
           (selectionChange)="pickRoast($event.value)"
         >
           <mat-option value="">All roasts</mat-option>
-          <mat-option value="LIGHT">Light</mat-option>
-          <mat-option value="MEDIUM">Medium</mat-option>
-          <mat-option value="DARK">Dark</mat-option>
+          @for (option of roastOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
         </mat-select>
         <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
       </mat-form-field>
@@ -103,10 +103,9 @@
           [value]="query().sort"
           (selectionChange)="sort.emit($event.value)"
         >
-          <mat-option value="NEWEST">Newest first</mat-option>
-          <mat-option value="OLDEST">Oldest first</mat-option>
-          <mat-option value="HIGHEST">Highest rated</mat-option>
-          <mat-option value="LOWEST">Lowest rated</mat-option>
+          @for (option of sortOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
         </mat-select>
         <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
       </mat-form-field>

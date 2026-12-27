@@ -6,11 +6,18 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { brewCount, methodsAz, minRatingLegend } from '../../core/format';
+import {
+  brewCount,
+  methodsAz,
+  minRatingLegend,
+  ROAST_OPTIONS,
+  SORT_OPTIONS,
+} from '../../core/format';
 import { Roast, SortKey } from '../../core/models';
 import { BeanRating } from '../../shared/bean-rating/bean-rating';
 import { MethodStore } from '../../methods/method.store';
 import { JournalStore } from '../journal.store';
+import { noneToNull } from '../journal-query';
 
 // the bean picker's radios, from 1 bean ("Any rating") to 5 beans
 const BEAN_LABELS = [
@@ -41,17 +48,18 @@ export class FiltersSheet {
   private readonly sheet = inject(MatBottomSheetRef);
 
   protected readonly sortedMethods = computed(() => methodsAz(this.methodStore.methods()));
+  protected readonly roastOptions = ROAST_OPTIONS;
+  protected readonly sortOptions = SORT_OPTIONS;
   protected readonly beanLabels = BEAN_LABELS;
   protected readonly brewCount = brewCount;
   protected readonly minRatingLegend = minRatingLegend;
 
-  // the "All" option has the value '', which means no filter (null)
   protected pickMethod(value: number | ''): void {
-    this.store.setFilter({ methodId: value === '' ? null : value });
+    this.store.setFilter({ methodId: noneToNull(value) });
   }
 
   protected pickRoast(value: Roast | ''): void {
-    this.store.setFilter({ roast: value === '' ? null : value });
+    this.store.setFilter({ roast: noneToNull(value) });
   }
 
   // a minimum of 1 bean is no filter
