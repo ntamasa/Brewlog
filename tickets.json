@@ -5181,7 +5181,8 @@
         "design/screenshots/brews.card-menu.mobile.png",
         "design/screenshots/brew-delete.default.desktop.png",
         "design/screenshots/brew-delete.default.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S22.3",
@@ -5437,7 +5438,8 @@
       ],
       "blockedBy": [
         "S31.14"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.16",
@@ -5452,7 +5454,8 @@
       ],
       "blockedBy": [
         "S31.15"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S31.17",
@@ -5467,7 +5470,8 @@
       ],
       "blockedBy": [
         "S31.16"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S23",
@@ -6019,6 +6023,37 @@
       ],
       "blockedBy": [
         "S28.14"
+      ],
+      "done": true
+    },
+    {
+      "id": "S28.16",
+      "type": "subtask",
+      "key": "BREW-285",
+      "parent": "S28",
+      "summary": "Fix: a brew detail moved into the dialog keeps its 48 px padding",
+      "description": [
+        {
+          "file": "tickets/S28.16.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.15"
+      ]
+    },
+    {
+      "id": "S28.17",
+      "type": "subtask",
+      "key": "BREW-286",
+      "parent": "S28",
+      "summary": "Fix: the journal stays still behind the form drawer when it is the first overlay",
+      "description": [
+        {
+          "file": "tickets/S28.17.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.16"
       ]
     },
     {
