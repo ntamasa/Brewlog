@@ -2,11 +2,13 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  ensureLongNameMethod,
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
   expectOneLine,
   expectStacked,
+  LONG_NAME,
   uniqueName,
   waitForSheetSettled,
 } from "./support";
@@ -23,6 +25,18 @@ function addBrewTriggers(page: Page): { header: Locator; fab: Locator } {
 
 function isPhone(testName: string): boolean {
   return testName === "phone";
+}
+
+// the element's box; fails the test when it has none (not rendered, or hidden)
+async function boxOf(locator: Locator): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element has no box");
+  return box;
 }
 
 // the form is in a bottom sheet below 768 px and in the drawer from 768 px
@@ -551,6 +565,69 @@ test.describe("brew form", () => {
         .toBe(true);
       await expectOneLine(hint);
     }
+  });
+
+  test("keeps the Brew method field 44 px high once a method is picked", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const form = await openFormFromJournal(page, phone);
+    const field = form.locator(
+      '[data-field="method"] .mat-mdc-text-field-wrapper',
+    );
+    const roast = form.locator('[data-field="roast"]');
+    const selectPanel = page.locator(".mat-mdc-select-panel");
+    const distanceToRoast = async () =>
+      (await boxOf(roast)).y - (await boxOf(field)).y;
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+      .toBe(true);
+    const before = await distanceToRoast();
+
+    await form.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Pour Over", exact: true }).click();
+    await expect(selectPanel).toBeHidden();
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+      .toBe(true);
+    await expect
+      .poll(async () => Math.abs((await distanceToRoast()) - before) <= 1)
+      .toBe(true);
+    const fieldBox = await boxOf(field);
+    const fieldMiddle = fieldBox.y + fieldBox.height / 2;
+    for (const selector of [
+      '[data-field="method"] .method-value mat-icon',
+      '[data-field="method"] .method-value > span',
+    ]) {
+      await expect
+        .poll(async () => {
+          const box = await boxOf(form.locator(selector));
+          return Math.abs(box.y + box.height / 2 - fieldMiddle) <= 1;
+        })
+        .toBe(true);
+    }
+  });
+
+  test("keeps the Brew method field 44 px high with a long method name", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    await ensureLongNameMethod(page);
+    const form = await openFormFromJournal(page, phone);
+    const field = form.locator(
+      '[data-field="method"] .mat-mdc-text-field-wrapper',
+    );
+    const selectPanel = page.locator(".mat-mdc-select-panel");
+
+    await form.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: LONG_NAME, exact: true }).click();
+    await expect(selectPanel).toBeHidden();
+
+    await expect
+      .poll(async () => Math.abs((await boxOf(field)).height - 44) <= 1)
+      .toBe(true);
   });
 
   test("shows the busy Saving button with its spinner, keeps the disabled fields in their normal look and blocks Cancel and Close without saving", async ({

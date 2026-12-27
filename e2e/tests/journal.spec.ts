@@ -2022,6 +2022,28 @@ test.describe("journal filter sheet on phone", () => {
       })
       .toBeLessThanOrEqual(1);
   });
+
+  test("leaves 4 px under every label of Filter & sort", async ({
+    page,
+  }, testInfo) => {
+    const sheet =
+      testInfo.project.name === "phone"
+        ? await openFilterSheetAt(page, 390, 844, uniqueName("Gap 390"))
+        : await openFilterSheetAt(page, 1024, 768, uniqueName("Gap 1024"));
+
+    const gaps = () =>
+      sheet.locator(".sheet-body > .field").evaluateAll((fields) =>
+        fields.map((field) => {
+          const label = field.querySelector(".field-label")!;
+          const control = label.nextElementSibling!;
+          return Math.round(
+            control.getBoundingClientRect().top -
+              label.getBoundingClientRect().bottom,
+          );
+        }),
+      );
+    await expect.poll(gaps).toEqual([4, 4, 4, 4]);
+  });
 });
 
 test.describe("journal brew detail", () => {
