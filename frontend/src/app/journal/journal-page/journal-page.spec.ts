@@ -3330,7 +3330,9 @@ describe('JournalPage: the methods dialog hosted in an overlay (R35, R40, R47, R
     const sent = closeRequests();
     expect(sent.methods).toHaveLength(2);
     expect(sent.brews).toHaveLength(1);
-    for (const request of sent.methods) request.flush([...HOSTED_LIST, HOSTED_MOKA]);
+    for (const request of sent.methods) {
+      if (!request.cancelled) request.flush([...HOSTED_LIST, HOSTED_MOKA]);
+    }
     sent.brews[0].flush(threeBrews());
 
     await vi.waitFor(() => expect(old.isConnected).toBe(false));
