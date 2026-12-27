@@ -741,6 +741,113 @@ test.describe("journal overlay look", () => {
     await expectFloatShadow(page.getByRole("menu"));
     await expectBackdrop(page, "rgba(0, 0, 0, 0)");
   });
+
+  test("gives the card's menu the design's size, border, padding and type", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`O ${testInfo.project.name} Menu Size`);
+    await createBrew(page, name);
+
+    const widths = testInfo.project.name === "phone" ? [null] : [1440, 768];
+    for (const width of widths) {
+      if (width !== null) await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+      await page.getByRole("button", { name: `Actions for ${name}` }).click();
+
+      const panel = page.getByRole("menu");
+      await expect(panel).toBeVisible();
+      const items = {
+        edit: page.getByRole("menuitem", { name: "Edit brew" }),
+        delete: page.getByRole("menuitem", { name: "Delete brew" }),
+      };
+
+      // the menu grows when it opens: read every box of it in one poll
+      const measure = async () => {
+        const round = (n: number) => Math.round(n);
+        const box = await boxOf(panel);
+        const result: Record<string, number> = {
+          panelWidth: round(box.width),
+          panelHeight: round(box.height),
+        };
+        for (const key of ["edit", "delete"] as const) {
+          const item = await boxOf(items[key]);
+          const icon = await boxOf(items[key].locator("mat-icon svg"));
+          const text = await boxOf(
+            items[key].locator(".mat-mdc-menu-item-text"),
+          );
+          result[`${key}Height`] = round(item.height);
+          result[`${key}Width`] = round(item.width);
+          result[`${key}LeftGap`] = round(item.x - box.x);
+          result[`${key}IconWidth`] = round(icon.width);
+          result[`${key}IconHeight`] = round(icon.height);
+          result[`${key}IconLeftGap`] = round(icon.x - item.x);
+          result[`${key}IconCentreGap`] = round(
+            icon.y + icon.height / 2 - (item.y + item.height / 2),
+          );
+          result[`${key}TextGap`] = round(text.x - (icon.x + icon.width));
+        }
+        return result;
+      };
+      await expect.poll(measure).toEqual({
+        panelWidth: 168,
+        panelHeight: 90,
+        editHeight: 40,
+        editWidth: 158,
+        editLeftGap: 5,
+        editIconWidth: 16,
+        editIconHeight: 16,
+        editIconLeftGap: 16,
+        editIconCentreGap: 0,
+        editTextGap: 8,
+        deleteHeight: 40,
+        deleteWidth: 158,
+        deleteLeftGap: 5,
+        deleteIconWidth: 16,
+        deleteIconHeight: 16,
+        deleteIconLeftGap: 16,
+        deleteIconCentreGap: 0,
+        deleteTextGap: 8,
+      });
+
+      for (const side of ["top", "right", "bottom", "left"]) {
+        await expect(panel).toHaveCSS(`border-${side}-width`, "1px");
+        await expect(panel.locator(".mat-mdc-menu-content")).toHaveCSS(
+          `padding-${side}`,
+          "4px",
+        );
+      }
+      await expect(panel).toHaveCSS("border-top-style", "solid");
+      await expect(panel).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
+      await expect(panel).toHaveCSS("border-top-left-radius", "2px");
+
+      for (const key of ["edit", "delete"] as const) {
+        const item = items[key];
+        await expect(item).toHaveCSS("padding-left", "16px");
+        await expect(item).toHaveCSS("padding-right", "16px");
+        await expect(item).toHaveCSS("border-top-left-radius", "2px");
+        await expectBodyType(
+          item.locator(".mat-mdc-menu-item-text"),
+          "14px",
+          "22.4px",
+        );
+      }
+
+      await expect(items.edit.locator("mat-icon")).toHaveCSS(
+        "color",
+        "rgb(43, 29, 22)",
+      );
+      // "Delete brew" keeps the error colour
+      await expect(items.delete.locator("mat-icon")).toHaveCSS(
+        "color",
+        "rgb(163, 48, 42)",
+      );
+      await expect(
+        items.delete.locator(".mat-mdc-menu-item-text span"),
+      ).toHaveCSS("color", "rgb(163, 48, 42)");
+
+      await page.keyboard.press("Escape");
+    }
+  });
 });
 
 test.describe("journal sort", () => {
