@@ -6693,7 +6693,8 @@
         }
       ],
       "blockedBy": [],
-      "key": "BREW-298"
+      "key": "BREW-298",
+      "done": true
     },
     {
       "id": "S34.2",
@@ -6708,7 +6709,8 @@
       "blockedBy": [
         "S34.1"
       ],
-      "key": "BREW-299"
+      "key": "BREW-299",
+      "done": true
     },
     {
       "id": "S34.3",
@@ -6723,7 +6725,8 @@
       "blockedBy": [
         "S34.2"
       ],
-      "key": "BREW-300"
+      "key": "BREW-300",
+      "done": true
     },
     {
       "id": "S35",
