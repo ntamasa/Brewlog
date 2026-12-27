@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteAllBrews } from "../cleanup";
 import {
+  boxOf,
   createMethodWithBrews,
   methodsContainer,
   openMethodsDialog,
@@ -357,6 +358,135 @@ test.describe("overlays follow the screen width", () => {
       await settledContainer(page, "app-brew-form");
       await expectPlace(notes, grown.top / grown.max);
       await expect(notes).toBeFocused();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form keeps the place it has after a field error was added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const origin = page.locator("#origin");
+      await origin.fill("");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.locator("app-brew-form .banner-error")).toBeFocused();
+      await origin.fill("Kenya");
+      await expect(page.locator("app-brew-form mat-error")).toHaveCount(0);
+      await expect(page.locator("app-brew-form .banner-error")).toBeVisible();
+      await scrollTo(body, 0.5);
+      await expect(origin).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(body);
+      await origin.fill("");
+      await expect(page.locator("app-brew-form mat-error")).toHaveText(
+        "Enter where the beans are from",
+      );
+      await page.getByRole("button", { name: "Close without saving" }).focus();
+      await expect
+        .poll(async () => (await readPlace(body)).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(body);
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(body, grown.top / grown.max);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps its place after a method was added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 600 });
+    const name = uniqueName("Row");
+    const input = page.locator("app-methods-dialog #new-m");
+    try {
+      await openMethodsDialog(page);
+      await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await input.fill(name);
+      const scroller = methodsScroller(page, true);
+      const ratio = await scroller.evaluate((el) => {
+        const box = el.querySelector("#new-m")!.getBoundingClientRect();
+        const top =
+          box.top - el.getBoundingClientRect().top + el.scrollTop - 24;
+        return Math.min(1, top / (el.scrollHeight - el.clientHeight));
+      });
+      await scrollTo(scroller, ratio);
+      await expect(input).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(scroller);
+      expect(before.top).toBeGreaterThan(0);
+      await input.press("Enter");
+      await expect(
+        page.locator("app-methods-dialog li.m-row", { hasText: name }),
+      ).toBeVisible();
+      await expect(input).toBeFocused();
+      await input.blur();
+      await expect
+        .poll(async () => (await readPlace(methodsScroller(page, true))).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(methodsScroller(page, true));
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), grown.top / grown.max);
+    } finally {
+      const listed = await page.request.get("/api/methods");
+      expect(listed.status()).toBe(200);
+      const methods = (await listed.json()) as { id: number; name: string }[];
+      for (const added of methods.filter((m) => m.name === name)) {
+        await removeWithBrews(page, { id: added.id, brewIds: [] });
+      }
+    }
+  });
+
+  test("Tasting notes keep the place they have after their handle was dragged", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(notes, 0.2);
+      await notes.click({ position: { x: 10, y: 84 } });
+      await expect(notes).toBeFocused();
+      await expect(notes).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(notes);
+      const box = await boxOf(notes);
+      const form = await boxOf(body);
+      const start = { x: box.x + box.width - 4, y: box.y + box.height - 4 };
+      const end = { x: form.x + form.width - 24, y: start.y + 100 };
+      const onBody = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.matches(".body"),
+        end,
+      );
+      expect(onBody).toBe(true);
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 5 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await readPlace(notes)).max)
+        .toBeLessThan(before.max);
+      const dragged = await readPlace(notes);
+      expect(Math.abs(dragged.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, dragged.top / dragged.max);
     } finally {
       await removeWithBrews(page, method);
     }
