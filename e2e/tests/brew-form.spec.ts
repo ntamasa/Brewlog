@@ -765,6 +765,36 @@ test.describe("brew form", () => {
     await expect(next).toHaveCSS("opacity", "1");
     await expect(next).toHaveCSS("color", grey);
   });
+  test("the form's title and labels are on-surface", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const drawer = await openFormFromJournal(page, phone);
+    await drawer.getByRole("combobox").click();
+    await page
+      .getByRole("option", { name: "Add new method…", exact: true })
+      .click();
+
+    const espresso = "rgb(43, 29, 22)";
+    await expect(drawer.getByRole("heading", { name: "Log a brew" })).toHaveCSS(
+      "color",
+      espresso,
+    );
+    await expect(
+      drawer.locator(".field-label", { hasText: "New method name" }),
+    ).toHaveCSS("color", espresso);
+    const labels = drawer.locator(".field-label");
+    for (const label of await labels.all())
+      await expect(label).toHaveCSS("color", espresso);
+    await expect(drawer.getByText("Not rated", { exact: true })).toHaveCSS(
+      "color",
+      espresso,
+    );
+    await expect(
+      drawer.getByText("Everything is required except tasting notes."),
+    ).toHaveCSS("color", "rgb(107, 90, 78)");
+  });
+
   test("gives the phone form sheet the design's backdrop and shadow, named Log a brew", async ({
     page,
   }, testInfo) => {
