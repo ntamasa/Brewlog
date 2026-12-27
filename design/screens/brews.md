@@ -45,7 +45,8 @@
 | saved | Right after create/edit | Toast "“Kenyan Morning” saved to your journal" (4s); that card gets `brew-card-highlight` (terracotta-soft fill + terracotta border), fading back over ~1.2s |
 | delete-gone | A delete answered 404 (brew already deleted elsewhere) | Delete dialog closed; toast "This brew no longer exists" (alert icon, 4 s); list reloaded on the same page (or previous if empty); focus on the heading "Your brews" |
 | empty | No brews at all | Toolbar hidden; dashed `panel` with cup art in a circle, "Your journal is waiting", short line, `button-primary` "+ Log your first brew"; count "No brews yet" |
-| no-results | Filters/search match nothing | Toolbar + chips (incl. search chip "“panama natural”"); panel with search art, "No brews match", explanation naming the search, `button-secondary` "Clear search and filters"; count "0 of 41 brews" |
+| no-results | Filters/search match nothing | Toolbar + chips (incl. search chip "“panama natural”"); panel with search art, "No brews match", the text "Nothing in your journal matches “panama natural” with these filters. Try a different name or loosen a filter.", `button-secondary` "Clear search and filters"; count "0 of 41 brews" |
+| no-results-filters | Only filters active (no search) and nothing matches, e.g. Roast "Dark" | Like no-results, without the search chip; the text reads "Nothing in your journal matches these filters. Try loosening or removing one." |
 | loading | First load / page change | 6 skeleton cards with shimmer (none under reduced motion); count is a skeleton bar; `aria-busy` |
 | long-name | A brew with 100-character name, bean and origin and a 50-character method name, all without spaces | Card method label, name and "Bean · Origin" break inside the word, each at most 2 lines ending in "…" (⋮ stays at the top right); no tooltip, full text stays in the DOM; the card keeps its grid column width (1 column at 390 px, 3 at 1440 px) and the page never scrolls sideways |
 | error | List request failed | Panel with alert art (error color), "We couldn’t load your brews", "The Brewlog server didn’t respond. Check that the backend is running, then try again. Your entries are safe.", `button-primary` "Try again" (refresh icon); `role="alert"` |
@@ -62,6 +63,14 @@
 - "Manage methods" → methods dialog.
 - After save → saved state. After delete → toast "Brew deleted", the list reloads on the same page (or previous page if it became empty).
 - Error "Try again" → loading → default/error.
+- When the methods list is loaded again and the method the journal is filtered by is no longer in it (deleted here or in another tab): the Method filter goes back to "All methods" and its chip disappears; search, roast, min rating and sort stay; page 1 loads; no extra message.
+- Focus, at every width:
+  - After paging (‹, › or a page number), once the new page has loaded: the first card's brew name, or the heading "Your brews" when no card shows.
+  - After a chip's ×, at once: the × of the chip that takes its place, else the × of the one before, else the heading.
+  - After "Clear all" in the chip row and "Clear search and filters", at once: the heading.
+  - After a successful "Try again", once the list has loaded: the heading.
+  - When the load fails after paging or after "Try again": "Try again".
+  - While the list loads, focus the user has moved elsewhere stays there.
 
 ## Design decisions
 - Long names on cards (method label, brew name, bean and origin) wrap and clamp to 2 lines, no tooltip; the detail shows them in full (from grilling).
@@ -77,5 +86,7 @@
 - "Add brew" in the header on desktop, FAB on phone.
 - Success feedback: bottom-center toast (phone: top-center) + temporary card highlight.
 - Phone toast at the top at every phone screen: at the bottom it covered a sheet's buttons ("Done", or "Add to journal" right after it); at the top it only covers the app header for 4s (from grilling).
+- Filters-only no-results has its own text, since there is no search to name (review of PR #35, from grilling).
+- Focus never drops to the page body after paging, removing filters or retrying; a method filter whose method is gone resets silently (review of PR #35, from grilling).
 - List states: default, empty, no-results, loading (skeleton), error (retry).
 - Dates in English "12 Oct 2026" format.

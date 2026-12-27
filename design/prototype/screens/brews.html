@@ -77,14 +77,14 @@
       <span data-states="default card-menu saved delete-gone long-name">41 brews</span>
       <span data-states="many-pages">240 brews</span>
       <span data-states="filtered filters-sheet filters-sheet-any">3 of 41 brews</span>
-      <span data-states="no-results">0 of 41 brews</span>
+      <span data-states="no-results no-results-filters">0 of 41 brews</span>
       <span data-states="empty">No brews yet</span>
       <span data-states="loading" class="skeleton" style="display:inline-block;width:72px;height:12px"></span>
     </p>
   </div>
 
   <!-- Desktop toolbar -->
-  <div class="toolbar" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages long-name">
+  <div class="toolbar" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages long-name no-results-filters">
     <div class="field">
       <label class="field-label" for="q">Search</label>
       <div class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="q" type="search" placeholder="Search brew names"></div>
@@ -108,13 +108,13 @@
   </div>
 
   <!-- Phone and tablet toolbar (below 1120px) -->
-  <div class="toolbar-mobile" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages long-name">
+  <div class="toolbar-mobile" role="search" data-states="default card-menu saved delete-gone filtered filters-sheet no-results loading error filters-sheet-any many-pages long-name no-results-filters">
     <div class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input class="input" id="q-m" type="search" placeholder="Search brew names" aria-label="Search brew names"></div>
-    <a class="btn btn-secondary" href="?state=filters-sheet" style="padding: 0 var(--spacing-md)"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"/></svg>Filters<span class="badge" data-states="filtered filters-sheet filters-sheet-any">3</span><span class="badge" data-states="no-results">4</span></a>
+    <a class="btn btn-secondary" href="?state=filters-sheet" style="padding: 0 var(--spacing-md)"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"/></svg>Filters<span class="badge" data-states="filtered filters-sheet filters-sheet-any">3</span><span class="badge" data-states="no-results">4</span><span class="badge" data-states="no-results-filters">3</span></a>
   </div>
 
   <!-- Active filters -->
-  <div class="chips chips-row" aria-label="Active filters" data-states="filtered filters-sheet no-results filters-sheet-any">
+  <div class="chips chips-row" aria-label="Active filters" data-states="filtered filters-sheet no-results filters-sheet-any no-results-filters">
     <span class="chip" data-states="no-results">“panama natural”<button aria-label="Clear search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></span>
     <span class="chip">Pour Over<button aria-label="Remove method filter Pour Over"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></span>
     <span class="chip">Light roast<button aria-label="Remove roast filter Light"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></span>
@@ -398,10 +398,11 @@
   </section>
 
   <!-- No results -->
-  <section class="panel" data-states="no-results">
+  <section class="panel" data-states="no-results no-results-filters">
     <div class="art" aria-hidden="true"><svg class="icon"><use href="#i-search"/></svg></div>
     <h2 class="t-headline-md">No brews match</h2>
-    <p class="muted">Nothing in your journal matches “panama natural” with these filters. Try a different name or loosen a filter.</p>
+    <p class="muted" data-states="no-results">Nothing in your journal matches “panama natural” with these filters. Try a different name or loosen a filter.</p>
+    <p class="muted" data-states="no-results-filters">Nothing in your journal matches these filters. Try loosening or removing one.</p>
     <button class="btn btn-secondary">Clear search and filters</button>
   </section>
 
@@ -446,7 +447,7 @@
   </div>
 </main>
 
-<a class="fab mobile-only" href="brew-form.html?state=create" aria-label="Add brew" data-states="default card-menu saved delete-gone filtered no-results many-pages long-name"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
+<a class="fab mobile-only" href="brew-form.html?state=create" aria-label="Add brew" data-states="default card-menu saved delete-gone filtered no-results many-pages long-name no-results-filters"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></a>
 
 <!-- Toast -->
 <div class="toast float-shadow" role="status" data-states="saved"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>“Kenyan Morning” saved to your journal</div>
@@ -496,7 +497,7 @@
     document.querySelectorAll('[data-states]').forEach(function (el) {
       el.hidden = el.getAttribute('data-states').split(' ').indexOf(state) === -1;
     });
-    if (['filtered', 'filters-sheet', 'filters-sheet-any', 'no-results'].indexOf(state) > -1) {
+    if (['filtered', 'filters-sheet', 'filters-sheet-any', 'no-results', 'no-results-filters'].indexOf(state) > -1) {
       document.getElementById('f-method').value = 'Pour Over';
       document.getElementById('s-method').value = 'Pour Over';
       document.getElementById('f-roast').value = 'Light';

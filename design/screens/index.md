@@ -3,7 +3,7 @@
 | Screen | Purpose | States |
 |---|---|---|
 | [landing](landing.md) | Explains Brewlog and leads into the journal | default |
-| [brews](brews.md) | All brews as cards, with search, filters, sort and pagination | default, many-pages, filtered, filters-sheet, filters-sheet-any, card-menu, saved, delete-gone, empty, no-results, loading, error, long-name |
+| [brews](brews.md) | All brews as cards, with search, filters, sort and pagination | default, many-pages, filtered, filters-sheet, filters-sheet-any, card-menu, saved, delete-gone, empty, no-results, no-results-filters, loading, error, long-name |
 | [brew-form](brew-form.md) | Add or edit a brew (drawer on desktop, bottom sheet on phones), incl. inline "add method" | create, edit, method-open, add-method, add-method-saving, validation-error, one-error, duplicate-name, server-error, saving, field-limits, method-gone, brew-gone, discard |
 | [brew-detail](brew-detail.md) | One brew with full tasting notes, Edit and Delete | default, no-notes, long-name |
 | [brew-delete](brew-delete.md) | Confirm the permanent deletion of a brew | default, deleting, error |
@@ -24,7 +24,7 @@ Prototype support files: `prototype/components.css` (component styles built only
 - brew-form → method-open → "Add new method…" → add-method → Add → brew-form with the new method selected.
 - brew-form → method-open → "Manage methods…" → methods → Done → back to brew-form.
 - brews (phone, tablet) → filters-sheet: "Filters" button → "Show n brews" → brews (filtered).
-- brews (filtered / no-results) → brews (default): "Clear all" chip action or "Clear search and filters".
+- brews (filtered / no-results / no-results-filters) → brews (default): "Clear all" chip action or "Clear search and filters".
 - brew-form (edit) → brew-gone on Save when the brew was deleted elsewhere → "Save as new brew" → brews (saved), or "Close" → brews.
 - brew-form → method-gone on Save when the chosen method was deleted elsewhere → choose another method → Save.
 - brew-delete → "Delete brew" when the brew was already deleted → brews (delete-gone: dialog closed, toast, list refreshed).
