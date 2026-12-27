@@ -222,10 +222,27 @@
 <footer class="foot">
   @if (confirmingDiscard()) {
     <p #discardText class="discard-text" tabindex="-1">Discard changes?</p>
-    <button matButton="outlined" type="button" class="btn-secondary" (click)="keepEditing()">
+    <button
+      matButton="outlined"
+      type="button"
+      class="btn-secondary"
+      [disabled]="saving() || quickAddPending()"
+      disabledInteractive
+      [tabIndex]="saving() || quickAddPending() ? -1 : 0"
+      (click)="keepEditing()"
+    >
       Keep editing
     </button>
-    <button matButton="filled" type="button" (click)="discard()">Discard</button>
+    <button
+      matButton="filled"
+      type="button"
+      [disabled]="saving() || quickAddPending()"
+      disabledInteractive
+      [tabIndex]="saving() || quickAddPending() ? -1 : 0"
+      (click)="discard()"
+    >
+      Discard
+    </button>
   } @else if (brewGone()) {
     <button
       matButton="outlined"
