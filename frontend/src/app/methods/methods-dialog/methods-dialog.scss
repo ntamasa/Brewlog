@@ -198,6 +198,9 @@ h2[tabindex='-1']:focus-visible {
   margin-top: var(--spacing-lg);
   padding: var(--spacing-md);
   background: var(--color-error-soft);
+  border-left: 2px solid var(--color-error);
+  border-radius: var(--radius-sm);
+  color: var(--color-error);
   font-size: var(--text-body-sm);
 }
 
