@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, afterEveryRender, inject } from '@angular/core';
 import { PHONE_QUERY } from './viewport';
 
 // the nearest ancestor below <body> that scrolls
@@ -24,23 +24,33 @@ function isHidden(el: Element): boolean {
 @Injectable()
 export class ScrollPlaces {
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly ratios = new WeakMap<Element, number>();
-  private readonly placed = new WeakMap<Element, number>();
+  private readonly places = new Map<Element, { top: number; max: number; ratio: number }>();
   private phone = this.breakpoints.isMatched(PHONE_QUERY);
   private focusHidden = false;
   private hiddenAtCrossing = false;
 
   constructor() {
-    const onScroll = (event: Event) => this.record(event.target);
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element) this.note(event.target);
+    };
     const onFocusIn = () => {
       this.focusHidden = false;
     };
+    const onChange = () => this.noteAll();
     // scroll events don't bubble, so the listener captures them
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     document.addEventListener('focusin', onFocusIn);
+    // a size change that leaves scrollTop valid sends no scroll event
+    window.addEventListener('resize', onChange);
+    document.addEventListener('input', onChange);
+    document.addEventListener('pointerup', onChange);
+    afterEveryRender({ read: () => this.noteAll() });
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('scroll', onScroll, { capture: true });
       document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('resize', onChange);
+      document.removeEventListener('input', onChange);
+      document.removeEventListener('pointerup', onChange);
     });
   }
 
@@ -53,10 +63,10 @@ export class ScrollPlaces {
   // notes the places of the container that scrolls host, and of every area inside host
   take(host: HTMLElement): (moved?: HTMLElement) => void {
     const outer = scrollerOf(host);
-    const outerRatio = outer ? this.ratios.get(outer) : undefined;
+    const outerRatio = outer ? this.places.get(outer)?.ratio : undefined;
     const inner = Array.from(host.querySelectorAll('*'), (el) => ({
       el,
-      ratio: this.ratios.get(el),
+      ratio: this.places.get(el)?.ratio,
     }));
     return (moved = host) => {
       const scroller = scrollerOf(moved);
@@ -74,24 +84,30 @@ export class ScrollPlaces {
     this.focusHidden = hidden; // focusin has just cleared it
   }
 
-  private record(target: EventTarget | null): void {
-    if (!(target instanceof Element)) return;
-    // the width has crossed, but the overlays haven't moved yet: not the user's scroll
-    if (this.breakpoints.isMatched(PHONE_QUERY) !== this.phone) return;
-    // the app's own scroll: going there and back must not change the place
-    if (this.placed.get(target) === target.scrollTop) return;
-    this.placed.delete(target);
-    const max = target.scrollHeight - target.clientHeight;
-    this.ratios.set(target, max > 0 ? target.scrollTop / max : 0);
-    const active = document.activeElement;
-    if (active && active !== target && target.contains(active)) {
-      this.focusHidden = isHidden(active);
+  private noteAll(): void {
+    for (const el of this.places.keys()) {
+      if (el.isConnected) this.note(el);
+      else this.places.delete(el);
     }
   }
 
+  private note(el: Element): void {
+    // the width has crossed, but the overlays haven't moved yet: not the user's place
+    if (this.breakpoints.isMatched(PHONE_QUERY) !== this.phone) return;
+    const top = el.scrollTop;
+    const max = el.scrollHeight - el.clientHeight;
+    const last = this.places.get(el);
+    // nothing changed since the last note or the app's own scroll: going there and back must not change the place
+    if (last && last.top === top && last.max === max) return;
+    this.places.set(el, { top, max, ratio: max > 0 ? top / max : 0 });
+    const active = document.activeElement;
+    // isHidden: the element's box is completely above or below the box of the container that scrolls it
+    if (active && active !== el && el.contains(active)) this.focusHidden = isHidden(active);
+  }
+
   private place(el: Element, ratio: number): void {
-    this.ratios.set(el, ratio);
-    el.scrollTop = ratio * (el.scrollHeight - el.clientHeight);
-    this.placed.set(el, el.scrollTop);
+    const max = el.scrollHeight - el.clientHeight;
+    el.scrollTop = ratio * max;
+    this.places.set(el, { top: el.scrollTop, max, ratio });
   }
 }
