@@ -6641,7 +6641,8 @@
         }
       ],
       "blockedBy": [],
-      "key": "BREW-296"
+      "key": "BREW-296",
+      "done": true
     },
     {
       "id": "S34",
@@ -6762,7 +6763,8 @@
         }
       ],
       "blockedBy": [],
-      "key": "BREW-302"
+      "key": "BREW-302",
+      "done": true
     },
     {
       "id": "S35.2",
