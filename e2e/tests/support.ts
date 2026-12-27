@@ -19,6 +19,18 @@ export async function expectBodyType(
   await expect(locator).toHaveCSS("letter-spacing", "normal");
 }
 
+// the element's box; fails the test when it has none (not rendered, or hidden)
+export async function boxOf(locator: Locator): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element has no box");
+  return box;
+}
+
 // the design's backdrop: exactly one backdrop is showing, and it has this colour
 export async function expectBackdrop(
   page: Page,

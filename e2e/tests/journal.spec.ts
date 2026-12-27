@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  boxOf,
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
@@ -50,18 +51,6 @@ async function dialogOpened(dialog: Locator): Promise<void> {
       dialog.evaluate((el) => el.getAnimations({ subtree: true }).length),
     )
     .toBe(0);
-}
-
-// the element's box; fails the test when it has none (not rendered, or hidden)
-async function boxOf(locator: Locator): Promise<{
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}> {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("the element has no box");
-  return box;
 }
 
 // the detail is in a bottom sheet below 768 px and in a dialog from 768 px
@@ -250,14 +239,16 @@ test.describe("journal toolbar layout", () => {
       const wrapperBox = await wrapper.boundingBox();
       const iconBox = await icon.boundingBox();
       const searchBox = await search.boundingBox();
+      if (!wrapperBox || !iconBox || !searchBox) return null;
       return [
-        iconBox!.x - wrapperBox!.x,
-        iconBox!.width,
-        iconBox!.height,
-        searchBox!.x - wrapperBox!.x,
+        iconBox.x - wrapperBox.x,
+        iconBox.width,
+        iconBox.height,
+        searchBox.x - wrapperBox.x,
       ];
     };
-    const near = (actual: number[], expected: number[]) =>
+    const near = (actual: number[] | null, expected: number[]) =>
+      actual !== null &&
       actual.every((value, i) => Math.abs(value - expected[i]) <= 1);
 
     await expect
@@ -266,6 +257,7 @@ test.describe("journal toolbar layout", () => {
 
     if (testInfo.project.name === "desktop") {
       await page.setViewportSize({ width: 900, height: 900 });
+      await expect(page.getByRole("button", { name: /Filters/ })).toBeVisible();
       await expect
         .poll(async () => near(await offsets(), [14, 20, 20, 42]))
         .toBe(true);
