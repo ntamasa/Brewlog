@@ -400,7 +400,7 @@ test.describe("overlays follow the screen width", () => {
     }
   });
 
-  test("the methods list keeps its place after a method was added", async ({
+  test("the methods list keeps the place it has after a method was added", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
