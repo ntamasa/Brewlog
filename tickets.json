@@ -5425,6 +5425,51 @@
       "done": true
     },
     {
+      "id": "S31.15",
+      "type": "subtask",
+      "key": "BREW-282",
+      "parent": "S31",
+      "summary": "Fix: a steady search offset test, a clean-up for the long method name, one boxOf",
+      "description": [
+        {
+          "file": "tickets/S31.15.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.14"
+      ]
+    },
+    {
+      "id": "S31.16",
+      "type": "subtask",
+      "key": "BREW-283",
+      "parent": "S31",
+      "summary": "Fix: the card's ⋮ menu has the design's size, border, padding and type",
+      "description": [
+        {
+          "file": "tickets/S31.16.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.15"
+      ]
+    },
+    {
+      "id": "S31.17",
+      "type": "subtask",
+      "key": "BREW-284",
+      "parent": "S31",
+      "summary": "Fix: \"Keep brew\" has no grey fill when the dialog is opened by mouse or tap",
+      "description": [
+        {
+          "file": "tickets/S31.17.md"
+        }
+      ],
+      "blockedBy": [
+        "S31.16"
+      ]
+    },
+    {
       "id": "S23",
       "type": "story",
       "key": "BREW-84",
