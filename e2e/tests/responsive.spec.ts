@@ -813,6 +813,41 @@ test.describe("overlays follow the screen width", () => {
     }
   }
 
+  // the create form is the first overlay since the page was loaded: no CDK overlay was created yet
+  for (const size of [
+    { width: 1440, height: 600 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`the journal stays still behind the create form as the first overlay, ${size.width} px`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop");
+      await page.setViewportSize(size);
+      const prefix = uniqueName("Lock brew");
+      const method = await createMethodWithBrews(
+        page,
+        uniqueName("Lock"),
+        nineBrews(prefix),
+      );
+      try {
+        await openNineBrews(page, prefix);
+        await expect(page.locator(".cdk-overlay-container")).toHaveCount(0);
+        await page
+          .locator(".app-header button", { hasText: "Add brew" })
+          .click();
+        await settledContainer(page, "app-brew-form");
+        await expectPageStill(page);
+        await page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click();
+        await expectPageScrolls(page);
+      } finally {
+        await removeWithBrews(page, method);
+      }
+    });
+  }
+
   test("the landing page scrolls after Back from the open form", async ({
     page,
   }, testInfo) => {
