@@ -19,6 +19,29 @@ export async function expectBodyType(
   await expect(locator).toHaveCSS("letter-spacing", "normal");
 }
 
+// the design's backdrop: exactly one backdrop is showing, and it has this colour
+export async function expectBackdrop(
+  page: Page,
+  color = "rgba(43, 29, 22, 0.5)",
+): Promise<void> {
+  const showing = page.locator(".cdk-overlay-backdrop-showing");
+  await expect
+    .poll(() =>
+      showing.evaluateAll((els) =>
+        els.map((el) => getComputedStyle(el).backgroundColor),
+      ),
+    )
+    .toEqual([color]);
+}
+
+// the design's shadow under a floating layer (DESIGN.md → Elevation & Depth)
+export async function expectFloatShadow(layer: Locator): Promise<void> {
+  await expect(layer).toHaveCSS(
+    "box-shadow",
+    /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
+  );
+}
+
 export function methodsContainer(page: Page): Locator {
   return page.locator(
     page.viewportSize()!.width < 768

@@ -1,6 +1,8 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  expectBackdrop,
   expectBodyType,
+  expectFloatShadow,
   expectStacked,
   uniqueName,
   waitForSheetSettled,
@@ -692,6 +694,60 @@ test.describe("journal page look", () => {
     await expect(sheet).toBeVisible();
     await expectBodyType(sheet.locator("#s-method"), "15px", "24px");
     await expectBodyType(sheet.locator("#s-sort"), "15px", "24px");
+  });
+});
+
+test.describe("journal overlay look", () => {
+  test("gives the detail dialog the design's backdrop and shadow", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const name = uniqueName(`O ${testInfo.project.name} Detail`);
+    await createBrew(page, name);
+
+    for (const width of [1440, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+      await page.getByRole("button", { name, exact: true }).click();
+      await detailOpened(page, false);
+
+      await expectBackdrop(page);
+      await expectFloatShadow(
+        page.locator("mat-dialog-container .mat-mdc-dialog-surface"),
+      );
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("gives the delete dialog the design's backdrop and shadow", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`O ${testInfo.project.name} Delete`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Delete brew" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Delete this brew?",
+    });
+    await dialogOpened(dialog);
+
+    await expectBackdrop(page);
+    await expectFloatShadow(dialog.locator(".mat-mdc-dialog-surface"));
+  });
+
+  test("gives the card's menu the design's shadow and leaves the page undimmed", async ({
+    page,
+  }, testInfo) => {
+    const name = uniqueName(`O ${testInfo.project.name} Menu`);
+    await createBrew(page, name);
+
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+
+    await expectFloatShadow(page.getByRole("menu"));
+    await expectBackdrop(page, "rgba(0, 0, 0, 0)");
   });
 });
 
@@ -1938,14 +1994,8 @@ test.describe("journal filter sheet on phone", () => {
     await expect(
       page.getByRole("dialog", { name: "Filter & sort", exact: true }),
     ).toBeVisible();
-    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
-      "background-color",
-      "rgba(43, 29, 22, 0.5)",
-    );
-    await expect(sheet).toHaveCSS(
-      "box-shadow",
-      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
-    );
+    await expectBackdrop(page);
+    await expectFloatShadow(sheet);
   });
 
   test("fits the content at 390 × 844 without stretching the sheet to 90%", async ({
@@ -2141,14 +2191,8 @@ test.describe("journal brew detail", () => {
     await page.getByRole("button", { name, exact: true }).click();
     await detailOpened(page, true);
 
-    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
-      "background-color",
-      "rgba(43, 29, 22, 0.5)",
-    );
-    await expect(page.locator("mat-bottom-sheet-container")).toHaveCSS(
-      "box-shadow",
-      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
-    );
+    await expectBackdrop(page);
+    await expectFloatShadow(page.locator("mat-bottom-sheet-container"));
     await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
   });
 

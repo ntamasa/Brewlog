@@ -2,6 +2,8 @@ import { expect, test, type Route } from "@playwright/test";
 import {
   createMethodWithBrews,
   ensureLongNameMethod,
+  expectBackdrop,
+  expectFloatShadow,
   expectOneLine,
   LONG_NAME,
   openMethodsDialog,
@@ -1903,5 +1905,38 @@ test.describe("brew methods", () => {
       });
       expect(removed.status()).toBe(200);
     }
+  });
+
+  test("desktop: the methods dialog has the design's backdrop and shadow", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const { dialog } = await openMethodsDialog(page);
+
+    await expectBackdrop(page);
+    await expectFloatShadow(dialog.locator(".mat-mdc-dialog-surface"));
+  });
+
+  test("phone: the methods over the form have the design's shadow", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone");
+    await page.goto("/journal");
+    await page.locator('button.mat-mdc-fab[aria-label="Add brew"]').click();
+    await waitForSheetSettled(page);
+    await page.getByRole("combobox", { name: "Brew method" }).click();
+    await page.getByRole("option", { name: "Manage methods…" }).click();
+
+    const over = page.locator(".brewlog-sheet-dialog mat-dialog-container");
+    await expect(
+      over.getByRole("heading", { name: "Brew methods" }),
+    ).toBeVisible();
+    await expectFloatShadow(over.locator(".mat-mdc-dialog-surface"));
+
+    await over.getByRole("button", { name: "Done", exact: true }).click();
+    await page
+      .locator("mat-bottom-sheet-container")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
   });
 });

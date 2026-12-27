@@ -2,7 +2,9 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
+  expectBackdrop,
   expectBodyType,
+  expectFloatShadow,
   expectOneLine,
   expectStacked,
   uniqueName,
@@ -699,14 +701,8 @@ test.describe("brew form", () => {
     await fab.click();
     await expectFormOpen(page, true);
 
-    await expect(page.locator(".cdk-overlay-backdrop")).toHaveCSS(
-      "background-color",
-      "rgba(43, 29, 22, 0.5)",
-    );
-    await expect(formPanel(page, true)).toHaveCSS(
-      "box-shadow",
-      /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
-    );
+    await expectBackdrop(page);
+    await expectFloatShadow(formPanel(page, true));
     await expect(
       page.getByRole("dialog", { name: "Log a brew" }),
     ).toBeVisible();
