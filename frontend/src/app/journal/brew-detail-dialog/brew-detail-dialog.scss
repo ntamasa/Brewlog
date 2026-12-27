@@ -3,6 +3,12 @@
   padding: var(--spacing-2xl);
 }
 
+/* In a dialog, Material sets `display: contents` on this element, which drops its padding. After a
+   move from the sheet that rule loads later and would win a tie, so this one has a class more. */
+:host(.mat-mdc-dialog-component-host) {
+  display: block;
+}
+
 .sheet-handle {
   display: none;
   width: 36px;
