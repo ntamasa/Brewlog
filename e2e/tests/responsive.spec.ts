@@ -13,6 +13,9 @@ test.describe("overlays follow the screen width", () => {
     await page.goto(`/journal?q=${encodeURIComponent(name)}`);
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     await page.getByRole("menuitem", { name: "Edit brew" }).click();
+    // the drawer focuses Brew name after its opening, which scrolls the form to its top
+    await settledContainer(page, "app-brew-form");
+    await expect(page.locator("#name")).toBeFocused();
   }
 
   // the container that holds `view` at the current width, once the containers of the other
@@ -69,6 +72,18 @@ test.describe("overlays follow the screen width", () => {
         return Math.abs(top - ratio * max) <= 1;
       })
       .toBe(true);
+  }
+
+  // the area's scrollTop and its largest scrollTop, read after two animation frames
+  async function readPlace(
+    area: Locator,
+  ): Promise<{ top: number; max: number }> {
+    return area.evaluate(async (el) => {
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+    });
   }
 
   // a method with one brew whose tasting notes are 60 lines long
@@ -277,6 +292,120 @@ test.describe("overlays follow the screen width", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await settledContainer(page, "app-brew-form");
       await expectPlace(notes, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form keeps the place it has after the window got lower", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 1);
+      await page.getByRole("button", { name: "Close without saving" }).focus();
+      const before = await readPlace(body);
+      await page.setViewportSize({ width: 1440, height: 600 });
+      await expect
+        .poll(async () => (await readPlace(body)).max)
+        .toBeGreaterThan(before.max);
+      const lowered = await readPlace(body);
+      expect(Math.abs(lowered.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(body, lowered.top / lowered.max);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes keep the place they have after lines were added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      await scrollTo(notes, 0.2);
+      await notes.click({ position: { x: 10, y: 84 } });
+      const before = await readPlace(notes);
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        const at = el.value.split("\n").slice(0, 16).join("\n").length;
+        el.setRangeText("\n".repeat(30), at, at, "preserve");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const cursorLine = await notes.evaluate(
+        (el: HTMLTextAreaElement) =>
+          el.value.slice(0, el.selectionStart).split("\n").length,
+      );
+      expect(cursorLine).toBe(15);
+      await expect
+        .poll(async () => (await readPlace(notes)).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(notes);
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, grown.top / grown.max);
+      await expect(notes).toBeFocused();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes go to the cursor's line when it was scrolled out of view", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const notes = page.locator("#notes");
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(0, 0);
+      });
+      await scrollTo(body, 1);
+      expect(await scrollTo(notes, 1)).toBeGreaterThan(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expect(notes).toBeFocused();
+      await expect.poll(() => notes.evaluate((el) => el.scrollTop)).toBe(0);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes that are scrolled away keep their place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const notes = page.locator("#notes");
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(0, 0);
+      });
+      await scrollTo(notes, 1);
+      await scrollTo(body, 0);
+      await expect(notes).not.toBeInViewport();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-brew-form");
+      await expect(notes).toBeFocused();
+      await expectPlace(notes, 1);
+      await expectPlace(body, 0);
     } finally {
       await removeWithBrews(page, method);
     }
