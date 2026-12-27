@@ -662,4 +662,104 @@ test.describe("journal layout on tablet", () => {
       await deleteBrews(page.request, ids);
     }
   });
+
+  test("keeps Add brew in the header and Search across the row from 768 to 1119 px", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const p = uniqueName("R");
+    const ids: number[] = [];
+    try {
+      await createNamedBrews(page.request, p, ids);
+      for (const width of [768, 1119]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/journal?q=${encodeURIComponent(p)}`);
+        await cardPlaces(page);
+
+        await expect(
+          page.locator(".app-header").getByRole("button", { name: "Add brew" }),
+        ).toBeVisible();
+        await expect(
+          page.locator('button.mat-mdc-fab[aria-label="Add brew"]'),
+        ).toBeHidden();
+
+        const toolbar = page.locator("app-journal-toolbar .toolbar");
+        const search = toolbar.locator("mat-form-field", {
+          has: page.locator("#q"),
+        });
+        const filters = toolbar.getByRole("button", { name: /Filters/ });
+        await expect(page.locator("#f-method")).toHaveCount(0);
+        await expect(page.locator("#f-roast")).toHaveCount(0);
+        await expect(page.locator("#f-min")).toHaveCount(0);
+        await expect(page.locator("#f-sort")).toHaveCount(0);
+
+        const near = (actual: number, expected: number) =>
+          expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+        await expect
+          .poll(async () => {
+            const toolbarBox = await toolbar.boundingBox();
+            const searchBox = await search.boundingBox();
+            return Math.abs(searchBox!.x - toolbarBox!.x) <= 1;
+          })
+          .toBe(true);
+        const toolbarBox = await toolbar.boundingBox();
+        const searchBox = await search.boundingBox();
+        const filtersBox = await filters.boundingBox();
+        if (!toolbarBox || !searchBox || !filtersBox) throw new Error("no box");
+        near(searchBox.x, toolbarBox.x);
+        near(searchBox.x + searchBox.width, filtersBox.x - 8);
+        near(filtersBox.x + filtersBox.width, toolbarBox.x + toolbarBox.width);
+      }
+    } finally {
+      await deleteBrews(page.request, ids);
+    }
+  });
+
+  test("shows the five controls in one row at 1120 px", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const p = uniqueName("R");
+    const ids: number[] = [];
+    try {
+      await createNamedBrews(page.request, p, ids);
+      await page.setViewportSize({ width: 1120, height: 900 });
+      await page.goto(`/journal?q=${encodeURIComponent(p)}`);
+      await cardPlaces(page);
+
+      const toolbar = page.locator("app-journal-toolbar .toolbar");
+      const ids5 = ["#q", "#f-method", "#f-roast", "#f-min", "#f-sort"];
+      const fields = ids5.map((id) =>
+        toolbar.locator("mat-form-field", { has: page.locator(id) }),
+      );
+      await expect(page.getByRole("button", { name: /Filters/ })).toHaveCount(
+        0,
+      );
+
+      await expect
+        .poll(async () => {
+          const toolbarBox = await toolbar.boundingBox();
+          const boxes = [];
+          for (const field of fields) boxes.push(await field.boundingBox());
+          const ys = boxes.map((b) => b!.y);
+          const sameY = ys.every((y) => Math.abs(y - ys[0]) <= 1);
+          let ordered = true;
+          for (let i = 1; i < boxes.length; i++) {
+            if (boxes[i]!.x < boxes[i - 1]!.x + boxes[i - 1]!.width)
+              ordered = false;
+          }
+          const first = Math.abs(boxes[0]!.x - toolbarBox!.x) <= 1;
+          const last =
+            Math.abs(
+              boxes[boxes.length - 1]!.x +
+                boxes[boxes.length - 1]!.width -
+                (toolbarBox!.x + toolbarBox!.width),
+            ) <= 1;
+          return sameY && ordered && first && last;
+        })
+        .toBe(true);
+    } finally {
+      await deleteBrews(page.request, ids);
+    }
+  });
 });
