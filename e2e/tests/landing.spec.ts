@@ -135,4 +135,15 @@ test.describe('landing page', () => {
         .toBe(true);
     }
   });
+
+  test('the closing button\'s arrow is 16 px and centred', async ({ page }) => {
+    await page.goto('/');
+    const link = page.getByRole('link', { name: 'Open my journal' }).last();
+    await link.scrollIntoViewIfNeeded();
+    const b = (await link.boundingBox())!;
+    const s = (await link.locator('svg').boundingBox())!;
+    expect(Math.abs(s.width - 16)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(s.height - 16)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(s.y + s.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(1);
+  });
 });
