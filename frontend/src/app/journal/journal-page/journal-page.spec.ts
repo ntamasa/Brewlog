@@ -1402,7 +1402,11 @@ describe('JournalPage', () => {
       await answerPastLast(harness);
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 4 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 4 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
       expect(TestBed.inject(Router).url).toBe('/journal?page=4');
     });
 
@@ -1451,7 +1455,11 @@ describe('JournalPage', () => {
       await harness.fixture.whenStable();
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: {}, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: {},
+        replaceUrl: true,
+        scroll: 'manual',
+      });
       expect(TestBed.inject(Router).url).toBe('/journal');
       expect(noBrewsRequest()).toBe(true);
       const loader = TestbedHarnessEnvironment.loader(harness.fixture);
@@ -1519,7 +1527,7 @@ describe('JournalPage', () => {
       await harness.fixture.whenStable();
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 2 } });
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 2 }, scroll: 'manual' });
       expect(navigate.mock.calls[0][1]).not.toHaveProperty('replaceUrl');
       expect(noBrewsRequest()).toBe(true);
     });
@@ -2436,7 +2444,11 @@ describe('JournalPage delete a brew', () => {
 
       await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 3 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
     });
 
     it('Delete brew on page 4 when every brew is gone steps back to page 3 and replaces the URL entry', async () => {
@@ -2456,7 +2468,11 @@ describe('JournalPage delete a brew', () => {
 
       await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 3 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
     });
 
     it('Delete brew on page 2 reloads page 2 and keeps the URL on page 2', async () => {

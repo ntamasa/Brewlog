@@ -5,6 +5,7 @@ import {
   createMethodWithBrews,
   methodsContainer,
   openMethodsDialog,
+  removeWithBrews,
   uniqueName,
 } from "./support";
 
@@ -113,24 +114,6 @@ test.describe("overlays follow the screen width", () => {
     return fromHeader && (page.viewportSize()?.width ?? 0) < 768
       ? page.locator("mat-bottom-sheet-container")
       : page.locator(".mat-mdc-dialog-surface");
-  }
-
-  // deletes the brews, then the method
-  async function removeWithBrews(
-    page: Page,
-    method: { id: number; brewIds: number[] },
-  ): Promise<void> {
-    for (const id of method.brewIds) {
-      const deleted = await page.request.delete(`/api/brews/${id}`);
-      expect(deleted.status()).toBe(204);
-    }
-    const removed = await page.request.post(
-      `/api/methods/${method.id}/delete`,
-      {
-        data: { reassignments: [] },
-      },
-    );
-    expect(removed.status()).toBe(200);
   }
 
   test("the edit form keeps its changed value when the window narrows", async ({
