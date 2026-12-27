@@ -6039,7 +6039,8 @@
       ],
       "blockedBy": [
         "S28.15"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S28.17",
@@ -6054,6 +6055,22 @@
       ],
       "blockedBy": [
         "S28.16"
+      ],
+      "done": true
+    },
+    {
+      "id": "S28.18",
+      "type": "subtask",
+      "key": "BREW-287",
+      "parent": "S28",
+      "summary": "Fix: test the scroll place after a field error, an added method and a dragged notes handle",
+      "description": [
+        {
+          "file": "tickets/S28.18.md"
+        }
+      ],
+      "blockedBy": [
+        "S28.17"
       ]
     },
     {
