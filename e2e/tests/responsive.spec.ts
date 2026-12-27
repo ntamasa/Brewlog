@@ -270,8 +270,11 @@ test.describe("overlays follow the screen width", () => {
       await settledContainer(page, "app-brew-form");
       await page.setViewportSize({ width: 390, height: 844 });
       await settledContainer(page, "app-brew-form");
-      const back = await body.evaluate((el) => el.scrollTop);
-      expect(Math.abs(back - start)).toBeLessThanOrEqual(1);
+      await expect
+        .poll(async () =>
+          Math.abs((await body.evaluate((el) => el.scrollTop)) - start),
+        )
+        .toBeLessThanOrEqual(1);
       await expect(page.locator("#name")).toBeFocused();
     } finally {
       await removeWithBrews(page, method);
@@ -419,6 +422,12 @@ test.describe("overlays follow the screen width", () => {
     const { method } = await createScrollBrew(page);
     try {
       await openMethodsDialog(page);
+      await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
       await scrollTo(methodsScroller(page, true), 0.5);
       await page.setViewportSize({ width: 390, height: 600 });
       await settledContainer(page, "app-methods-dialog");
@@ -442,13 +451,22 @@ test.describe("overlays follow the screen width", () => {
       await page.getByRole("combobox", { name: "Brew method" }).click();
       await page.getByRole("option", { name: "Manage methods…" }).click();
       await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
       await scrollTo(methodsScroller(page, false), 0.5);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 0.5);
       await page.setViewportSize({ width: 390, height: 600 });
       await settledContainer(page, "app-methods-dialog");
       await expectPlace(methodsScroller(page, false), 0.5);
+      await expectPlace(body, 0.5);
       await page.setViewportSize({ width: 844, height: 390 });
       await settledContainer(page, "app-methods-dialog");
       await expectPlace(methodsScroller(page, false), 0.5);
+      await expectPlace(body, 0.5);
     } finally {
       await removeWithBrews(page, method);
     }
@@ -521,6 +539,11 @@ test.describe("overlays follow the screen width", () => {
       await page.goto(`/journal?q=${encodeURIComponent(brew)}`);
       await page.getByRole("button", { name: brew, exact: true }).click();
       await settledContainer(page, "app-brew-detail-dialog");
+      await expect(
+        page
+          .locator("app-brew-detail-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
       await scrollTo(detailScroller(page), 0.5);
       for (const size of [
         { width: 390, height: 844 },

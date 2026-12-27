@@ -6229,6 +6229,70 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     noApiRequest();
   });
 
+  it('Back closes the methods moved from the header to a phone sheet, with focus on the icon "Manage methods" (R66)', async () => {
+    setUpWidth('desktop');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    await openHeaderMethods(harness);
+    await cross(harness, 'phone');
+    await pastFlip();
+    headerMethodsIcon(element); // jsdom doesn't focus a hidden element
+    expect(sheetOf()!.contains(document.activeElement)).toBe(true);
+
+    TestBed.inject(Location).back();
+
+    await vi.waitFor(() => expect(sheetOf()).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(headerMethodsIcon(element)));
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(headerMethodsIcon(element));
+    noApiRequest();
+  });
+
+  it('Back closes the methods moved from the header to a dialog, with focus on the text "Manage methods" (R66)', async () => {
+    setUpWidth('phone');
+    const { harness, element } = await openJournalPage(http, listWithSaved());
+    headerMethodsIcon(element).click();
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    await vi.waitFor(() => expect(sheetOf()?.textContent).toContain('Brew methods'));
+    await harness.fixture.whenStable();
+    await cross(harness, 'desktop');
+    await pastFlip();
+    expect(methodsContainer()!.contains(document.activeElement)).toBe(true);
+
+    TestBed.inject(Location).back();
+
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttonWithText(element, 'Manage methods')),
+    );
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(buttonWithText(element, 'Manage methods'));
+    noApiRequest();
+  });
+
+  it("Back closes the methods from the form after a move to the drawer, with focus on the form's Brew method select (R66)", async () => {
+    setUpWidth('phone');
+    const harness = await openJournalForm(http, true);
+    await chooseManageMethods(http, harness);
+    await cross(harness, 'desktop');
+    await pastFlip();
+    expect(methodsContainer()!.contains(document.activeElement)).toBe(true);
+
+    TestBed.inject(Location).back();
+
+    await vi.waitFor(() => expect(methodsContainer()).toBeNull());
+    const drawer = must(harness.fixture.nativeElement, 'mat-sidenav');
+    must(drawer, 'app-brew-form');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(must(drawer, 'mat-select#method-btn')),
+    );
+    flushReloads(http);
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(must(drawer, 'mat-select#method-btn'));
+    noApiRequest();
+  });
+
   it('the edit form from the ⋮ returns focus to that ⋮ after a move to phone and a Cancel (R66, R53)', async () => {
     setUpWidth('desktop');
     const { harness, element } = await openJournalPage(http, listWithSaved());
