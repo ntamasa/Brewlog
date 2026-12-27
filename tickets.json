@@ -13,7 +13,7 @@
         "heading": "Summary"
       },
       {
-        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing, Scroll place on crossing, Page scroll block, Popups on crossing: `spec.md`, where BREW-223 points; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`), BREW-220 (\"Phone toast (R69)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56."
+        "text": "## Technical design\n\nShared sections below; the rest, and Constraints, in the issues that use them. API: BREW-78. Overview: BREW-53. Constraints, Repository and tooling, Prerequisites, CI: BREW-4 (later: BREW-136, BREW-144, BREW-145). Frontend: every story with UI work except BREW-4, BREW-17, BREW-32 (in BREW-34), BREW-138; BREW-36, BREW-49 point to BREW-40; BREW-57 to BREW-80; BREW-66, BREW-72, BREW-204 to BREW-69. Conventions: every open story with UI work. Overlay focus, Brew form focus return, Paging scroll, Journal URL sync, Brew delete, Closing blocked during a change, E2E stability: in the stories that use them; Methods dialog close: BREW-220 (an earlier version in BREW-77); Closing blocked during a change, current version: BREW-220; Brew form focus return, current version: `spec.md`; Overlay hosting and Overlay focus, current version: `spec.md` (repo root), where BREW-80, BREW-229 and the stories after them point; Re-host on crossing, Scroll place on crossing, Page scroll block, Popups on crossing: `spec.md`, where BREW-223 points; Frontend, current version: `spec.md` (repo root; stories pointing to BREW-80 or BREW-84 for it: read it there); BREW-36 points to BREW-40 (Brew form focus return), BREW-80, BREW-75 to BREW-138 (Closing blocked during a change) and BREW-49 (E2E stability). UI implementation: BREW-87; later bullets in BREW-93 (\"Focus rings\"), BREW-91 (\"Icon build script\"), BREW-105 (\"Busy and blocked look\", \"Spinner\"), BREW-106 (\"Busy and blocked buttons\", \"Who is busy or blocked\"), BREW-138, BREW-41 (\"Budgets\"), BREW-154, BREW-156 (\"Brew detail phone padding\": it points to `spec.md`, with today’s line numbers), BREW-202 (\"Step view long names\"), BREW-205 (\"Long names\"), BREW-209 (\"Long method names\"), BREW-230 (\"Full-width sheets (R42)\": it points to `spec.md`), BREW-220 (\"Phone toast (R69)\": it points to `spec.md`). Form fields: BREW-100 (also Shared helpers); disabled-field bullets: BREW-105. Backend: BREW-37, BREW-67; other backend subtasks point to BREW-37. Data model: BREW-17. Deployment: BREW-89; frontend healthcheck: BREW-149. Seams and tests: BREW-10; its R48, R49, R55, R56 rows and R52, R54 integration parts: BREW-134, BREW-135, BREW-79. Hard logic: BREW-10, BREW-122, BREW-32, BREW-42, BREW-46, BREW-70; its URL write: BREW-56. Paging scroll (current version) and List focus: story \"Change: The journal keeps its place, focus and filters\"; Journal URL sync, current version: `spec.md`, where that story points."
       },
       {
         "from": "spec.md",
@@ -5772,7 +5772,8 @@
         "design/screenshots/methods.default.mobile.png",
         "design/screenshots/brew-delete.default.desktop.png",
         "design/screenshots/brew-delete.default.mobile.png"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S28.1",
@@ -6087,7 +6088,8 @@
       ],
       "blockedBy": [
         "S28.18"
-      ]
+      ],
+      "done": true
     },
     {
       "id": "S24",
@@ -6394,6 +6396,388 @@
         "S27.2"
       ],
       "done": true
+    },
+    {
+      "id": "S32",
+      "type": "story",
+      "summary": "Change: The journal keeps its place, focus and filters",
+      "storyPoints": 3,
+      "description": [
+        {
+          "file": "tickets/S32.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R8"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R11"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R71"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R72"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B14"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B17"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B18"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B20"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B25"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B29"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B35"
+        },
+        {
+          "text": "## Technical design"
+        },
+        {
+          "from": "spec.md",
+          "heading": "Paging scroll"
+        },
+        {
+          "from": "spec.md",
+          "heading": "List focus"
+        },
+        {
+          "text": "Journal URL sync, Seams and tests, E2E stability and Out of scope: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S2",
+        "S3",
+        "S7",
+        "S9",
+        "S10",
+        "S12",
+        "S13",
+        "S19"
+      ],
+      "needs": {
+        "S2": "the journal page with its pagination and cards",
+        "S3": "the \"We couldn’t load your brews\" panel with \"Try again\"",
+        "S7": "the `focusPending` effect of JournalPage",
+        "S9": "`BrewCard.focusName()`",
+        "S10": "the \"No brews match\" panel with \"Clear search and filters\"",
+        "S12": "the method, roast and rating filters, their chips and the \"Filter & sort\" sheet",
+        "S13": "the URL effect, `applyUrlQuery()` and the paging scroll of JournalPage, and `urlReplace` of JournalStore",
+        "S19": "the delete step of the methods dialog, which reloads the methods and the journal"
+      },
+      "attachments": [
+        "design/screenshots/brews.no-results-filters.desktop.png",
+        "design/screenshots/brews.no-results-filters.mobile.png",
+        "design/screenshots/brews.no-results-filters.tablet.png",
+        "design/screenshots/brews.no-results.desktop.png",
+        "design/screenshots/brews.no-results.mobile.png",
+        "design/screenshots/brews.no-results.tablet.png",
+        "design/screenshots/brews.default.desktop.png",
+        "design/screenshots/brews.default.mobile.png",
+        "design/screenshots/brews.default.tablet.png",
+        "design/screenshots/brews.filtered.desktop.png",
+        "design/screenshots/brews.filtered.mobile.png",
+        "design/screenshots/brews.filtered.tablet.png",
+        "design/screenshots/brews.error.desktop.png",
+        "design/screenshots/brews.error.mobile.png",
+        "design/screenshots/brews.error.tablet.png"
+      ],
+      "key": "BREW-289"
+    },
+    {
+      "id": "S32.1",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Paging stops at the grid top, and search keeps the scroll place",
+      "description": [
+        {
+          "file": "tickets/S32.1.md"
+        }
+      ],
+      "blockedBy": [],
+      "key": "BREW-290"
+    },
+    {
+      "id": "S32.2",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Give \"No brews match\" its own text when only filters are active",
+      "description": [
+        {
+          "file": "tickets/S32.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.1"
+      ],
+      "key": "BREW-291"
+    },
+    {
+      "id": "S32.3",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Move the focus after removing a chip or clearing the filters",
+      "description": [
+        {
+          "file": "tickets/S32.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.2"
+      ],
+      "key": "BREW-292"
+    },
+    {
+      "id": "S32.4",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Move the focus after paging and \"Try again\"",
+      "description": [
+        {
+          "file": "tickets/S32.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.3"
+      ],
+      "key": "BREW-293"
+    },
+    {
+      "id": "S32.5",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Reset the filter on a method that is gone",
+      "description": [
+        {
+          "file": "tickets/S32.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.4"
+      ],
+      "key": "BREW-294"
+    },
+    {
+      "id": "S33",
+      "type": "story",
+      "summary": "Change: No discarding the brew form while a new method saves",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S33.md"
+        },
+        {
+          "text": "## Acceptance criteria"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R56"
+        },
+        {
+          "from": "spec.md",
+          "heading": "R48"
+        },
+        {
+          "text": "## Business rules"
+        },
+        {
+          "from": "spec.md",
+          "heading": "B26"
+        },
+        {
+          "text": "## Technical design\n\nClosing blocked during a change: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S6",
+        "S15"
+      ],
+      "needs": {
+        "S6": "the \"Discard changes?\" prompt with \"Discard\" and \"Keep editing\"",
+        "S15": "the quick-add box of the brew form and `quickAddPending()`"
+      },
+      "attachments": [
+        "design/screenshots/brew-form.add-method-saving.desktop.png",
+        "design/screenshots/brew-form.add-method-saving.mobile.png",
+        "design/screenshots/brew-form.discard.desktop.png",
+        "design/screenshots/brew-form.discard.mobile.png"
+      ],
+      "key": "BREW-295"
+    },
+    {
+      "id": "S33.1",
+      "type": "subtask",
+      "parent": "S33",
+      "summary": "Block \"Discard\" and \"Keep editing\" while quick-add saves",
+      "description": [
+        {
+          "file": "tickets/S33.1.md"
+        }
+      ],
+      "blockedBy": [],
+      "key": "BREW-296"
+    },
+    {
+      "id": "S34",
+      "type": "story",
+      "summary": "Change: Drawer, toast, lists, calendar and error banner look as designed",
+      "storyPoints": 2,
+      "description": [
+        {
+          "file": "tickets/S34.md"
+        },
+        {
+          "text": "## Technical design\n\nUI implementation and E2E stability: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+        }
+      ],
+      "blockedBy": [
+        "S1",
+        "S4",
+        "S14"
+      ],
+      "needs": {
+        "S1": "the landing page with its closing button",
+        "S4": "the brew form's drawer, method list and date picker, and the toast",
+        "S14": "the methods dialog and its load-error banner"
+      },
+      "attachments": [
+        "design/screenshots/brew-form.create.desktop.png",
+        "design/screenshots/brew-form.create.mobile.png",
+        "design/screenshots/brew-form.method-open.desktop.png",
+        "design/screenshots/brew-form.method-open.mobile.png",
+        "design/screenshots/brews.saved.desktop.png",
+        "design/screenshots/brews.saved.mobile.png",
+        "design/screenshots/brews.saved.tablet.png",
+        "design/screenshots/methods.error.desktop.png",
+        "design/screenshots/methods.error.mobile.png",
+        "design/screenshots/landing.default.desktop.png",
+        "design/screenshots/landing.default.mobile.png"
+      ],
+      "key": "BREW-297"
+    },
+    {
+      "id": "S34.1",
+      "type": "subtask",
+      "parent": "S34",
+      "summary": "Give the drawer its text colour and the toast its text and shadow",
+      "description": [
+        {
+          "file": "tickets/S34.1.md"
+        }
+      ],
+      "blockedBy": [],
+      "key": "BREW-298"
+    },
+    {
+      "id": "S34.2",
+      "type": "subtask",
+      "parent": "S34",
+      "summary": "Style select lists and the calendar like the design's popover",
+      "description": [
+        {
+          "file": "tickets/S34.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S34.1"
+      ],
+      "key": "BREW-299"
+    },
+    {
+      "id": "S34.3",
+      "type": "subtask",
+      "parent": "S34",
+      "summary": "Style the methods load-error banner and the landing page's last arrow",
+      "description": [
+        {
+          "file": "tickets/S34.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S34.2"
+      ],
+      "key": "BREW-300"
+    },
+    {
+      "id": "S35",
+      "type": "story",
+      "summary": "Change: One methods load at a time, one list of filter options",
+      "storyPoints": 1,
+      "description": [
+        {
+          "file": "tickets/S35.md"
+        },
+        {
+          "text": "## Technical design\n\nConventions: in story BREW-49. Seams and tests: in `spec.md` (repo root), by heading."
+        }
+      ],
+      "blockedBy": [
+        "S4",
+        "S12",
+        "S14",
+        "S16"
+      ],
+      "needs": {
+        "S4": "MethodStore with `load()`",
+        "S12": "the toolbar's filters and the \"Filter & sort\" sheet",
+        "S14": "`MethodStore.add()`",
+        "S16": "`MethodStore.rename()`"
+      },
+      "key": "BREW-301"
+    },
+    {
+      "id": "S35.1",
+      "type": "subtask",
+      "parent": "S35",
+      "summary": "Cancel an older methods load when a newer one starts",
+      "description": [
+        {
+          "file": "tickets/S35.1.md"
+        }
+      ],
+      "blockedBy": [],
+      "key": "BREW-302"
+    },
+    {
+      "id": "S35.2",
+      "type": "subtask",
+      "parent": "S35",
+      "summary": "Share the sort, roast and \"no filter\" options",
+      "description": [
+        {
+          "file": "tickets/S35.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S35.1"
+      ],
+      "key": "BREW-303"
     }
   ]
 }
