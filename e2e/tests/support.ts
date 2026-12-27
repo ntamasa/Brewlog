@@ -6,6 +6,54 @@ export function uniqueName(prefix: string): string {
 
 export const LONG_NAME = "ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs";
 
+// a design text style: Inter, 400, no letter spacing, with its size and line height
+export async function expectBodyType(
+  locator: Locator,
+  size: string,
+  lineHeight: string,
+): Promise<void> {
+  await expect(locator).toHaveCSS("font-family", /Inter/);
+  await expect(locator).toHaveCSS("font-size", size);
+  await expect(locator).toHaveCSS("font-weight", "400");
+  await expect(locator).toHaveCSS("line-height", lineHeight);
+  await expect(locator).toHaveCSS("letter-spacing", "normal");
+}
+
+// the element's box; fails the test when it has none (not rendered, or hidden)
+export async function boxOf(locator: Locator): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element has no box");
+  return box;
+}
+
+// the design's backdrop: exactly one backdrop is showing, and it has this colour
+export async function expectBackdrop(
+  page: Page,
+  color = "rgba(43, 29, 22, 0.5)",
+): Promise<void> {
+  const showing = page.locator(".cdk-overlay-backdrop-showing");
+  await expect
+    .poll(() =>
+      showing.evaluateAll((els) =>
+        els.map((el) => getComputedStyle(el).backgroundColor),
+      ),
+    )
+    .toEqual([color]);
+}
+
+// the design's shadow under a floating layer (DESIGN.md → Elevation & Depth)
+export async function expectFloatShadow(layer: Locator): Promise<void> {
+  await expect(layer).toHaveCSS(
+    "box-shadow",
+    /^color\(srgb 0\.1686\d* 0\.1137\d* 0\.0862\d* \/ 0\.35\) 0px 24px 64px -24px$/,
+  );
+}
+
 export function methodsContainer(page: Page): Locator {
   return page.locator(
     page.viewportSize()!.width < 768
@@ -187,3 +235,20 @@ export async function expectOneLine(locator: Locator): Promise<void> {
     Math.min(...rects.map((rect) => rect.bottom)),
   );
 }
+
+// Material's ring is the ::before of the button's own .mat-focus-indicator span
+export const ringOf = (button: Locator) =>
+  button.evaluate((el) => {
+    const s = getComputedStyle(
+      el.querySelector(".mat-focus-indicator")!,
+      "::before",
+    );
+    return {
+      display: s.display,
+      content: s.content,
+      width: s.borderTopWidth,
+      style: s.borderTopStyle,
+      color: s.borderTopColor,
+      marginTop: s.marginTop,
+    };
+  });

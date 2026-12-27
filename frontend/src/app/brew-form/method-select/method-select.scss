@@ -9,6 +9,8 @@ mat-form-field {
 .method-value {
   display: inline-flex;
   align-items: center;
+  // on the baseline the icon would push the line, and so the field, 5 px higher
+  vertical-align: top;
   gap: var(--spacing-sm);
 }
 
