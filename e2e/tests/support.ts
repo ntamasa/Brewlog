@@ -124,7 +124,13 @@ export async function openMethodsDialog(page: Page) {
 export async function createMethodWithBrews(
   page: Page,
   methodName: string,
-  brews: { name: string; beanName: string; origin: string; brewDate: string }[],
+  brews: {
+    name: string;
+    beanName: string;
+    origin: string;
+    brewDate: string;
+    notes?: string;
+  }[],
 ): Promise<{ id: number; name: string; brewIds: number[] }> {
   const created = await page.request.post("/api/methods", {
     data: { name: methodName },
@@ -135,11 +141,11 @@ export async function createMethodWithBrews(
   for (const brew of brews) {
     const response = await page.request.post("/api/brews", {
       data: {
+        notes: null,
         ...brew,
         methodId: method.id,
         roast: "LIGHT",
         rating: 3,
-        notes: null,
       },
     });
     expect(response.status()).toBe(201);

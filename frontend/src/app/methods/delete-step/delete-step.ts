@@ -9,12 +9,14 @@ import {
   output,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { brewCount, formatDate, methodsAz } from '../../core/format';
+import { closeSelect } from '../../core/close-select';
 import { BrewMethod, MethodBrew, Reassignment } from '../../core/models';
 
 @Component({
@@ -37,6 +39,12 @@ export class DeleteStep {
 
   protected readonly formatDate = formatDate;
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+  private readonly selects = viewChildren(MatSelect);
+
+  // R66: closes the open list of its selects and returns the element that opened it, or null
+  closePopups(): HTMLElement | null {
+    return closeSelect(this.selects().find((select) => select.panelOpen));
+  }
   private readonly injector = inject(Injector);
 
   // a brew's target by brew id; every brew starts on the protected method ("Other")

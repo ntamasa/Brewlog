@@ -24,6 +24,7 @@ import {
   methodSaveErrorMessage,
 } from '../../core/error-messages';
 import { methodsAz } from '../../core/format';
+import { closeSelect } from '../../core/close-select';
 import { BrewMethod } from '../../core/models';
 import { MethodStore } from '../../methods/method.store';
 
@@ -107,6 +108,16 @@ export class MethodSelect implements ControlValueAccessor {
 
   setDisabledState(disabled: boolean): void {
     this.isDisabled.set(disabled);
+  }
+
+  // R66: focuses the select when the methods close over a moved form
+  focus(): void {
+    this.matSelect()?.focus();
+  }
+
+  // R66: closes an open list and returns the element that opened it, or null when none is open
+  closePopups(): HTMLElement | null {
+    return closeSelect(this.matSelect());
   }
 
   protected readonly manageValue = MANAGE_VALUE;

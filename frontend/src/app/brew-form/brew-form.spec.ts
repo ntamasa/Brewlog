@@ -2091,6 +2091,16 @@ describe('BrewForm', () => {
       ).toBe('Pour Over');
     });
   });
+
+  it('focusMethodSelect() puts the focus on the method select (R66)', () => {
+    mount();
+
+    form.focusMethodSelect();
+
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('mat-select#method-btn'),
+    );
+  });
 });
 
 // BREW-35: edit mode, the brew-gone state, and the busy and error states of an edit

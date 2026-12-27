@@ -1,10 +1,1024 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteAllBrews } from "../cleanup";
 import {
+  boxOf,
   createMethodWithBrews,
+  methodsContainer,
   openMethodsDialog,
   uniqueName,
 } from "./support";
+
+test.describe("overlays follow the screen width", () => {
+  // the edit form of a brew from its card's ⋮ menu
+  async function openEditForm(page: Page, name: string): Promise<void> {
+    await page.goto(`/journal?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Edit brew" }).click();
+    // the drawer focuses Brew name after its opening, which scrolls the form to its top
+    await settledContainer(page, "app-brew-form");
+    await expect(page.locator("#name")).toBeFocused();
+  }
+
+  // the container that holds `view` at the current width, once the containers of the other
+  // width are gone and its opening animation has ended
+  async function settledContainer(page: Page, view: string): Promise<Locator> {
+    const sheets =
+      "mat-bottom-sheet-container, .brewlog-sheet-dialog mat-dialog-container";
+    const dialogs =
+      ".cdk-overlay-pane:not(.brewlog-sheet-dialog) mat-dialog-container";
+    const isPhone = (page.viewportSize()?.width ?? 0) < 768;
+    const box = page
+      .locator(isPhone ? sheets : `${dialogs}, mat-sidenav`)
+      .filter({ has: page.locator(view) });
+    // first the new container: it's there only once the app has moved the view
+    await expect(box).toHaveCount(1);
+    await expect(page.locator(isPhone ? dialogs : sheets)).toHaveCount(0);
+    await expect(box).toHaveClass(
+      /mat-bottom-sheet-container-enter|mdc-dialog--open|mat-drawer-opened/,
+    );
+    await expect
+      .poll(() =>
+        box.evaluate(
+          (el) =>
+            el
+              .getAnimations({ subtree: true })
+              .filter((a) => a.playState === "running").length,
+        ),
+      )
+      .toBe(0);
+    return box;
+  }
+
+  // scrolls the area to `ratio` of its scrollable height and returns the scrollTop it reads then
+  async function scrollTo(area: Locator, ratio: number): Promise<number> {
+    return area.evaluate(async (el, r) => {
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) throw new Error("the area does not scroll");
+      el.scrollTop = r * max;
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      return el.scrollTop;
+    }, ratio);
+  }
+
+  // polls until the area is at `ratio` of its scrollable height, within 1 px
+  async function expectPlace(area: Locator, ratio: number): Promise<void> {
+    await expect
+      .poll(async () => {
+        const { top, max } = await area.evaluate((el) => ({
+          top: el.scrollTop,
+          max: el.scrollHeight - el.clientHeight,
+        }));
+        return Math.abs(top - ratio * max) <= 1;
+      })
+      .toBe(true);
+  }
+
+  // the area's scrollTop and its largest scrollTop, read after two animation frames
+  async function readPlace(
+    area: Locator,
+  ): Promise<{ top: number; max: number }> {
+    return area.evaluate(async (el) => {
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+    });
+  }
+
+  // a method with one brew whose tasting notes are 60 lines long
+  async function createScrollBrew(page: Page): Promise<{
+    method: { id: number; name: string; brewIds: number[] };
+    brew: string;
+  }> {
+    const brew = uniqueName("Scroll brew");
+    const notes = Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join(
+      "\n",
+    );
+    const method = await createMethodWithBrews(page, uniqueName("Scroll"), [
+      {
+        name: brew,
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: today(),
+        notes,
+      },
+    ]);
+    return { method, brew };
+  }
+
+  // the scroller of the methods: the bottom sheet from the header below 768 px, else the dialog surface
+  function methodsScroller(page: Page, fromHeader: boolean): Locator {
+    return fromHeader && (page.viewportSize()?.width ?? 0) < 768
+      ? page.locator("mat-bottom-sheet-container")
+      : page.locator(".mat-mdc-dialog-surface");
+  }
+
+  // deletes the brews, then the method
+  async function removeWithBrews(
+    page: Page,
+    method: { id: number; brewIds: number[] },
+  ): Promise<void> {
+    for (const id of method.brewIds) {
+      const deleted = await page.request.delete(`/api/brews/${id}`);
+      expect(deleted.status()).toBe(204);
+    }
+    const removed = await page.request.post(
+      `/api/methods/${method.id}/delete`,
+      {
+        data: { reassignments: [] },
+      },
+    );
+    expect(removed.status()).toBe(200);
+  }
+
+  test("the edit form keeps its changed value when the window narrows", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const name = uniqueName("Rehost");
+    let id: number | undefined;
+    try {
+      const methods = (await (
+        await page.request.get("/api/methods")
+      ).json()) as { id: number; name: string }[];
+      const pourOver = methods.find((m) => m.name === "Pour Over");
+      if (!pourOver) throw new Error("the seeded Pour Over method is missing");
+      const response = await page.request.post("/api/brews", {
+        data: {
+          name,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          methodId: pourOver.id,
+          roast: "LIGHT",
+          rating: 4,
+          brewDate: today(),
+          notes: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+      id = ((await response.json()) as { id: number }).id;
+
+      await openEditForm(page, name);
+      await page.locator("mat-sidenav #origin").fill("Ethiopia");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      await expect(
+        page.locator("mat-bottom-sheet-container #origin"),
+      ).toHaveValue("Ethiopia");
+      await expect(page.locator("mat-bottom-sheet-container")).toBeVisible();
+      await expect(page.locator("mat-sidenav #origin")).toHaveCount(0);
+    } finally {
+      if (id !== undefined) {
+        const deleted = await page.request.delete(`/api/brews/${id}`);
+        expect(deleted.status()).toBe(204);
+      }
+    }
+  });
+
+  test("a click on the backdrop of moved methods returns the focus", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    const brew = uniqueName("Backdrop brew");
+    const method = await createMethodWithBrews(page, uniqueName("Backdrop"), [
+      {
+        name: brew,
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: today(),
+      },
+    ]);
+    try {
+      const sizes = [
+        [
+          { width: 1440, height: 900 },
+          { width: 390, height: 844 },
+        ],
+        [
+          { width: 390, height: 844 },
+          { width: 1440, height: 900 },
+        ],
+      ] as const;
+      for (const [first, second] of sizes) {
+        // from the header
+        await page.setViewportSize(first);
+        await openMethodsDialog(page);
+        await page.setViewportSize(second);
+        await settledContainer(page, "app-methods-dialog");
+        await page.mouse.click(5, 5);
+        await expect(methodsContainer(page)).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Manage methods" }),
+        ).toBeFocused();
+
+        // from the form
+        await page.setViewportSize(first);
+        await openEditForm(page, brew);
+        await page.getByRole("combobox", { name: "Brew method" }).click();
+        await page.getByRole("option", { name: "Manage methods…" }).click();
+        await page.setViewportSize(second);
+        await settledContainer(page, "app-methods-dialog");
+        await page.mouse.click(5, 5);
+        await expect(page.locator("mat-dialog-container")).toHaveCount(0);
+        await expect(page.locator("#method-btn")).toBeFocused();
+        await expect(page.locator("app-brew-form")).toHaveCount(1);
+      }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form stays at its end when the phone is rotated", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 1);
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewportSize(size);
+        await settledContainer(page, "app-brew-form");
+        await expectPlace(body, 1);
+        await expect(page.locator("#name")).toBeFocused();
+        await expect(page.locator("#name")).not.toBeInViewport();
+      }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form comes back to the same place after a wide layout", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const start = await scrollTo(body, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-brew-form");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expect
+        .poll(async () =>
+          Math.abs((await body.evaluate((el) => el.scrollTop)) - start),
+        )
+        .toBeLessThanOrEqual(1);
+      await expect(page.locator("#name")).toBeFocused();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes keep their place", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      await scrollTo(notes, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, 0.5);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form keeps the place it has after the window got lower", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 1);
+      await page.getByRole("button", { name: "Close without saving" }).focus();
+      const before = await readPlace(body);
+      await page.setViewportSize({ width: 1440, height: 600 });
+      await expect
+        .poll(async () => (await readPlace(body)).max)
+        .toBeGreaterThan(before.max);
+      const lowered = await readPlace(body);
+      expect(Math.abs(lowered.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(body, lowered.top / lowered.max);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes keep the place they have after lines were added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      await scrollTo(notes, 0.2);
+      await notes.click({ position: { x: 10, y: 84 } });
+      const before = await readPlace(notes);
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        const at = el.value.split("\n").slice(0, 16).join("\n").length;
+        el.setRangeText("\n".repeat(30), at, at, "preserve");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const cursorLine = await notes.evaluate(
+        (el: HTMLTextAreaElement) =>
+          el.value.slice(0, el.selectionStart).split("\n").length,
+      );
+      expect(cursorLine).toBe(15);
+      await expect
+        .poll(async () => (await readPlace(notes)).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(notes);
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, grown.top / grown.max);
+      await expect(notes).toBeFocused();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the form keeps the place it has after a field error was added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const origin = page.locator("#origin");
+      await origin.fill("");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.locator("app-brew-form .banner-error")).toBeFocused();
+      await origin.fill("Kenya");
+      await expect(page.locator("app-brew-form mat-error")).toHaveCount(0);
+      await expect(page.locator("app-brew-form .banner-error")).toBeVisible();
+      await scrollTo(body, 0.5);
+      await expect(origin).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(body);
+      await origin.fill("");
+      await expect(page.locator("app-brew-form mat-error")).toHaveText(
+        "Enter where the beans are from",
+      );
+      await page.getByRole("button", { name: "Close without saving" }).focus();
+      await expect
+        .poll(async () => (await readPlace(body)).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(body);
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(body, grown.top / grown.max);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps the place it has after a method was added", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 600 });
+    const name = uniqueName("Row");
+    const input = page.locator("app-methods-dialog #new-m");
+    try {
+      await openMethodsDialog(page);
+      await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await input.fill(name);
+      const scroller = methodsScroller(page, true);
+      const ratio = await scroller.evaluate((el) => {
+        const box = el.querySelector("#new-m")!.getBoundingClientRect();
+        const top =
+          box.top - el.getBoundingClientRect().top + el.scrollTop - 24;
+        return Math.min(1, top / (el.scrollHeight - el.clientHeight));
+      });
+      await scrollTo(scroller, ratio);
+      await expect(input).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(scroller);
+      expect(before.top).toBeGreaterThan(0);
+      await input.press("Enter");
+      await expect(
+        page.locator("app-methods-dialog li.m-row", { hasText: name }),
+      ).toBeVisible();
+      await expect(input).toBeFocused();
+      await input.blur();
+      await expect
+        .poll(async () => (await readPlace(methodsScroller(page, true))).max)
+        .toBeGreaterThan(before.max);
+      const grown = await readPlace(methodsScroller(page, true));
+      expect(Math.abs(grown.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), grown.top / grown.max);
+    } finally {
+      const listed = await page.request.get("/api/methods");
+      expect(listed.status()).toBe(200);
+      const methods = (await listed.json()) as { id: number; name: string }[];
+      for (const added of methods.filter((m) => m.name === name)) {
+        await removeWithBrews(page, { id: added.id, brewIds: [] });
+      }
+    }
+  });
+
+  test("Tasting notes keep the place they have after their handle was dragged", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const notes = page.locator("#notes");
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(notes, 0.2);
+      await notes.click({ position: { x: 10, y: 84 } });
+      await expect(notes).toBeFocused();
+      await expect(notes).toBeInViewport({ ratio: 1 });
+      const before = await readPlace(notes);
+      const box = await boxOf(notes);
+      const form = await boxOf(body);
+      const start = { x: box.x + box.width - 4, y: box.y + box.height - 4 };
+      const end = { x: form.x + form.width - 24, y: start.y + 100 };
+      const onBody = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.matches(".body"),
+        end,
+      );
+      expect(onBody).toBe(true);
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 5 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await readPlace(notes)).max)
+        .toBeLessThan(before.max);
+      const dragged = await readPlace(notes);
+      expect(Math.abs(dragged.top - before.top)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expectPlace(notes, dragged.top / dragged.max);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes go to the cursor's line when it was scrolled out of view", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const notes = page.locator("#notes");
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(0, 0);
+      });
+      await scrollTo(body, 1);
+      expect(await scrollTo(notes, 1)).toBeGreaterThan(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-brew-form");
+      await expect(notes).toBeFocused();
+      await expect.poll(() => notes.evaluate((el) => el.scrollTop)).toBe(0);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("Tasting notes that are scrolled away keep their place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      const body = page.locator("app-brew-form .body");
+      const notes = page.locator("#notes");
+      await notes.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(0, 0);
+      });
+      await scrollTo(notes, 1);
+      await scrollTo(body, 0);
+      await expect(notes).not.toBeInViewport();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-brew-form");
+      await expect(notes).toBeFocused();
+      await expectPlace(notes, 1);
+      await expectPlace(body, 0);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps its place, from the header", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method } = await createScrollBrew(page);
+    try {
+      await openMethodsDialog(page);
+      await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await scrollTo(methodsScroller(page, true), 0.5);
+      await page.setViewportSize({ width: 390, height: 600 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), 0.5);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, true), 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the methods list keeps its place, over the form", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      await page.getByRole("combobox", { name: "Brew method" }).click();
+      await page.getByRole("option", { name: "Manage methods…" }).click();
+      await settledContainer(page, "app-methods-dialog");
+      await expect(
+        page
+          .locator("app-methods-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await scrollTo(methodsScroller(page, false), 0.5);
+      const body = page.locator("app-brew-form .body");
+      await scrollTo(body, 0.5);
+      await page.setViewportSize({ width: 390, height: 600 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, false), 0.5);
+      await expectPlace(body, 0.5);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-methods-dialog");
+      await expectPlace(methodsScroller(page, false), 0.5);
+      await expectPlace(body, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("the delete step's brew list keeps its place", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const method = await createMethodWithBrews(
+      page,
+      uniqueName("Scroll"),
+      Array.from({ length: 8 }, (_, i) => ({
+        name: uniqueName(`Scroll brew ${i + 1}`),
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: today(),
+      })),
+    );
+    try {
+      await openMethodsDialog(page);
+      await page.locator(`button[aria-label="Delete ${method.name}"]`).click();
+      const list = page.locator("app-delete-step .rb-list");
+      await expect(list).toBeVisible();
+      await settledContainer(page, "app-delete-step");
+      await scrollTo(list, 0.5);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await settledContainer(page, "app-delete-step");
+      await expectPlace(list, 0.5);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settledContainer(page, "app-delete-step");
+      await expectPlace(list, 0.5);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  test("a focused field that was on screen stays on screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await openEditForm(page, brew);
+      await scrollTo(page.locator("app-brew-form .body"), 0.5);
+      await page.locator("#origin").click();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await settledContainer(page, "app-brew-form");
+      await expect(page.locator("#origin")).toBeFocused();
+      await expect(page.locator("#origin")).toBeInViewport();
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  // the brew detail's scroller: the dialog surface from 768 px, the bottom sheet below
+  function detailScroller(page: Page): Locator {
+    return (page.viewportSize()?.width ?? 0) < 768
+      ? page.locator("mat-bottom-sheet-container")
+      : page.locator(".mat-mdc-dialog-surface");
+  }
+
+  test("the brew detail keeps its place", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { method, brew } = await createScrollBrew(page);
+    try {
+      await page.goto(`/journal?q=${encodeURIComponent(brew)}`);
+      await page.getByRole("button", { name: brew, exact: true }).click();
+      await settledContainer(page, "app-brew-detail-dialog");
+      await expect(
+        page
+          .locator("app-brew-detail-dialog")
+          .getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await scrollTo(detailScroller(page), 0.5);
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize(size);
+        await settledContainer(page, "app-brew-detail-dialog");
+        await expectPlace(detailScroller(page), 0.5);
+        // the focus doesn't pull the view to the top
+        await expect(
+          page
+            .locator("app-brew-detail-dialog")
+            .getByRole("button", { name: "Close", exact: true }),
+        ).toBeFocused();
+        await expectPlace(detailScroller(page), 0.5);
+      }
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+
+  // the gaps between the detail's content and the edges of what scrolls it, in px
+  async function detailGaps(page: Page): Promise<{
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }> {
+    return detailScroller(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const kicker = el.querySelector(".kicker")!.getBoundingClientRect();
+      const actions = el.querySelector(".actions")!.getBoundingClientRect();
+      return {
+        left: kicker.left - box.left,
+        right: box.left + el.clientWidth - kicker.right,
+        top: kicker.top - box.top + el.scrollTop,
+        bottom: el.scrollHeight - (actions.bottom - box.top + el.scrollTop),
+      };
+    });
+  }
+
+  // the gaps the design asks for: 48 px from 768 px, else the sheet's 24 px (36 px at the top)
+  function designGaps(width: number): {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  } {
+    return width >= 768
+      ? { left: 48, right: 48, top: 48, bottom: 48 }
+      : { left: 24, right: 24, top: 36, bottom: 24 };
+  }
+
+  for (const sizes of [
+    [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ],
+    [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ],
+    [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ],
+  ]) {
+    test(`the brew detail has its design's padding, ${sizes.map((s) => s.width).join(" to ")} px`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop");
+      await page.setViewportSize(sizes[0]);
+      const brewName = uniqueName("Pad brew");
+      const method = await createMethodWithBrews(page, uniqueName("Pad"), [
+        {
+          name: brewName,
+          beanName: "AA Kiambu",
+          origin: "Kenya",
+          brewDate: today(),
+        },
+      ]);
+      try {
+        await page.goto(`/journal?q=${encodeURIComponent(brewName)}`);
+        await page.getByRole("button", { name: brewName, exact: true }).click();
+        for (const [i, size] of sizes.entries()) {
+          if (i > 0) await page.setViewportSize(size);
+          await settledContainer(page, "app-brew-detail-dialog");
+          const gaps = await detailGaps(page);
+          const expected = designGaps(size.width);
+          for (const side of ["left", "right", "top", "bottom"] as const) {
+            expect(
+              Math.abs(gaps[side] - expected[side]),
+              `${side} gap at ${size.width} × ${size.height}`,
+            ).toBeLessThanOrEqual(1);
+          }
+        }
+      } finally {
+        await removeWithBrews(page, method);
+      }
+    });
+  }
+
+  // the heading "Your brews" behind an open overlay, from the top of the screen
+  async function headingTop(page: Page): Promise<number> {
+    return page
+      .locator("main h1", { hasText: "Your brews" })
+      .evaluate((el) => el.getBoundingClientRect().top);
+  }
+
+  // a wheel over the backdrop leaves the journal behind it where it is
+  async function expectPageStill(page: Page): Promise<void> {
+    const before = await headingTop(page);
+    await page.mouse.move(5, 5);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(250);
+    expect(await headingTop(page)).toBe(before);
+  }
+
+  // once the last overlay has closed the journal scrolls again; a closing container holds the
+  // page block until its animation ends, so the wheel turns on every poll
+  async function expectPageScrolls(page: Page): Promise<void> {
+    const before = await headingTop(page);
+    await page.mouse.move(5, 5);
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 400);
+        return headingTop(page);
+      })
+      .toBeLessThan(before);
+  }
+
+  // the page is longer than the screen, so that a wheel can move it
+  async function expectScrollable(page: Page): Promise<void> {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollHeight > window.innerHeight,
+        ),
+      )
+      .toBe(true);
+  }
+
+  // nine brews of one method, named "<prefix> 1" to "<prefix> 9"; the newest is listed first
+  function nineBrews(prefix: string) {
+    return Array.from({ length: 9 }, (_, i) => ({
+      name: `${prefix} ${i + 1}`,
+      beanName: "AA Kiambu",
+      origin: "Kenya",
+      brewDate: today(),
+    }));
+  }
+
+  // the journal filtered to the nine brews, with the newest card's name on the screen
+  async function openNineBrews(page: Page, prefix: string): Promise<void> {
+    await page.goto(`/journal?q=${encodeURIComponent(prefix)}`);
+    await expect(
+      page.getByRole("button", { name: `${prefix} 9`, exact: true }),
+    ).toBeVisible();
+    await expectScrollable(page);
+  }
+
+  // the edit form of the newest brew, from its card's ⋮ menu
+  async function openNewestEdit(page: Page, prefix: string): Promise<void> {
+    await page
+      .getByRole("button", { name: `Actions for ${prefix} 9`, exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit brew" }).click();
+  }
+
+  const closeIn = (page: Page, view: string) =>
+    page
+      .locator(view)
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+
+  const overlays: {
+    name: string;
+    view: string;
+    open: (page: Page, prefix: string) => Promise<void>;
+    close: (page: Page) => Promise<void>;
+  }[] = [
+    {
+      name: "the brew detail",
+      view: "app-brew-detail-dialog",
+      open: async (page, prefix) =>
+        page.getByRole("button", { name: `${prefix} 9`, exact: true }).click(),
+      close: (page) => closeIn(page, "app-brew-detail-dialog"),
+    },
+    {
+      name: "the methods from the header",
+      view: "app-methods-dialog",
+      open: async (page) =>
+        page.getByRole("button", { name: "Manage methods" }).click(),
+      close: (page) => closeIn(page, "app-methods-dialog"),
+    },
+    {
+      name: "the methods over the form",
+      view: "app-methods-dialog",
+      open: async (page, prefix) => {
+        await openNewestEdit(page, prefix);
+        await page.getByRole("combobox", { name: "Brew method" }).click();
+        await page.getByRole("option", { name: "Manage methods…" }).click();
+      },
+      close: async (page) => {
+        await closeIn(page, "app-methods-dialog");
+        await expect(page.locator("app-methods-dialog")).toHaveCount(0);
+        await settledContainer(page, "app-brew-form");
+        await expectPageStill(page);
+        await page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click();
+      },
+    },
+    {
+      name: "the edit form",
+      view: "app-brew-form",
+      open: openNewestEdit,
+      close: (page) =>
+        page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click(),
+    },
+  ];
+
+  for (const [first, second] of [
+    [
+      { width: 1440, height: 600 },
+      { width: 390, height: 844 },
+    ],
+    [
+      { width: 390, height: 844 },
+      { width: 1440, height: 600 },
+    ],
+  ] as const) {
+    for (const overlay of overlays) {
+      test(`the journal stays still behind ${overlay.name}, ${first.width} px first`, async ({
+        page,
+      }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop");
+        await page.setViewportSize(first);
+        const prefix = uniqueName("Lock brew");
+        const method = await createMethodWithBrews(
+          page,
+          uniqueName("Lock"),
+          nineBrews(prefix),
+        );
+        try {
+          await openNineBrews(page, prefix);
+          await overlay.open(page, prefix);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await page.setViewportSize(second);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await page.setViewportSize(first);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await overlay.close(page);
+          await expectPageScrolls(page);
+        } finally {
+          await removeWithBrews(page, method);
+        }
+      });
+    }
+  }
+
+  // the create form is the first overlay since the page was loaded: no CDK overlay was created yet
+  for (const size of [
+    { width: 1440, height: 600 },
+    { width: 1024, height: 700 },
+  ]) {
+    test(`the journal stays still behind the create form as the first overlay, ${size.width} px`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop");
+      await page.setViewportSize(size);
+      const prefix = uniqueName("Lock brew");
+      const method = await createMethodWithBrews(
+        page,
+        uniqueName("Lock"),
+        nineBrews(prefix),
+      );
+      try {
+        await openNineBrews(page, prefix);
+        await expect(page.locator(".cdk-overlay-container")).toHaveCount(0);
+        await page
+          .locator(".app-header button", { hasText: "Add brew" })
+          .click();
+        await settledContainer(page, "app-brew-form");
+        await expectPageStill(page);
+        await page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click();
+        await expectPageScrolls(page);
+      } finally {
+        await removeWithBrews(page, method);
+      }
+    });
+  }
+
+  test("the landing page scrolls after Back from the open form", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 600 });
+    const prefix = uniqueName("Lock brew");
+    const method = await createMethodWithBrews(
+      page,
+      uniqueName("Lock"),
+      nineBrews(prefix),
+    );
+    try {
+      await page.goto("/");
+      await expectScrollable(page);
+      await page.getByRole("link", { name: "Open my journal" }).first().click();
+      await expectScrollable(page);
+      await page
+        .getByRole("button", { name: /^Actions for / })
+        .first()
+        .click();
+      await page.getByRole("menuitem", { name: "Edit brew" }).click();
+      await settledContainer(page, "app-brew-form");
+      await expectPageStill(page);
+      await page.goBack();
+      await expect(
+        page.getByRole("heading", {
+          name: "Remember every cup worth remembering.",
+        }),
+      ).toBeVisible();
+      await expect
+        .poll(async () => {
+          await page.mouse.move(5, 5);
+          await page.mouse.wheel(0, 400);
+          return page.evaluate(() => window.scrollY);
+        })
+        .toBeGreaterThan(0);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
+});
 
 function today(): string {
   const now = new Date();

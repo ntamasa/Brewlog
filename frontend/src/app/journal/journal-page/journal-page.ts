@@ -13,6 +13,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -26,11 +27,13 @@ import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { filter, switchMap, take } from 'rxjs';
 import { BrewForm } from '../../brew-form/brew-form';
 import { brewCount } from '../../core/format';
+import { ScrollPlaces } from '../../core/scroll-places';
 import { Brew, BrewQuery } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { MethodStore } from '../../methods/method.store';
 import { MethodsDialog } from '../../methods/methods-dialog/methods-dialog';
 import { OVERLAY_HANDLE, OverlayOutlet } from '../../core/overlay-outlet';
+import { PageScrollLock } from '../../core/page-scroll-lock';
 import { SheetOrDialog, SheetOrDialogRef } from '../../core/sheet-or-dialog';
 import { Viewport } from '../../core/viewport';
 import { BrewCard } from '../brew-card/brew-card';
@@ -54,6 +57,7 @@ type FocusReturn =
 @Component({
   selector: 'app-journal-page',
   host: { '(document:keydown.escape)': 'onBodyEscape($event)' },
+  providers: [ScrollPlaces],
   imports: [
     RouterLink,
     MatButtonModule,
@@ -86,6 +90,10 @@ export class JournalPage implements OnInit {
   private methodsEscOff: (() => void) | null = null;
   private readonly sheetOrDialog = inject(SheetOrDialog);
   private readonly viewport = inject(Viewport);
+  private readonly scrollPlaces = inject(ScrollPlaces);
+  private readonly pageScrollLock = inject(PageScrollLock);
+  // the drawer has no CDK overlay, so the page block of the form drawer is held here (Page scroll block)
+  private readonly drawerLock = this.pageScrollLock.strategy();
   private readonly formSlot = viewChild.required('formSlot', { read: ViewContainerRef });
   private focusReturn: FocusReturn | null = null;
   // the form's close animation is running: a new form may replace it
@@ -94,8 +102,22 @@ export class JournalPage implements OnInit {
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
+  // the counterparts of the create form's opener and of the methods' opener, one per width (R66)
+  private readonly addBrew = viewChild.required('addBrew', { read: ElementRef });
+  private readonly fab = viewChild.required('fab', { read: ElementRef });
+  private readonly methodsText = viewChild.required('methodsText', { read: ElementRef });
+  private readonly methodsIcon = viewChild.required('methodsIcon', { read: ElementRef });
+  // the overlays a width crossing moved: each is reset when it opens (Re-host on crossing)
+  private formMoved = false;
+  private methodsMoved = false;
+  private detailMoved = false;
+  private detail: { ref: SheetOrDialogRef<BrewDetailDialog, BrewDetailResult>; brew: Brew } | null =
+    null;
+  private filtersRef: MatBottomSheetRef<FiltersSheet> | null = null;
   private readonly urlReady = signal(false);
   private readonly destroyRef = inject(DestroyRef);
+  // a container that closes with the page (tests, navigation) must not schedule focus after it
+  private destroyed = false;
   protected readonly store = inject(JournalStore);
   protected readonly methodStore = inject(MethodStore);
   protected readonly sidenav = viewChild.required(MatSidenav);
@@ -116,6 +138,11 @@ export class JournalPage implements OnInit {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      // Back with the drawer open destroys the page without closing the drawer
+      this.drawerLock.disable();
+    });
     // the only writer of the URL: a change replaces the entry only when the store says so (B29)
     effect(() => {
       if (!this.urlReady()) return;
@@ -133,6 +160,27 @@ export class JournalPage implements OnInit {
         this.focusPending.set(false);
         afterNextRender(() => this.returnFocus(), { injector: this.injector });
       }
+    });
+    // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
+    let firstRun = true;
+    effect(() => {
+      this.viewport.isPhone(); // the effect runs again on every change
+      if (firstRun) {
+        firstRun = false;
+        return;
+      }
+      untracked(() => this.rehost());
+    });
+    // "Filter & sort" closes only when the full toolbar appears, at 1120 px (R66, B33)
+    effect(() => {
+      if (!this.viewport.isDesktop()) return;
+      untracked(() => {
+        if (!this.filtersRef) return;
+        this.filtersRef.dismiss();
+        afterNextRender(() => document.querySelector<HTMLElement>('#q')?.focus(), {
+          injector: this.injector,
+        });
+      });
     });
   }
 
@@ -176,8 +224,9 @@ export class JournalPage implements OnInit {
     this.dropForm();
     if (this.methodStore.status() === 'idle') this.methodStore.load();
     this.focusReturn = focusReturn;
+    this.formMoved = false;
     this.createForm(brew ? 'edit' : 'create', brew);
-    this.hostForm();
+    this.hostForm(false);
   }
 
   private dropForm(): void {
@@ -203,7 +252,7 @@ export class JournalPage implements OnInit {
   }
 
   // below 768 px the form's live view goes into a bottom sheet, from 768 px into the drawer
-  private hostForm(): void {
+  private hostForm(rehost: boolean): void {
     const ref = this.formRef;
     if (!ref) return;
     if (this.viewport.isPhone()) {
@@ -212,9 +261,10 @@ export class JournalPage implements OnInit {
         ariaLabel: ref.instance.mode() === 'edit' ? 'Edit brew' : 'Log a brew',
         ariaModal: true,
         backdropClass: 'brewlog-backdrop',
-        autoFocus: '[cdkFocusInitial]',
+        autoFocus: rehost ? false : '[cdkFocusInitial]',
         disableClose: true,
         restoreFocus: false,
+        scrollStrategy: this.pageScrollLock.strategy(),
         panelClass: ['brewlog-sheet', 'brew-form-sheet'],
       });
       this.formSheet = sheet;
@@ -227,6 +277,8 @@ export class JournalPage implements OnInit {
       return;
     }
     this.formSlot().insert(ref.hostView);
+    this.sidenav().autoFocus = rehost ? false : '[cdkFocusInitial]';
+    this.drawerLock.enable();
     void this.sidenav().open();
   }
 
@@ -283,18 +335,39 @@ export class JournalPage implements OnInit {
     this.formClosing = true;
     const sheet = this.formSheet;
     if (sheet) {
-      this.formEscOff?.(); // before release(): the listener sits on this sheet's container
-      this.formEscOff = null;
-      sheet.instance.release(); // first, or the closing sheet destroys the form's view
-      sheet.dismiss(); // hostForm()'s afterDismissed() handler does the rest
+      this.discardFormSheet(sheet); // hostForm()'s afterDismissed() handler does the rest
       return;
     }
     // MatDrawer.close() also resolves when a reopen emits "open", so the form is checked, not the promise
+    this.drawerLock.disable();
     void this.sidenav()
       .close()
       .then(() => {
-        if (ref === this.formRef) this.formClosed();
+        // a crossing that interrupted this close has re-hosted the form: it stays
+        if (ref === this.formRef && this.formClosing) this.formClosed();
       });
+  }
+
+  // the only place with the release order of the form sheet. It doesn't touch formSheet:
+  // closeForm() leaves it set, so afterDismissed() still calls formClosed()
+  private discardFormSheet(sheet: MatBottomSheetRef<OverlayOutlet>): void {
+    this.formEscOff?.(); // before release(): the listener sits on this sheet's container
+    this.formEscOff = null;
+    sheet.instance.release(); // first, or the closing sheet destroys the form's view
+    sheet.dismiss();
+  }
+
+  // the only place with the release order of the methods' container. closed: it closed itself
+  // (Back, Forward), so Material has already destroyed the view
+  private discardMethodsHost(closed = false): void {
+    const host = this.methodsHost;
+    if (!host) return;
+    this.methodsHost = null; // no longer current: its afterClosed() does nothing
+    this.methodsEscOff?.(); // before release(): the listener sits on the old container
+    this.methodsEscOff = null;
+    if (closed) return;
+    host.componentInstance.release(); // first, or the closing container destroys the view
+    host.close();
   }
 
   private formClosed(): void {
@@ -321,43 +394,66 @@ export class JournalPage implements OnInit {
     const target = this.focusReturn;
     this.focusReturn = null;
     if (target?.kind === 'create') {
-      if (target.opener.isConnected) {
-        target.opener.focus();
+      const opener = this.formMoved ? this.counterpart(target.opener) : target.opener;
+      if (opener.isConnected) {
+        opener.focus();
       } else {
         this.heading().nativeElement.focus();
       }
       return;
     }
     if (target?.kind === 'edit' || target?.kind === 'delete') {
-      const card = this.cards().find((c) => c.brew().id === target.brewId);
-      if (card !== undefined) {
-        if (target.via === 'menu') card.focusMenu();
-        else card.focusName();
-        return;
-      }
+      this.focusCard(target.brewId, target.via);
+      return;
     }
     this.heading().nativeElement.focus();
   }
 
-  protected openDetail(brew: Brew): void {
-    this.sheetOrDialog
-      .open<BrewDetailDialog, BrewDetailResult | undefined>(BrewDetailDialog, {
+  // the brew's card, its ⋮ or its name, or the heading when the card is gone (R53, R55, R66)
+  private focusCard(brewId: number, via: 'menu' | 'detail'): void {
+    const card = this.cards().find((c) => c.brew().id === brewId);
+    if (!card) this.heading().nativeElement.focus();
+    else if (via === 'menu') card.focusMenu();
+    else card.focusName();
+  }
+
+  // after a move, the header or FAB button of the new width stands in for the one that opened the form
+  private counterpart(opener: HTMLElement): HTMLElement {
+    const addBrew = this.addBrew().nativeElement;
+    const fab = this.fab().nativeElement;
+    if (opener !== addBrew && opener !== fab) return opener;
+    return this.viewport.isPhone() ? fab : addBrew;
+  }
+
+  protected openDetail(brew: Brew, rehost = false): void {
+    if (!rehost) this.detailMoved = false;
+    // a moved detail gets no initial focus and no focus return: rehost() puts the focus back
+    const moved = rehost ? ({ autoFocus: false, restoreFocus: false } as const) : {};
+    const ref = this.sheetOrDialog.open<BrewDetailDialog, BrewDetailResult | undefined>(
+      BrewDetailDialog,
+      {
         data: { brew },
         ariaLabel: brew.name,
         width: '640px',
         maxWidth: '100vw',
         maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
-        autoFocus: '[cdkFocusInitial]',
         panelClass: 'brew-detail-panel',
-      })
-      .afterClosed()
-      .subscribe((result) => {
-        if (result === 'edit') {
-          this.openEdit(brew, 'detail');
-        } else if (result === 'delete') {
-          this.openDelete(brew, 'detail');
-        }
-      });
+        ...moved,
+      },
+    );
+    this.detail = { ref, brew };
+    ref.afterClosed().subscribe((result) => {
+      if (ref !== this.detail?.ref) return; // closed by a move: it runs no effect
+      this.detail = null;
+      if (result === 'edit') {
+        this.openEdit(brew, 'detail');
+      } else if (result === 'delete') {
+        this.openDelete(brew, 'detail');
+      } else if (this.detailMoved && !this.destroyed) {
+        // the card's name, or the heading when a search has taken the card away
+        afterNextRender(() => this.focusCard(brew.id, 'detail'), { injector: this.injector });
+      }
+    });
   }
 
   protected onPageChange(page: number): void {
@@ -380,12 +476,15 @@ export class JournalPage implements OnInit {
       }),
     });
     this.methodsFrom = this.formRef ? 'form' : 'header';
-    this.hostMethods();
+    this.methodsMoved = false;
+    this.hostMethods(false);
   }
 
-  private hostMethods(): void {
+  private hostMethods(rehost: boolean): void {
     const ref = this.methodsRef;
     if (!ref) return;
+    // a moved container gets no initial focus and no focus return: rehost() puts the focus back
+    const moved = rehost ? ({ autoFocus: false, restoreFocus: false } as const) : {};
     // below 768 px over an open form sheet: a sheet-styled dialog, as Material allows one sheet
     const host =
       this.viewport.isPhone() && this.formRef !== null
@@ -393,6 +492,7 @@ export class JournalPage implements OnInit {
             data: { view: ref.hostView },
             ariaLabel: 'Brew methods',
             disableClose: true,
+            ...moved,
           })
         : this.sheetOrDialog.open<OverlayOutlet, void>(OverlayOutlet, {
             data: { view: ref.hostView },
@@ -400,6 +500,7 @@ export class JournalPage implements OnInit {
             width: '560px',
             maxHeight: 'calc(100vh - 2 * var(--spacing-xl))',
             disableClose: true,
+            ...moved,
           });
     this.methodsHost = host;
     host.backdropClick().subscribe(() => ref.instance.requestClose());
@@ -412,20 +513,110 @@ export class JournalPage implements OnInit {
   // closed: the container closed itself (Back, Forward), so Material has destroyed the view
   private closeMethods(closed = false): void {
     const ref = this.methodsRef;
-    const host = this.methodsHost;
-    if (!ref || !host) return;
-    this.methodsHost = null;
-    this.methodsEscOff?.(); // before release(): the listener sits on the old container
-    this.methodsEscOff = null;
-    if (!closed) {
-      host.componentInstance.release(); // first, or the closing container destroys the view
-      host.close();
+    if (!ref || !this.methodsHost) return;
+    const from = this.methodsFrom;
+    // Material takes the focus back into the container on a backdrop click, so not before it has closed
+    if (this.methodsMoved && !closed) {
+      this.methodsHost.afterClosed().subscribe(() => this.focusAfterMethodsMoved(from));
     }
+    this.discardMethodsHost(closed);
     this.methodStore.load();
     this.store.reload();
     this.formRef?.instance.methodsDeleted(ref.instance.deletedIds());
     ref.destroy();
     this.methodsRef = null;
+    // Back and Forward have already closed the container: its focus return is now
+    if (this.methodsMoved && closed) this.focusAfterMethodsMoved(from);
+  }
+
+  // R66: the methods that were moved go back to their opener's counterpart, or to the form's method select
+  private focusAfterMethodsMoved(from: 'header' | 'form'): void {
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        // the user has moved the focus to another control by now: it stays there
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        if (from === 'form') this.formRef?.instance.focusMethodSelect();
+        else
+          (this.viewport.isPhone() ? this.methodsIcon() : this.methodsText()).nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  // R66: the open form and methods move into the container of the new width, with their state
+  private rehost(): void {
+    this.scrollPlaces.crossed();
+    const restores = [this.formRef, this.methodsRef].flatMap((ref) =>
+      ref ? [this.scrollPlaces.take(ref.location.nativeElement)] : [],
+    );
+    // an open calendar or list closes first: it would stay behind the moved view
+    const opener =
+      this.methodsRef?.instance.closePopups() ?? this.formRef?.instance.closePopups() ?? null;
+    const active = opener ?? (document.activeElement as HTMLElement | null);
+    const keep = [this.formRef, this.methodsRef].some((ref) =>
+      ref?.location.nativeElement.contains(active),
+    )
+      ? active
+      : null;
+    const methodsOpen = this.methodsRef !== null && this.methodsHost !== null;
+    if (methodsOpen) {
+      this.discardMethodsHost();
+    }
+    if (this.formRef) {
+      this.formClosing = false; // a crossing during the close animation re-hosts the form
+      if (this.formSheet) {
+        const old = this.formSheet;
+        this.formSheet = null; // no longer current: its afterDismissed() does nothing
+        this.discardFormSheet(old);
+      } else {
+        this.formSlot().detach();
+        this.drawerLock.disable();
+        void this.sidenav().close();
+      }
+      this.hostForm(true);
+      this.formMoved = true;
+    }
+    // after the form, so the methods stay on top of it
+    if (methodsOpen) {
+      this.hostMethods(true);
+      this.methodsMoved = true;
+    }
+    if (this.detail) {
+      const { ref, brew } = this.detail;
+      const old = ref.componentInstance.host;
+      const hadFocus = old.querySelector('[cdkFocusInitial]') === document.activeElement;
+      const restore = this.scrollPlaces.take(old);
+      this.detail = null; // no longer current: its afterClosed does nothing
+      ref.close();
+      this.openDetail(brew, true);
+      this.detailMoved = true;
+      // the old detail is still in the DOM while it closes, so the new one is reached through its host
+      const host = this.detail!.ref.componentInstance.host;
+      afterNextRender(
+        () => {
+          restore(host);
+          const close = host.querySelector<HTMLElement>('[cdkFocusInitial]');
+          if (close) this.scrollPlaces.focus(close, hadFocus);
+        },
+        { injector: this.injector },
+      );
+    }
+    const top = this.methodsRef ?? this.formRef; // the methods lie over the form
+    if (top) {
+      afterNextRender(
+        () => {
+          const host: HTMLElement = top.location.nativeElement;
+          for (const restore of restores) restore();
+          const kept = keep?.isConnected ? keep : null;
+          const target = kept ?? host.querySelector<HTMLElement>('[cdkFocusInitial]');
+          if (target) this.scrollPlaces.focus(target, kept !== null);
+        },
+        // the moved view's injector: with JournalPage's own, the form sheet's focus hook runs later and wins
+        { injector: top.injector },
+      );
+    }
   }
 
   // Esc on a container itself: the host handler of the component inside never sees it
@@ -444,12 +635,16 @@ export class JournalPage implements OnInit {
   }
 
   protected openFilters(): void {
-    this.bottomSheet.open(FiltersSheet, {
+    const ref = this.bottomSheet.open(FiltersSheet, {
       ariaLabel: 'Filter & sort',
       ariaModal: true,
       backdropClass: 'brewlog-backdrop',
       autoFocus: '[cdkFocusInitial]',
       panelClass: 'brewlog-sheet',
+    });
+    this.filtersRef = ref;
+    ref.afterDismissed().subscribe(() => {
+      if (this.filtersRef === ref) this.filtersRef = null;
     });
   }
 }
