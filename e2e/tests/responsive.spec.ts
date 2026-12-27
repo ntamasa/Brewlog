@@ -412,6 +412,213 @@ test.describe("overlays follow the screen width", () => {
       await removeWithBrews(page, method);
     }
   });
+
+  // the heading "Your brews" behind an open overlay, from the top of the screen
+  async function headingTop(page: Page): Promise<number> {
+    return page
+      .locator("main h1", { hasText: "Your brews" })
+      .evaluate((el) => el.getBoundingClientRect().top);
+  }
+
+  // a wheel over the backdrop leaves the journal behind it where it is
+  async function expectPageStill(page: Page): Promise<void> {
+    const before = await headingTop(page);
+    await page.mouse.move(5, 5);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(250);
+    expect(await headingTop(page)).toBe(before);
+  }
+
+  // once the last overlay has closed the journal scrolls again; a closing container holds the
+  // page block until its animation ends, so the wheel turns on every poll
+  async function expectPageScrolls(page: Page): Promise<void> {
+    const before = await headingTop(page);
+    await page.mouse.move(5, 5);
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 400);
+        return headingTop(page);
+      })
+      .toBeLessThan(before);
+  }
+
+  // the page is longer than the screen, so that a wheel can move it
+  async function expectScrollable(page: Page): Promise<void> {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollHeight > window.innerHeight,
+        ),
+      )
+      .toBe(true);
+  }
+
+  // nine brews of one method, named "<prefix> 1" to "<prefix> 9"; the newest is listed first
+  function nineBrews(prefix: string) {
+    return Array.from({ length: 9 }, (_, i) => ({
+      name: `${prefix} ${i + 1}`,
+      beanName: "AA Kiambu",
+      origin: "Kenya",
+      brewDate: today(),
+    }));
+  }
+
+  // the journal filtered to the nine brews, with the newest card's name on the screen
+  async function openNineBrews(page: Page, prefix: string): Promise<void> {
+    await page.goto(`/journal?q=${encodeURIComponent(prefix)}`);
+    await expect(
+      page.getByRole("button", { name: `${prefix} 9`, exact: true }),
+    ).toBeVisible();
+    await expectScrollable(page);
+  }
+
+  // the edit form of the newest brew, from its card's ⋮ menu
+  async function openNewestEdit(page: Page, prefix: string): Promise<void> {
+    await page
+      .getByRole("button", { name: `Actions for ${prefix} 9`, exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit brew" }).click();
+  }
+
+  const closeIn = (page: Page, view: string) =>
+    page
+      .locator(view)
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+
+  const overlays: {
+    name: string;
+    view: string;
+    open: (page: Page, prefix: string) => Promise<void>;
+    close: (page: Page) => Promise<void>;
+  }[] = [
+    {
+      name: "the brew detail",
+      view: "app-brew-detail-dialog",
+      open: async (page, prefix) =>
+        page.getByRole("button", { name: `${prefix} 9`, exact: true }).click(),
+      close: (page) => closeIn(page, "app-brew-detail-dialog"),
+    },
+    {
+      name: "the methods from the header",
+      view: "app-methods-dialog",
+      open: async (page) =>
+        page.getByRole("button", { name: "Manage methods" }).click(),
+      close: (page) => closeIn(page, "app-methods-dialog"),
+    },
+    {
+      name: "the methods over the form",
+      view: "app-methods-dialog",
+      open: async (page, prefix) => {
+        await openNewestEdit(page, prefix);
+        await page.getByRole("combobox", { name: "Brew method" }).click();
+        await page.getByRole("option", { name: "Manage methods…" }).click();
+      },
+      close: async (page) => {
+        await closeIn(page, "app-methods-dialog");
+        await expect(page.locator("app-methods-dialog")).toHaveCount(0);
+        await settledContainer(page, "app-brew-form");
+        await expectPageStill(page);
+        await page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click();
+      },
+    },
+    {
+      name: "the edit form",
+      view: "app-brew-form",
+      open: openNewestEdit,
+      close: (page) =>
+        page
+          .locator("app-brew-form")
+          .getByRole("button", { name: "Close without saving", exact: true })
+          .click(),
+    },
+  ];
+
+  for (const [first, second] of [
+    [
+      { width: 1440, height: 600 },
+      { width: 390, height: 844 },
+    ],
+    [
+      { width: 390, height: 844 },
+      { width: 1440, height: 600 },
+    ],
+  ] as const) {
+    for (const overlay of overlays) {
+      test(`the journal stays still behind ${overlay.name}, ${first.width} px first`, async ({
+        page,
+      }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop");
+        await page.setViewportSize(first);
+        const prefix = uniqueName("Lock brew");
+        const method = await createMethodWithBrews(
+          page,
+          uniqueName("Lock"),
+          nineBrews(prefix),
+        );
+        try {
+          await openNineBrews(page, prefix);
+          await overlay.open(page, prefix);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await page.setViewportSize(second);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await page.setViewportSize(first);
+          await settledContainer(page, overlay.view);
+          await expectPageStill(page);
+          await overlay.close(page);
+          await expectPageScrolls(page);
+        } finally {
+          await removeWithBrews(page, method);
+        }
+      });
+    }
+  }
+
+  test("the landing page scrolls after Back from the open form", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await page.setViewportSize({ width: 1440, height: 600 });
+    const prefix = uniqueName("Lock brew");
+    const method = await createMethodWithBrews(
+      page,
+      uniqueName("Lock"),
+      nineBrews(prefix),
+    );
+    try {
+      await page.goto("/");
+      await expectScrollable(page);
+      await page.getByRole("link", { name: "Open my journal" }).first().click();
+      await expectScrollable(page);
+      await page
+        .getByRole("button", { name: /^Actions for / })
+        .first()
+        .click();
+      await page.getByRole("menuitem", { name: "Edit brew" }).click();
+      await settledContainer(page, "app-brew-form");
+      await expectPageStill(page);
+      await page.goBack();
+      await expect(
+        page.getByRole("heading", {
+          name: "Remember every cup worth remembering.",
+        }),
+      ).toBeVisible();
+      await expect
+        .poll(async () => {
+          await page.mouse.move(5, 5);
+          await page.mouse.wheel(0, 400);
+          return page.evaluate(() => window.scrollY);
+        })
+        .toBeGreaterThan(0);
+    } finally {
+      await removeWithBrews(page, method);
+    }
+  });
 });
 
 function today(): string {
