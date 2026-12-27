@@ -160,6 +160,21 @@ html {
       trigger-text-weight: var(--font-weight-body-md),
       trigger-text-line-height: 1.6,
       trigger-text-tracking: normal,
+      container-elevation-shadow: $float-shadow,
+    )
+  );
+
+  @include mat.option-overrides(
+    (
+      label-text-font: var(--font-body-md),
+      label-text-size: var(--text-body-md),
+      label-text-weight: var(--font-weight-body-md),
+      label-text-line-height: 1.6,
+      label-text-tracking: normal,
+      hover-state-layer-color: var(--color-surface-sunken),
+      focus-state-layer-color: var(--color-surface-sunken),
+      selected-state-layer-color: transparent,
+      selected-state-label-text-color: var(--color-on-surface),
     )
   );
 
@@ -211,6 +226,8 @@ html {
     (
       calendar-date-selected-state-background-color: var(--color-primary),
       calendar-date-selected-state-text-color: var(--color-on-primary),
+      calendar-container-elevation-shadow: $float-shadow,
+      calendar-container-shape: var(--radius-sm),
     )
   );
 
@@ -459,6 +476,23 @@ html {
 // a block, so the glyph fills its 16 px box and isn't moved by the line height
 .mat-mdc-menu-panel .mat-mdc-menu-item .mat-icon svg {
   display: block;
+}
+
+// select lists are the design's listbox (brew-form.html, .listbox), the calendar has the same edge.
+// Three classes: Material's own radius rule for lists has two and loads later
+.cdk-overlay-pane .mat-mdc-select-panel.mdc-menu-surface {
+  max-height: 320px;
+  margin: var(--spacing-xs) 0;
+  padding: var(--spacing-xs);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+}
+.mat-mdc-select-panel .mat-mdc-option {
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+}
+.cdk-overlay-pane .mat-datepicker-content {
+  border: 1px solid var(--color-outline);
 }
 
 // the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet
