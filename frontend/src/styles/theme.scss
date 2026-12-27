@@ -235,6 +235,7 @@ html {
   @include mat.sidenav-overrides(
     (
       container-background-color: var(--color-surface),
+      container-text-color: var(--color-on-surface),
       container-width: var(--spacing-drawer-width),
       container-shape: 0,
       container-elevation-shadow: $float-shadow,
@@ -497,6 +498,11 @@ html {
       text-label-text-size: var(--text-body-sm),
     )
   );
+}
+
+// the toast's shadow has no Material token. Two classes: Material's one-class rule loads later
+.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+  box-shadow: $float-shadow;
 }
 
 // phone: the toast is 16 px from the top and the sides, and as wide as its text (R69). Material's own

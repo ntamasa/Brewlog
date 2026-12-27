@@ -10,3 +10,10 @@
   flex: none;
   color: var(--color-tertiary-soft);
 }
+
+// label-md. Two classes: Material's own label text would win a tie
+.toast.mat-mdc-snack-bar-label {
+  font-size: var(--text-label-md);
+  font-weight: var(--font-weight-label-md);
+  line-height: 1.3;
+}
