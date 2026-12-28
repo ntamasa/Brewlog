@@ -1347,6 +1347,105 @@ describe('JournalPage', () => {
       expect(element.querySelector('.chips-row')).toBeNull();
       expect(must(element, '.count').textContent).toContain('41 brews');
     });
+    describe('focus after removing filters (R72)', () => {
+      // "used": focused, then clicked; the list request stays open until the test answers it
+      async function use(harness: RouterTestingHarness, button: HTMLElement): Promise<void> {
+        button.focus();
+        button.click();
+        await harness.fixture.whenStable();
+      }
+
+      it('moves the focus from a removed method chip to the next × at once, and keeps it when the list answers (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&methodId=2&roast=DARK&minRating=4',
+          '/api/brews?q=kenya&methodId=2&roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+        const roast = must(element, 'button[aria-label="Remove roast filter Dark"]');
+
+        await use(harness, must(element, 'button[aria-label="Remove method filter Pour Over"]'));
+        expect(document.activeElement).toBe(roast);
+
+        http
+          .expectOne('/api/brews?q=kenya&roast=DARK&minRating=4&sort=NEWEST&page=1')
+          .flush(THREE_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+        expect(document.activeElement).toBe(roast);
+      });
+
+      it('moves the focus from a removed minimum rating chip to the × before it at once (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&methodId=2&roast=DARK&minRating=4',
+          '/api/brews?q=kenya&methodId=2&roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+      });
+
+      it('moves the focus to the heading at once when the last chip is removed (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK',
+          '/api/brews?roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove roast filter Dark"]'));
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading at once on "Clear all" in the chip row (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear all'));
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading at once on "Clear search and filters" in the no-results panel (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          NO_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear search and filters'));
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('keeps the focus on the × when the list fails after the chip is removed (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?methodId=2&roast=DARK',
+          '/api/brews?methodId=2&roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+        const roast = must(element, 'button[aria-label="Remove roast filter Dark"]');
+
+        await use(harness, must(element, 'button[aria-label="Remove method filter Pour Over"]'));
+        http
+          .expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1')
+          .flush({}, { status: 503, statusText: 'Service Unavailable' });
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('We couldn’t load your brews');
+        expect(document.activeElement).toBe(roast);
+      });
+    });
   });
   describe('URL sync', () => {
     async function openUrl(url: string): Promise<RouterTestingHarness> {
@@ -3894,6 +3993,26 @@ describe('JournalPage on phone', () => {
       http.expectNone((request) => request.url.startsWith('/api/'));
     },
   );
+  it('keeps the focus on "Clear all" in the "Filter & sort" sheet, which stays on screen (R72)', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+
+    const sheet = document.querySelector<HTMLElement>('mat-bottom-sheet-container')!;
+    const clearAll = buttonWithText(sheet, 'Clear all');
+    clearAll.focus();
+    clearAll.click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement).toBe(clearAll);
+  });
 });
 
 // BREW-60: the "Brew methods" dialog opened from the journal
