@@ -6426,6 +6426,10 @@
           "heading": "R72"
         },
         {
+          "from": "spec.md",
+          "heading": "R73"
+        },
+        {
           "text": "## Business rules"
         },
         {
@@ -6464,11 +6468,7 @@
           "heading": "Paging scroll"
         },
         {
-          "from": "spec.md",
-          "heading": "List focus"
-        },
-        {
-          "text": "Journal URL sync, Seams and tests, E2E stability and Out of scope: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
+          "text": "List focus, Journal URL sync, Seams and tests, E2E stability and Out of scope: in `spec.md` (repo root), by heading. Conventions: in story BREW-49."
         }
       ],
       "blockedBy": [
@@ -6633,7 +6633,23 @@
       "blockedBy": [
         "S32.7"
       ],
-      "key": "BREW-310"
+      "key": "BREW-310",
+      "done": true
+    },
+    {
+      "id": "S32.9",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Fix: Scroll to the grid top once the new page's cards show",
+      "description": [
+        {
+          "file": "tickets/S32.9.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.8"
+      ],
+      "key": "BREW-311"
     },
     {
       "id": "S33",
@@ -6680,7 +6696,8 @@
         "design/screenshots/brew-form.discard.desktop.png",
         "design/screenshots/brew-form.discard.mobile.png"
       ],
-      "key": "BREW-295"
+      "key": "BREW-295",
+      "done": true
     },
     {
       "id": "S33.1",
@@ -6854,7 +6871,8 @@
         "S14": "`MethodStore.add()`",
         "S16": "`MethodStore.rename()`"
       },
-      "key": "BREW-301"
+      "key": "BREW-301",
+      "done": true
     },
     {
       "id": "S35.1",
