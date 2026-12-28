@@ -2787,11 +2787,17 @@ test.describe("journal URL", () => {
 
         await page.getByRole("button", { name: "Next page" }).click();
         await expect(page.getByText("Showing 13–24 of 25")).toBeVisible();
+        await expect(
+          page.locator("app-brew-card").first().locator(".stretched-link"),
+        ).toBeFocused();
         await expect(page).toHaveURL(/page=2$/);
         await expect.poll(() => gridTopAtRest(page)).toBe(gridTop);
 
         await page.getByRole("button", { name: "Previous page" }).click();
         await expect(page.getByText("Showing 1–12 of 25")).toBeVisible();
+        await expect(
+          page.locator("app-brew-card").first().locator(".stretched-link"),
+        ).toBeFocused();
         await expect.poll(() => gridTopAtRest(page)).toBe(gridTop);
       } finally {
         await removeWithBrews(page, method);

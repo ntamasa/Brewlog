@@ -1780,6 +1780,244 @@ describe('JournalPage', () => {
       });
     });
   });
+
+  describe('focus after paging and Try again (R72)', () => {
+    // "used": focused, then clicked; the list request stays open until the test answers it
+    async function use(harness: RouterTestingHarness, button: HTMLElement): Promise<void> {
+      button.focus();
+      button.click();
+      await harness.fixture.whenStable();
+    }
+
+    async function openFirstPage(): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function openPage2(): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?page=2', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function choose(harness: RouterTestingHarness, selector: string, text: string) {
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatSelectHarness.with({ selector }))).clickOptions({ text });
+    }
+
+    it('focuses the name of the first card on page 2 after page button 2 is used, and scrolls with preventScroll (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      try {
+        http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        const name = must(element, 'app-brew-card .stretched-link');
+        expect(name.textContent.trim()).toBe('Brew 13');
+        expect(document.activeElement).toBe(name);
+        expect(focus.mock.contexts.at(-1)).toBe(name);
+        expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it('focuses the first card after "›" from page 1, and after "‹" from page 2 it focuses "Brew 1" (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '›'));
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      expect(document.activeElement).toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement?.textContent.trim()).toBe('Brew 13');
+    });
+
+    it('focuses "Brew 1" after "‹" from page 2 (R72)', async () => {
+      const harness = await openPage2();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '‹'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      expect(document.activeElement?.textContent.trim()).toBe('Brew 1');
+    });
+
+    it('focuses the heading when the page answers with no cards and "No brews match" shows (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?roast=DARK', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=2').flush({
+        items: [],
+        page: 2,
+        totalPages: 0,
+        matchingCount: 0,
+        totalCount: 41,
+      });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('No brews match');
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when the page answers with no cards and "Your journal is waiting" shows (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?roast=DARK', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=2').flush({
+        items: [],
+        page: 2,
+        totalPages: 0,
+        matchingCount: 0,
+        totalCount: 0,
+      });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('Your journal is waiting');
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when "Try again" succeeds with a page of brews (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when "Try again" succeeds with an empty journal (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses "Try again" when the list fails after paging (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=2')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('We couldn’t load your brews');
+      expect(document.activeElement).toBe(buttonWithText(element, 'Try again'));
+    });
+
+    it('focuses the new "Try again" when it fails once more (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(buttonWithText(element, 'Try again'));
+    });
+
+    it('keeps the focus where the user put it while the page loads, when it is not on the body (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      const search = must(element, '#q');
+
+      await use(harness, buttonWithText(element, '2'));
+      search.focus();
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(search);
+    });
+
+    it('keeps the focus on the search when page 2 fails the same way (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      const search = must(element, '#q');
+
+      await use(harness, buttonWithText(element, '2'));
+      search.focus();
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=2')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(search);
+    });
+
+    it('moves no focus to a card or the heading on the first list of a URL with a page, or on a new sort (R72)', async () => {
+      const harness = await openPage2();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      expect(document.activeElement).not.toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
+
+      await choose(harness, '#f-sort', 'Highest rated');
+      http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
+    });
+  });
 });
 
 // BREW-35: the card's Actions menu opens the form in edit mode
