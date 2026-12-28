@@ -6,6 +6,11 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+// the journal swaps its list for skeletons and back: without this, the browser scrolls the page
+// along when the cards arrive, away from the grid top (R8)
+html:has(app-journal-page) {
+  overflow-anchor: none;
+}
 body {
   margin: 0;
   background: var(--color-neutral);

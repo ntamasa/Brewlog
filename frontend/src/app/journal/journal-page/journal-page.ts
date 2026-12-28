@@ -149,10 +149,12 @@ export class JournalPage implements OnInit {
       const params = queryToParams(this.store.query());
       const replaceUrl = this.store.urlReplace();
       if (sameParams(this.route.snapshot.queryParams, params)) return;
-      void this.router.navigate(
-        [],
-        replaceUrl ? { queryParams: params, replaceUrl: true } : { queryParams: params },
-      );
+      void this.router.navigate([], {
+        queryParams: params,
+        // the router must not scroll to the top: the page keeps its place, or paging scrolls it (R8)
+        scroll: 'manual',
+        ...(replaceUrl ? { replaceUrl: true } : {}),
+      });
     });
     // a close without saving focuses at once; a save waits until the reloaded list is in
     effect(() => {
