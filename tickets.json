@@ -6617,7 +6617,23 @@
       "blockedBy": [
         "S32.6"
       ],
-      "key": "BREW-305"
+      "key": "BREW-305",
+      "done": true
+    },
+    {
+      "id": "S32.8",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Fix: Run the whole paging handler in the journal focus tests, and correct a test title",
+      "description": [
+        {
+          "file": "tickets/S32.8.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.7"
+      ],
+      "key": "BREW-310"
     },
     {
       "id": "S33",
@@ -6693,7 +6709,8 @@
       "blockedBy": [
         "S33.1"
       ],
-      "key": "BREW-306"
+      "key": "BREW-306",
+      "done": true
     },
     {
       "id": "S34",
@@ -6731,7 +6748,8 @@
         "design/screenshots/landing.default.desktop.png",
         "design/screenshots/landing.default.mobile.png"
       ],
-      "key": "BREW-297"
+      "key": "BREW-297",
+      "done": true
     },
     {
       "id": "S34.1",
@@ -6792,7 +6810,8 @@
       "blockedBy": [
         "S34.3"
       ],
-      "key": "BREW-307"
+      "key": "BREW-307",
+      "done": true
     },
     {
       "id": "S34.5",
@@ -6807,7 +6826,8 @@
       "blockedBy": [
         "S34.4"
       ],
-      "key": "BREW-308"
+      "key": "BREW-308",
+      "done": true
     },
     {
       "id": "S35",
@@ -6879,7 +6899,8 @@
       "blockedBy": [
         "S35.2"
       ],
-      "key": "BREW-309"
+      "key": "BREW-309",
+      "done": true
     }
   ]
 }
