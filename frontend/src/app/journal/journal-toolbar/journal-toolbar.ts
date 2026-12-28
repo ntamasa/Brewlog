@@ -4,10 +4,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { methodsAz } from '../../core/format';
+import { methodsAz, ROAST_OPTIONS, SORT_OPTIONS } from '../../core/format';
 import { BrewMethod, BrewQuery, Roast, SortKey } from '../../core/models';
 import { Viewport } from '../../core/viewport';
 import { JournalStore } from '../journal.store';
+import { noneToNull } from '../journal-query';
 
 @Component({
   selector: 'app-journal-toolbar',
@@ -29,17 +30,19 @@ export class JournalToolbar {
   protected readonly compact = computed(() => !this.viewport.isDesktop());
 
   protected readonly sortedMethods = computed(() => methodsAz(this.methods()));
+  protected readonly roastOptions = ROAST_OPTIONS;
+  protected readonly sortOptions = SORT_OPTIONS;
 
   // the "All" and "Any" options have the value '', which means no filter (null)
   protected pickMethod(value: number | ''): void {
-    this.filter.emit({ methodId: value === '' ? null : value });
+    this.filter.emit({ methodId: noneToNull(value) });
   }
 
   protected pickRoast(value: Roast | ''): void {
-    this.filter.emit({ roast: value === '' ? null : value });
+    this.filter.emit({ roast: noneToNull(value) });
   }
 
   protected pickMinRating(value: number | ''): void {
-    this.filter.emit({ minRating: value === '' ? null : value });
+    this.filter.emit({ minRating: noneToNull(value) });
   }
 }

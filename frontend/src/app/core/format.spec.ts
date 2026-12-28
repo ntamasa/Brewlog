@@ -5,6 +5,8 @@ import {
   methodsDialogOrder,
   minRatingLegend,
   ROAST_LABELS,
+  ROAST_OPTIONS,
+  SORT_OPTIONS,
 } from './format';
 import { BrewMethod } from './models';
 
@@ -111,5 +113,24 @@ describe('minRatingLegend', () => {
     expect(minRatingLegend(2)).not.toBe('2 beans only');
     expect(minRatingLegend(4)).toBe('4+ beans');
     expect(minRatingLegend(4)).not.toBe('4 beans only');
+  });
+});
+
+describe('filter options', () => {
+  it('lists the four sort orders in order, with their labels', () => {
+    expect(SORT_OPTIONS).toEqual([
+      { value: 'NEWEST', label: 'Newest first' },
+      { value: 'OLDEST', label: 'Oldest first' },
+      { value: 'HIGHEST', label: 'Highest rated' },
+      { value: 'LOWEST', label: 'Lowest rated' },
+    ]);
+  });
+
+  it('lists the roasts Light, Medium and Dark, with the roast labels', () => {
+    expect(ROAST_OPTIONS).toEqual([
+      { value: 'LIGHT', label: 'Light' },
+      { value: 'MEDIUM', label: 'Medium' },
+      { value: 'DARK', label: 'Dark' },
+    ]);
   });
 });

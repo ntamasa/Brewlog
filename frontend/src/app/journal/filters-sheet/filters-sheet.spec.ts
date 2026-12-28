@@ -8,6 +8,7 @@ import { MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { type Mock, vi } from 'vitest';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { BrewMethod, BrewQuery, DEFAULT_QUERY } from '../../core/models';
@@ -284,5 +285,52 @@ describe('FiltersSheet', () => {
 
     expect(store.setFilter).not.toHaveBeenCalled();
     expect(legend(fixture.nativeElement)).toBe('5 beans only');
+  });
+});
+
+describe('FiltersSheet filter options', () => {
+  it('lists the four sort orders in order, and Highest rated sets HIGHEST', async () => {
+    const fixture = await render();
+    const loader: HarnessLoader = TestbedHarnessEnvironment.loader(fixture);
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '#s-sort' }));
+    await select.open();
+    const texts = await Promise.all((await select.getOptions()).map((option) => option.getText()));
+    expect(texts).toEqual(['Newest first', 'Oldest first', 'Highest rated', 'Lowest rated']);
+
+    await (await select.getOptions({ text: 'Highest rated' }))[0].click();
+    expect(store.setSort).toHaveBeenCalledWith('HIGHEST');
+  });
+
+  it('lists the roast toggles All, Light, Medium and Dark, with a swatch on the last three', async () => {
+    const fixture = await render();
+    const root: HTMLElement = fixture.nativeElement;
+    const toggles = Array.from(root.querySelectorAll<HTMLElement>('mat-button-toggle'));
+    expect(toggles.map((toggle) => toggle.textContent?.trim())).toEqual([
+      'All',
+      'Light',
+      'Medium',
+      'Dark',
+    ]);
+    expect(toggles[1].querySelector('.swatch-light')).not.toBeNull();
+    expect(toggles[2].querySelector('.swatch-medium')).not.toBeNull();
+    expect(toggles[3].querySelector('.swatch-dark')).not.toBeNull();
+  });
+
+  it('sends null for All methods and for All roasts, and the method id for Espresso', async () => {
+    store.query.set({ ...DEFAULT_QUERY, methodId: 7, roast: 'DARK' });
+    const fixture = await render();
+    const loader: HarnessLoader = TestbedHarnessEnvironment.loader(fixture);
+    const select = await loader.getHarness(MatSelectHarness.with({ selector: '#s-method' }));
+
+    await select.open();
+    await (await select.getOptions({ text: 'All methods' }))[0].click();
+    expect(store.setFilter).toHaveBeenLastCalledWith({ methodId: null });
+
+    await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'All' }))).check();
+    expect(store.setFilter).toHaveBeenLastCalledWith({ roast: null });
+
+    await select.open();
+    await (await select.getOptions({ text: 'Espresso' }))[0].click();
+    expect(store.setFilter).toHaveBeenLastCalledWith({ methodId: 1 });
   });
 });

@@ -54,6 +54,62 @@ describe('MethodStore.load', () => {
     expect(store.status()).toBe('error');
     expect(store.methods()).toEqual(SEVEN_METHODS);
   });
+
+  describe('two loads overlap', () => {
+    const OLD = SEVEN_METHODS;
+    const NEW = SEVEN_METHODS.filter((m) => m.name !== 'Moka Pot');
+    let answers: Subject<BrewMethod[]>[];
+
+    beforeEach(() => {
+      answers = [];
+      setUp(() => {
+        const answer = new Subject<BrewMethod[]>();
+        answers.push(answer);
+        return answer;
+      });
+    });
+
+    it('takes the newer answer when it arrives first and ignores the older one', () => {
+      store.load();
+      store.load();
+
+      answers[1].next(NEW);
+      answers[0].next(OLD);
+
+      expect(store.methods()).toEqual(NEW);
+      expect(store.status()).toBe('ready');
+    });
+
+    it('waits for the newer answer when the older one arrives first', () => {
+      store.load();
+      store.load();
+
+      answers[0].next(OLD);
+      expect(store.status()).toBe('loading');
+      expect(store.methods()).toEqual([]);
+
+      answers[1].next(NEW);
+      expect(store.methods()).toEqual(NEW);
+    });
+
+    it('counts a failed newer load as the answer: error, the old methods kept, a later load works', () => {
+      store.load();
+      answers[0].next(OLD);
+      store.load();
+      store.load();
+
+      answers[2].error(new HttpErrorResponse({ status: 0 }));
+      answers[1].next(NEW);
+
+      expect(store.status()).toBe('error');
+      expect(store.methods()).toEqual(OLD);
+
+      store.load();
+      answers[3].next(NEW);
+      expect(store.methods()).toEqual(NEW);
+      expect(store.status()).toBe('ready');
+    });
+  });
 });
 
 describe('MethodStore.add', () => {
@@ -120,6 +176,70 @@ describe('MethodStore.add', () => {
 
     expect(store.pending()).toBeNull();
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('after an add during a load, ignores the older answer and loads once more', () => {
+    const answers: Subject<BrewMethod[]>[] = [];
+    const list = vi.fn(() => {
+      const answer = new Subject<BrewMethod[]>();
+      answers.push(answer);
+      return answer;
+    });
+    create = vi.fn(() => of(CHEMEX));
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list, create } }],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+
+    store.add('Chemex', 'add').subscribe();
+
+    expect(store.methods()).toEqual([CHEMEX]);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(store.status()).toBe('loading');
+
+    answers[0].next(SEVEN_METHODS);
+    expect(store.methods()).toEqual([CHEMEX]);
+
+    answers[1].next([...SEVEN_METHODS, CHEMEX]);
+    expect(store.methods()).toEqual([...SEVEN_METHODS, CHEMEX]);
+    expect(store.status()).toBe('ready');
+  });
+
+  it('a failed add during a load leaves the load as it is and loads nothing new', () => {
+    const answers: Subject<BrewMethod[]>[] = [];
+    const list = vi.fn(() => {
+      const answer = new Subject<BrewMethod[]>();
+      answers.push(answer);
+      return answer;
+    });
+    create = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list, create } }],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+
+    store.add('Chemex', 'add').subscribe({ error: () => undefined });
+    expect(list).toHaveBeenCalledTimes(1);
+
+    answers[0].next(SEVEN_METHODS);
+    expect(store.methods()).toEqual(SEVEN_METHODS);
+  });
+
+  it('does not load again when a method is added while the list is ready', () => {
+    const list = vi.fn(() => of([] as BrewMethod[]));
+    create = vi.fn(() => of(CHEMEX));
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list, create } }],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+
+    store.add('Chemex', 'add').subscribe();
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(store.methods()).toEqual([CHEMEX]);
   });
 });
 
@@ -201,5 +321,43 @@ describe('MethodStore.rename', () => {
 
     expect(store.pending()).toBeNull();
     expect(rename).not.toHaveBeenCalled();
+  });
+
+  it('after a rename during a load, ignores the older answer and loads once more', () => {
+    const answers: Subject<BrewMethod[]>[] = [];
+    const list = vi.fn(() => {
+      const answer = new Subject<BrewMethod[]>();
+      answers.push(answer);
+      return answer;
+    });
+    rename = vi.fn(() => of(RENAMED));
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list, rename } }],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+    answers[0].next([ESPRESSO, CHEMEX]);
+    store.load();
+
+    store.rename(8, 'Chemex Classic', 'row-rename').subscribe();
+
+    expect(list).toHaveBeenCalledTimes(3);
+    answers[1].next([ESPRESSO, CHEMEX]);
+    expect(store.methods()).toEqual([ESPRESSO, RENAMED]);
+  });
+
+  it('does not load again when a method is renamed while the list is ready', () => {
+    const list = vi.fn(() => of([ESPRESSO, CHEMEX]));
+    rename = vi.fn(() => of(RENAMED));
+    TestBed.configureTestingModule({
+      providers: [{ provide: MethodApi, useValue: { list, rename } }],
+    });
+    store = TestBed.inject(MethodStore);
+    store.load();
+
+    store.rename(8, 'Chemex Classic', 'row-rename').subscribe();
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(store.methods()).toEqual([ESPRESSO, RENAMED]);
   });
 });

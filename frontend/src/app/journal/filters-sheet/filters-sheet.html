@@ -34,15 +34,12 @@
       (change)="pickRoast($event.value)"
     >
       <mat-button-toggle value="">All</mat-button-toggle>
-      <mat-button-toggle value="LIGHT"
-        ><span class="swatch swatch-light" aria-hidden="true"></span>Light</mat-button-toggle
-      >
-      <mat-button-toggle value="MEDIUM"
-        ><span class="swatch swatch-medium" aria-hidden="true"></span>Medium</mat-button-toggle
-      >
-      <mat-button-toggle value="DARK"
-        ><span class="swatch swatch-dark" aria-hidden="true"></span>Dark</mat-button-toggle
-      >
+      @for (option of roastOptions; track option.value) {
+        <mat-button-toggle [value]="option.value"
+          ><span class="swatch swatch-{{ option.value.toLowerCase() }}" aria-hidden="true"></span
+          >{{ option.label }}</mat-button-toggle
+        >
+      }
     </mat-button-toggle-group>
   </fieldset>
 
@@ -69,10 +66,9 @@
         [value]="store.query().sort"
         (selectionChange)="pickSort($event.value)"
       >
-        <mat-option value="NEWEST">Newest first</mat-option>
-        <mat-option value="OLDEST">Oldest first</mat-option>
-        <mat-option value="HIGHEST">Highest rated</mat-option>
-        <mat-option value="LOWEST">Lowest rated</mat-option>
+        @for (option of sortOptions; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
       </mat-select>
       <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
     </mat-form-field>

@@ -1,6 +1,12 @@
 import { convertToParamMap } from '@angular/router';
 import { BrewMethod, DEFAULT_QUERY } from '../core/models';
-import { isFiltered, queryFromParams, queryToParams, sanitizeQuery } from './journal-query';
+import {
+  isFiltered,
+  noneToNull,
+  queryFromParams,
+  queryToParams,
+  sanitizeQuery,
+} from './journal-query';
 
 function method(id: number): BrewMethod {
   return {
@@ -93,6 +99,19 @@ describe('strict URL parsing (R8, R9)', () => {
     });
   });
 
+  it('reads each sort of NEWEST, OLDEST, HIGHEST, LOWEST and each roast of LIGHT, MEDIUM, DARK, and drops none', () => {
+    for (const sort of ['NEWEST', 'OLDEST', 'HIGHEST', 'LOWEST'] as const) {
+      const result = queryFromParams(convertToParamMap({ sort }));
+      expect(result.query.sort).toBe(sort);
+      expect(result.dropped).toEqual([]);
+    }
+    for (const roast of ['LIGHT', 'MEDIUM', 'DARK'] as const) {
+      const result = queryFromParams(convertToParamMap({ roast }));
+      expect(result.query.roast).toBe(roast);
+      expect(result.dropped).toEqual([]);
+    }
+  });
+
   it('resets an unknown roast to All roasts, keeps the method, and names roast as dropped', () => {
     const result = queryFromParams(convertToParamMap({ roast: 'FOO', methodId: '9' }));
     expect(result.query.roast).toBeNull();
@@ -166,5 +185,17 @@ describe('queryToParams', () => {
 
   it('omits the sort param for Newest first', () => {
     expect(queryToParams({ ...DEFAULT_QUERY, sort: 'NEWEST' })).toEqual({});
+  });
+});
+
+describe('noneToNull', () => {
+  it('turns the no-filter value "" into null', () => {
+    expect(noneToNull('')).toBeNull();
+  });
+
+  it('keeps every other value as it is, including 0, 4 and DARK', () => {
+    expect(noneToNull(4)).toBe(4);
+    expect(noneToNull(0)).toBe(0);
+    expect(noneToNull('DARK')).toBe('DARK');
   });
 });

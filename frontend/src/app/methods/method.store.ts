@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
-import { Observable, defer, finalize, tap } from 'rxjs';
+import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import { EMPTY, Observable, catchError, defer, finalize, pipe, switchMap, tap } from 'rxjs';
 import { MethodApi } from '../core/method-api';
 import { BrewMethod, DeleteMethodResponse, Reassignment } from '../core/models';
 
@@ -20,12 +21,24 @@ export const MethodStore = signalStore(
   withState<MethodState>({ methods: [], status: 'idle', pending: null }),
   withMethods((store) => {
     const api = inject(MethodApi);
-    const load = (): void => {
-      patchState(store, { status: 'loading' });
-      api.list().subscribe({
-        next: (methods) => patchState(store, { methods, status: 'ready' }),
-        error: () => patchState(store, { status: 'error' }),
-      });
+    // a new load cancels the one in flight, so an older answer never wins
+    const load = rxMethod<void>(
+      pipe(
+        tap(() => patchState(store, { status: 'loading' })),
+        switchMap(() =>
+          api.list().pipe(
+            tap((methods) => patchState(store, { methods, status: 'ready' })),
+            catchError(() => {
+              patchState(store, { status: 'error' });
+              return EMPTY;
+            }),
+          ),
+        ),
+      ),
+    );
+    // a load that started before an add or rename doesn't know it: ask again
+    const reloadIfLoading = (): void => {
+      if (store.status() === 'loading') load();
     };
 
     return {
@@ -35,7 +48,10 @@ export const MethodStore = signalStore(
           patchState(store, { pending: from });
           return api.create(name);
         }).pipe(
-          tap((method) => patchState(store, { methods: [...store.methods(), method] })),
+          tap((method) => {
+            patchState(store, { methods: [...store.methods(), method] });
+            reloadIfLoading();
+          }),
           finalize(() => patchState(store, { pending: null })),
         );
       },
@@ -44,11 +60,12 @@ export const MethodStore = signalStore(
           patchState(store, { pending: from });
           return api.rename(id, name);
         }).pipe(
-          tap((renamed) =>
+          tap((renamed) => {
             patchState(store, {
               methods: store.methods().map((m) => (m.id === id ? renamed : m)),
-            }),
-          ),
+            });
+            reloadIfLoading();
+          }),
           finalize(() => patchState(store, { pending: null })),
         );
       },
