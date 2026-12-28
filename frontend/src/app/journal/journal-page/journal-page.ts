@@ -99,10 +99,13 @@ export class JournalPage implements OnInit {
   // the form's close animation is running: a new form may replace it
   private formClosing = false;
   private readonly focusPending = signal(false);
+  // R72: the focus moves to the list's first card or heading once the list has answered
+  private readonly listFocus = signal<'card' | 'heading' | null>(null);
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
   private readonly chips = viewChild(FilterChips);
+  private readonly tryAgain = viewChild('tryAgain', { read: ElementRef });
   // the counterparts of the create form's opener and of the methods' opener, one per width (R66)
   private readonly addBrew = viewChild.required('addBrew', { read: ElementRef });
   private readonly fab = viewChild.required('fab', { read: ElementRef });
@@ -163,6 +166,13 @@ export class JournalPage implements OnInit {
         this.focusPending.set(false);
         afterNextRender(() => this.returnFocus(), { injector: this.injector });
       }
+    });
+    // R72: paging and "Try again" remove the used button; the focus moves once the list has answered
+    effect(() => {
+      const target = this.listFocus();
+      if (target === null || this.store.status() === 'loading') return;
+      this.listFocus.set(null);
+      afterNextRender(() => this.focusList(target), { injector: this.injector });
     });
     // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
     let firstRun = true;
@@ -461,6 +471,7 @@ export class JournalPage implements OnInit {
 
   protected onPageChange(page: number): void {
     this.store.setPage(page);
+    this.listFocus.set('card');
     const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 'auto'
       : 'smooth';
@@ -476,6 +487,21 @@ export class JournalPage implements OnInit {
       },
       { injector: this.injector },
     );
+  }
+
+  protected onTryAgain(): void {
+    this.store.reload(); // first: the status is 'loading' when the effect runs
+    this.listFocus.set('heading');
+  }
+
+  // the user has moved the focus while the list loaded: it stays there
+  private focusList(target: 'card' | 'heading'): void {
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const card = this.cards().at(0);
+    if (this.store.status() === 'error') this.tryAgain()?.nativeElement.focus();
+    else if (target === 'card' && card) card.focusName({ preventScroll: true });
+    else this.heading().nativeElement.focus();
   }
 
   protected onClearFilters(): void {

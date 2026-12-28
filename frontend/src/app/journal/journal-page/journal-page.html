@@ -114,7 +114,7 @@
               The Brewlog server didn’t respond. Check that the backend is running, then try again.
               Your entries are safe.
             </p>
-            <button matButton="filled" type="button" (click)="store.reload()">
+            <button matButton="filled" type="button" #tryAgain (click)="onTryAgain()">
               <mat-icon svgIcon="refresh" class="icon icon-sm" aria-hidden="true"></mat-icon>Try
               again
             </button>
