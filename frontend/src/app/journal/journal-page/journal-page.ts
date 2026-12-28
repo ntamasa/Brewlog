@@ -99,7 +99,7 @@ export class JournalPage implements OnInit {
   // the form's close animation is running: a new form may replace it
   private formClosing = false;
   private readonly focusPending = signal(false);
-  // R72: the focus moves to the list's first card or heading once the list has answered
+  // R72: where the focus goes once the list has answered, if it is on no element then
   private readonly listFocus = signal<'card' | 'heading' | null>(null);
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -174,7 +174,8 @@ export class JournalPage implements OnInit {
         afterNextRender(() => this.returnFocus(), { injector: this.injector });
       }
     });
-    // R72: paging and "Try again" remove the used button; the focus moves once the list has answered
+    // R72: paging, "Try again" and an empty journal remove the focused control; the focus moves
+    // once the list has answered
     effect(() => {
       const target = this.listFocus();
       if (target === null || this.store.status() === 'loading') return;
@@ -491,9 +492,11 @@ export class JournalPage implements OnInit {
     this.gridTop()?.nativeElement.scrollIntoView({ block: 'start', behavior });
   }
 
-  // R72: the used × or button is gone, so the focus moves at once, without waiting for the list
+  // R72: the used × or button is gone, so the focus moves at once, without waiting for the list.
+  // An empty journal then removes the chips too: listFocus catches the focus once the list answers
   protected onRemoveFilter(key: FilterKey): void {
-    this.store.removeFilter(key);
+    this.store.removeFilter(key); // first: the status is 'loading' when the effect runs
+    this.listFocus.set('heading');
     afterNextRender(
       () => {
         if (!this.chips()?.focusAfter(key)) this.heading().nativeElement.focus();
