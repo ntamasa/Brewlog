@@ -2071,12 +2071,15 @@ describe('BrewForm', () => {
       ).toBe('Chemex');
     });
 
-    it('with the prompt open, when quick-add Add fails with 503, Discard is enabled again and closes the form', async () => {
+    it('with the prompt open, when quick-add Add fails with 503, Discard and Keep editing are enabled again and Discard closes the form', async () => {
       await startAddSavingWithPrompt();
 
       await answerMethodPost(null, 503);
 
       expect(ariaDisabled(primaryEl())).toBe(false);
+      expect(ariaDisabled(footCancelEl())).toBe(false);
+      expect(footCancelEl().getAttribute('tabindex')).toBe('0');
+      expect(primaryEl().getAttribute('tabindex')).toBe('0');
       primaryEl().click();
 
       expect(closed).toHaveBeenCalledTimes(1);
