@@ -153,4 +153,37 @@ describe('FilterChips', () => {
     expect(element.textContent).not.toContain('Any rating');
     expect(element.querySelector('button[aria-label="Remove minimum rating filter"]')).toBeNull();
   });
+  describe('focusAfter (R72)', () => {
+    function focusedLabel(): string | null {
+      return (document.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? null;
+    }
+
+    it('focuses the × that takes the place of a removed method chip', async () => {
+      const fixture = await render({ ...DEFAULT_QUERY, q: 'kenya', roast: 'DARK', minRating: 4 });
+
+      expect(fixture.componentInstance.focusAfter('methodId')).toBe(true);
+      expect(focusedLabel()).toBe('Remove roast filter Dark');
+    });
+
+    it('focuses the × before the removed minimum rating chip when it was the last one', async () => {
+      const fixture = await render({ ...DEFAULT_QUERY, q: 'kenya', methodId: 2, roast: 'DARK' });
+
+      expect(fixture.componentInstance.focusAfter('minRating')).toBe(true);
+      expect(focusedLabel()).toBe('Remove roast filter Dark');
+    });
+
+    it('focuses the first × when the removed search chip was the first', async () => {
+      const fixture = await render({ ...DEFAULT_QUERY, methodId: 2, roast: 'DARK' });
+
+      expect(fixture.componentInstance.focusAfter('q')).toBe(true);
+      expect(focusedLabel()).toBe('Remove method filter Pour Over');
+    });
+
+    it('returns false and focuses nothing when no chip is left', async () => {
+      const fixture = await render({ ...DEFAULT_QUERY, sort: 'HIGHEST' });
+
+      expect(fixture.componentInstance.focusAfter('roast')).toBe(false);
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
 });
