@@ -272,7 +272,9 @@ test.describe("brew methods", () => {
     }
   });
 
-  test("the load error banner's text is 13 px", async ({ page }) => {
+  test("the load error banner has the banner-error look, with 13 px text", async ({
+    page,
+  }) => {
     await page.route("**/api/methods", (route) => {
       if (route.request().method() !== "GET") return route.continue();
       return route.fulfill({ status: 503, body: "" });
@@ -288,6 +290,30 @@ test.describe("brew methods", () => {
     await expect(banner).toHaveCSS("font-size", "13px");
     await expect(banner).toHaveCSS("letter-spacing", "normal");
     await expect(banner.locator("strong")).toHaveCSS("font-size", "14px");
+    await expect(banner).toHaveCSS("color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("background-color", "rgb(247, 227, 223)");
+    await expect(banner).toHaveCSS("border-top-left-radius", "2px");
+    await expect(banner).toHaveCSS("border-bottom-right-radius", "2px");
+    await expect(banner).toHaveCSS("border-left-width", "2px");
+    await expect(banner).toHaveCSS("border-left-color", "rgb(163, 48, 42)");
+    await expect(banner).toHaveCSS("border-top-width", "0px");
+    await expect(banner.locator("strong")).toHaveCSS(
+      "color",
+      "rgb(163, 48, 42)",
+    );
+    const tryAgain = banner.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toHaveCSS("color", "rgb(250, 246, 238)");
+    await expect(tryAgain).toHaveCSS("background-color", "rgb(43, 29, 22)");
+    // the gap above "Try again" is the banner's 16 px, once the dialog or sheet has finished opening
+    const gap = () =>
+      tryAgain.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          el.parentElement!.getBoundingClientRect().top,
+      );
+    await expect
+      .poll(async () => Math.abs((await gap()) - 16))
+      .toBeLessThanOrEqual(0.5);
   });
 
   test("desktop: the methods dialog keeps its four 4 px corners and its typography", async ({

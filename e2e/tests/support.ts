@@ -54,6 +54,16 @@ export async function expectFloatShadow(layer: Locator): Promise<void> {
   );
 }
 
+// the popover look of a select list, date picker popup or menu: the design's float shadow, a 1px outline, 2px corners
+export async function expectPopoverLook(layer: Locator): Promise<void> {
+  await expectFloatShadow(layer);
+  await expect(layer).toHaveCSS("border-top-width", "1px");
+  await expect(layer).toHaveCSS("border-bottom-width", "1px");
+  await expect(layer).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
+  await expect(layer).toHaveCSS("border-top-left-radius", "2px");
+  await expect(layer).toHaveCSS("border-bottom-right-radius", "2px");
+}
+
 export function methodsContainer(page: Page): Locator {
   return page.locator(
     page.viewportSize()!.width < 768
