@@ -11,6 +11,7 @@ import {
   expectPopoverLook,
   expectStacked,
   LONG_NAME,
+  ringOf,
   uniqueName,
   waitForSheetSettled,
 } from "./support";
@@ -364,6 +365,55 @@ test.describe("brew form", () => {
     );
 
     expect(await panel.locator(".mat-pseudo-checkbox").count()).toBe(0);
+  });
+
+  test("the method list shows the focus ring only when opened with the keyboard", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const drawer = await openFormFromJournal(page, phone);
+    const select = drawer.locator("#method-btn");
+    const panel = page.locator(".mat-mdc-select-panel");
+    const active = page.locator(".mat-mdc-select-panel .mat-mdc-option-active");
+    const pourOver = page.getByRole("option", {
+      name: "Pour Over",
+      exact: true,
+    });
+
+    // opened by click or tap: the highlighted option keeps its sunken fill and draws no ring
+    await (phone ? select.tap() : select.click());
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(active)).content).toBe("none");
+
+    await pourOver.click();
+    await expect(panel).toBeHidden();
+    await (phone ? select.tap() : select.click());
+    await expect(pourOver).toHaveClass(/mat-mdc-option-active/);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(active)).content).toBe("none");
+    await pourOver.click();
+    await expect(panel).toBeHidden();
+
+    // opened from the keyboard: the same highlighted option shows the ring
+    await drawer.locator("#origin").focus();
+    await page.keyboard.press("Tab");
+    await expect(select).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(pourOver).toHaveClass(/mat-mdc-option-active/);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    const ring = await ringOf(active);
+    expect({
+      content: ring.content,
+      width: ring.width,
+      style: ring.style,
+      color: ring.color,
+    }).toEqual({
+      content: '""',
+      width: "2px",
+      style: "solid",
+      color: "rgb(180, 83, 42)",
+    });
   });
 
   test("draws the roast as three equal segments and marks Light with no checkmark", async ({

@@ -319,6 +319,7 @@ test.describe("journal toolbar layout", () => {
     await page.mouse.move(0, 0);
     await expect(newest).toHaveClass(/mat-mdc-option-active/);
     await expect(newest).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(newest)).content).toBe("none");
     await page.keyboard.press("ArrowDown");
     await expect(oldest).toHaveClass(/mat-mdc-option-active/);
     await expect(newest).not.toHaveClass(/mat-mdc-option-active/);

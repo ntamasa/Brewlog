@@ -304,6 +304,16 @@ test.describe("brew methods", () => {
     const tryAgain = banner.getByRole("button", { name: "Try again" });
     await expect(tryAgain).toHaveCSS("color", "rgb(250, 246, 238)");
     await expect(tryAgain).toHaveCSS("background-color", "rgb(43, 29, 22)");
+    // the gap above "Try again" is the banner's 16 px, once the dialog or sheet has finished opening
+    const gap = () =>
+      tryAgain.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          el.parentElement!.getBoundingClientRect().top,
+      );
+    await expect
+      .poll(async () => Math.abs((await gap()) - 16))
+      .toBeLessThanOrEqual(0.5);
   });
 
   test("desktop: the methods dialog keeps its four 4 px corners and its typography", async ({
