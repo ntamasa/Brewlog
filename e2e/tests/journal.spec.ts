@@ -5,6 +5,7 @@ import {
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
+  expectPopoverLook,
   expectStacked,
   uniqueName,
   waitForSheetSettled,
@@ -73,16 +74,6 @@ async function detailOpened(page: Page, phone: boolean): Promise<void> {
     return;
   }
   await dialogOpened(page.locator("mat-dialog-container"));
-}
-
-// the popover look of a select list, date picker popup or menu: the design's float shadow, a 1px outline, 2px corners
-async function expectPopoverLook(layer: Locator): Promise<void> {
-  await expectFloatShadow(layer);
-  await expect(layer).toHaveCSS("border-top-width", "1px");
-  await expect(layer).toHaveCSS("border-bottom-width", "1px");
-  await expect(layer).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
-  await expect(layer).toHaveCSS("border-top-left-radius", "2px");
-  await expect(layer).toHaveCSS("border-bottom-right-radius", "2px");
 }
 
 test.describe("journal search", () => {
@@ -316,16 +307,23 @@ test.describe("journal toolbar layout", () => {
       expect(Math.abs(height - 40)).toBeLessThanOrEqual(0.5);
     }
 
+    // the highlighted option, not the focused one: mat-select keeps the DOM focus on its trigger
     const newest = page.getByRole("option", {
       name: "Newest first",
       exact: true,
     });
-    const focused = await newest.evaluate(
-      (el) => el === document.activeElement,
-    );
-    expect(
-      await newest.evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe(focused ? "rgb(239, 232, 220)" : "rgba(0, 0, 0, 0)");
+    const oldest = page.getByRole("option", {
+      name: "Oldest first",
+      exact: true,
+    });
+    await page.mouse.move(0, 0);
+    await expect(newest).toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    await page.keyboard.press("ArrowDown");
+    await expect(oldest).toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).not.toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).toHaveAttribute("aria-selected", "true");
+    await expect(newest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   });
 
   test("hides the Sort select on phone, and shows Search as #q named Search brew names with no caption", async ({

@@ -8,6 +8,7 @@ import {
   expectBodyType,
   expectFloatShadow,
   expectOneLine,
+  expectPopoverLook,
   expectStacked,
   LONG_NAME,
   uniqueName,
@@ -26,16 +27,6 @@ function addBrewTriggers(page: Page): { header: Locator; fab: Locator } {
 
 function isPhone(testName: string): boolean {
   return testName === "phone";
-}
-
-// the popover look of a select list, date picker popup or menu: the design's float shadow, a 1px outline, 2px corners
-async function expectPopoverLook(layer: Locator): Promise<void> {
-  await expectFloatShadow(layer);
-  await expect(layer).toHaveCSS("border-top-width", "1px");
-  await expect(layer).toHaveCSS("border-bottom-width", "1px");
-  await expect(layer).toHaveCSS("border-top-color", "rgb(220, 210, 195)");
-  await expect(layer).toHaveCSS("border-top-left-radius", "2px");
-  await expect(layer).toHaveCSS("border-bottom-right-radius", "2px");
 }
 
 // the form is in a bottom sheet below 768 px and in the drawer from 768 px
@@ -824,18 +815,10 @@ test.describe("brew form", () => {
   test("the date picker's popup has an outline, 2 px corners and the float shadow", async ({
     page,
   }, testInfo) => {
-    await page.goto("/journal");
-    await expect(
-      page.getByRole("heading", { name: "Your brews" }),
-    ).toBeVisible();
-    const { header, fab } = addBrewTriggers(page);
-    await (isPhone(testInfo.project.name) ? fab : header).click();
-
-    const phone = isPhone(testInfo.project.name);
-    const drawer = formPanel(page, phone);
-    await expect(
-      drawer.getByRole("heading", { name: "Log a brew" }),
-    ).toBeVisible();
+    const drawer = await openFormFromJournal(
+      page,
+      isPhone(testInfo.project.name),
+    );
 
     await drawer
       .locator('[data-field="date"] .mat-datepicker-toggle button')
