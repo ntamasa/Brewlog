@@ -144,8 +144,12 @@
                 </div>
                 <h2 class="t-headline-md">No brews match</h2>
                 <p class="muted">
-                  Nothing in your journal matches “{{ store.query().q.trim() }}” with these filters.
-                  Try a different name or loosen a filter.
+                  @if (store.query().q.trim() !== '') {
+                    Nothing in your journal matches “{{ store.query().q.trim() }}” with these
+                    filters. Try a different name or loosen a filter.
+                  } @else {
+                    Nothing in your journal matches these filters. Try loosening or removing one.
+                  }
                 </p>
                 <button
                   matButton="outlined"
