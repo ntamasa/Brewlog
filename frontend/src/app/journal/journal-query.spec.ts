@@ -99,6 +99,19 @@ describe('strict URL parsing (R8, R9)', () => {
     });
   });
 
+  it('reads each sort of NEWEST, OLDEST, HIGHEST, LOWEST and each roast of LIGHT, MEDIUM, DARK, and drops none', () => {
+    for (const sort of ['NEWEST', 'OLDEST', 'HIGHEST', 'LOWEST'] as const) {
+      const result = queryFromParams(convertToParamMap({ sort }));
+      expect(result.query.sort).toBe(sort);
+      expect(result.dropped).toEqual([]);
+    }
+    for (const roast of ['LIGHT', 'MEDIUM', 'DARK'] as const) {
+      const result = queryFromParams(convertToParamMap({ roast }));
+      expect(result.query.roast).toBe(roast);
+      expect(result.dropped).toEqual([]);
+    }
+  });
+
   it('resets an unknown roast to All roasts, keeps the method, and names roast as dropped', () => {
     const result = queryFromParams(convertToParamMap({ roast: 'FOO', methodId: '9' }));
     expect(result.query.roast).toBeNull();

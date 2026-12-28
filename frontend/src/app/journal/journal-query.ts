@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
-import { BrewMethod, BrewQuery, DEFAULT_QUERY, Roast, SortKey } from '../core/models';
+import { ROAST_OPTIONS, SORT_OPTIONS } from '../core/format';
+import { BrewMethod, BrewQuery, DEFAULT_QUERY } from '../core/models';
 
 export type FilterKey = 'q' | 'methodId' | 'roast' | 'minRating';
 
@@ -8,8 +9,8 @@ export interface ParsedQuery {
   dropped: string[];
 }
 
-const SORT_KEYS: readonly SortKey[] = ['NEWEST', 'OLDEST', 'HIGHEST', 'LOWEST'];
-const ROASTS: readonly Roast[] = ['LIGHT', 'MEDIUM', 'DARK'];
+const SORT_KEYS = SORT_OPTIONS.map((option) => option.value);
+const ROASTS = ROAST_OPTIONS.map((option) => option.value);
 const INTEGER = /^\d+$/;
 
 export function isFiltered(query: BrewQuery): boolean {
