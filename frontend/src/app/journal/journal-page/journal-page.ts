@@ -160,6 +160,13 @@ export class JournalPage implements OnInit {
         ...(replaceUrl ? { replaceUrl: true } : {}),
       });
     });
+    // R71, B35: every freshly loaded methods list drops a filter on a method it doesn't have
+    effect(() => {
+      if (!this.urlReady() || this.methodStore.status() !== 'ready') return;
+      const { query, dropped } = sanitizeQuery(this.store.query(), this.methodStore.methods());
+      if (dropped.length === 0) return;
+      untracked(() => this.store.setQuery({ ...query, page: 1 }, { replaceUrl: true }));
+    });
     // a close without saving focuses at once; a save waits until the reloaded list is in
     effect(() => {
       if (this.focusPending() && this.store.status() !== 'loading') {
@@ -218,7 +225,13 @@ export class JournalPage implements OnInit {
     }
     // the first query always loads, also when it equals an earlier visit's; later ones
     // (Back, Forward, links, our own URL writes) only when the query really changed
-    if (this.urlReady() && sameQuery(query, this.store.query())) return;
+    if (this.urlReady() && sameQuery(query, this.store.query())) {
+      // the list is already the right one; only the URL can still hold a param it doesn't have (R71)
+      if (!sameParams(this.route.snapshot.queryParams, queryToParams(query))) {
+        this.store.urlCorrected();
+      }
+      return;
+    }
     this.store.setQuery(query, { replaceUrl: true });
     this.urlReady.set(true);
   }
