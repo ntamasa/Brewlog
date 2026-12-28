@@ -6521,7 +6521,8 @@
         }
       ],
       "blockedBy": [],
-      "key": "BREW-290"
+      "key": "BREW-290",
+      "done": true
     },
     {
       "id": "S32.2",
@@ -6536,7 +6537,8 @@
       "blockedBy": [
         "S32.1"
       ],
-      "key": "BREW-291"
+      "key": "BREW-291",
+      "done": true
     },
     {
       "id": "S32.3",
@@ -6551,7 +6553,8 @@
       "blockedBy": [
         "S32.2"
       ],
-      "key": "BREW-292"
+      "key": "BREW-292",
+      "done": true
     },
     {
       "id": "S32.4",
@@ -6566,7 +6569,8 @@
       "blockedBy": [
         "S32.3"
       ],
-      "key": "BREW-293"
+      "key": "BREW-293",
+      "done": true
     },
     {
       "id": "S32.5",
@@ -6581,7 +6585,38 @@
       "blockedBy": [
         "S32.4"
       ],
-      "key": "BREW-294"
+      "key": "BREW-294",
+      "done": true
+    },
+    {
+      "id": "S32.6",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Fix: Focus the heading when a chip's × ends in an empty journal",
+      "description": [
+        {
+          "file": "tickets/S32.6.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.5"
+      ],
+      "key": "BREW-304"
+    },
+    {
+      "id": "S32.7",
+      "type": "subtask",
+      "parent": "S32",
+      "summary": "Fix: Test the journal focus while loading, the kept filters and the replaced URL",
+      "description": [
+        {
+          "file": "tickets/S32.7.md"
+        }
+      ],
+      "blockedBy": [
+        "S32.6"
+      ],
+      "key": "BREW-305"
     },
     {
       "id": "S33",
@@ -6643,6 +6678,21 @@
       "blockedBy": [],
       "key": "BREW-296",
       "done": true
+    },
+    {
+      "id": "S33.2",
+      "type": "subtask",
+      "parent": "S33",
+      "summary": "Fix: Test that \"Keep editing\" is enabled again after a failed quick-add",
+      "description": [
+        {
+          "file": "tickets/S33.2.md"
+        }
+      ],
+      "blockedBy": [
+        "S33.1"
+      ],
+      "key": "BREW-306"
     },
     {
       "id": "S34",
@@ -6729,6 +6779,36 @@
       "done": true
     },
     {
+      "id": "S34.4",
+      "type": "subtask",
+      "parent": "S34",
+      "summary": "Fix: The Sort list test checks the highlighted option, one popover check for both specs",
+      "description": [
+        {
+          "file": "tickets/S34.4.md"
+        }
+      ],
+      "blockedBy": [
+        "S34.3"
+      ],
+      "key": "BREW-307"
+    },
+    {
+      "id": "S34.5",
+      "type": "subtask",
+      "parent": "S34",
+      "summary": "Fix: Ring in select lists only on keyboard focus, and a gap above \"Try again\"",
+      "description": [
+        {
+          "file": "tickets/S34.5.md"
+        }
+      ],
+      "blockedBy": [
+        "S34.4"
+      ],
+      "key": "BREW-308"
+    },
+    {
       "id": "S35",
       "type": "story",
       "summary": "Change: One methods load at a time, one list of filter options",
@@ -6782,7 +6862,23 @@
       "blockedBy": [
         "S35.1"
       ],
-      "key": "BREW-303"
+      "key": "BREW-303",
+      "done": true
+    },
+    {
+      "id": "S35.3",
+      "type": "subtask",
+      "parent": "S35",
+      "summary": "Fix: The URL parser takes its sorts and roasts from the shared options",
+      "description": [
+        {
+          "file": "tickets/S35.3.md"
+        }
+      ],
+      "blockedBy": [
+        "S35.2"
+      ],
+      "key": "BREW-309"
     }
   ]
 }
