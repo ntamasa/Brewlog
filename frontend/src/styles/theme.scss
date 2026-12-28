@@ -491,6 +491,11 @@ html {
   min-height: 40px;
   border-radius: var(--radius-sm);
 }
+// Material rings the highlighted option however the list was opened. The select itself keeps the
+// DOM focus, so the ring shows only while that is keyboard focus; the sunken fill always stays
+html:not(:has(mat-select:focus-visible)) .mat-mdc-option-active .mat-focus-indicator::before {
+  content: none;
+}
 .cdk-overlay-pane .mat-datepicker-content {
   border: 1px solid var(--color-outline);
 }

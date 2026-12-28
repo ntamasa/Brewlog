@@ -217,6 +217,10 @@ h2[tabindex='-1']:focus-visible {
   margin-bottom: var(--spacing-xxs);
 }
 
+.banner-error button {
+  margin-top: var(--spacing-md);
+}
+
 .m-row .actions .del:hover {
   color: var(--color-error);
 }
