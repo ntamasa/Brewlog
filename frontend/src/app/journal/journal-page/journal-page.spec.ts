@@ -26,6 +26,7 @@ import { enGB } from 'date-fns/locale';
 import { BehaviorSubject, map, of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import { MethodStore } from '../../methods/method.store';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { registerIcons } from '../../core/icons';
@@ -7234,5 +7235,252 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     expect(calendarShown()).toBe(false);
     expect(listShown()).toBe(false);
     noApiRequest();
+  });
+});
+
+describe('JournalPage: the filtered method is gone (R71, B35)', () => {
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const DARK_SORTED = '/api/brews?roast=DARK&sort=HIGHEST&page=1';
+  const U = '/journal?methodId=5&roast=DARK&sort=HIGHEST&page=2';
+  const U_REQUEST = '/api/brews?methodId=5&roast=DARK&sort=HIGHEST&page=2';
+
+  beforeEach(() => {
+    http = configureOverlayTest(desktopBreakpoints);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+  });
+
+  function isBrewsGet(request: { method: string; url: string }): boolean {
+    return request.method === 'GET' && request.url.startsWith('/api/brews');
+  }
+
+  function dialogContainer(): HTMLElement {
+    return must(document.body, 'mat-dialog-container');
+  }
+
+  function chipTexts(element: HTMLElement): string[] {
+    return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
+  }
+
+  // the journal with its methods answered and its first list answered with `body`
+  async function openFiltered(
+    url: string,
+    request: string,
+    body: BrewPage = page(1, 12, 1),
+  ): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, JournalPage);
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne(request).flush(body);
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  // "Manage methods" in the header, its own GET answered with `methods`
+  async function openDialog(
+    harness: RouterTestingHarness,
+    methods: BrewMethod[] = [...HOSTED_LIST, HOSTED_MOKA],
+  ): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(methods);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Brew methods'));
+  }
+
+  // Moka Pot's trash clicked and its brews answered: the delete step is open
+  async function openMokaStep(harness: RouterTestingHarness, brews: MethodBrew[]): Promise<void> {
+    dialogContainer()
+      .querySelector<HTMLButtonElement>('button[aria-label="Delete Moka Pot"]')!
+      .click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush(brews);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Delete “Moka Pot”?'));
+  }
+
+  // the Reset (R71): the selects, the chips, the one URL write and the corrected list
+  function expectReset(harness: RouterTestingHarness, navigate: unknown): void {
+    const element: HTMLElement = harness.fixture.nativeElement;
+    expect(must(element, '#f-method').textContent).toContain('All methods');
+    expect(must(element, '#f-sort').textContent).toContain('Highest rated');
+    expect(chipTexts(element)).toEqual(['Dark roast']);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { roast: 'DARK', sort: 'HIGHEST' },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+    expect(TestBed.inject(Router).url).toBe('/journal?roast=DARK&sort=HIGHEST');
+  }
+
+  // the dialog's delete of Moka Pot, answered with `status`; the methods reload answers `methods`
+  async function deleteMoka(
+    harness: RouterTestingHarness,
+    brews: MethodBrew[],
+    answer: { status: number; body: object },
+    methods: BrewMethod[],
+  ): Promise<void> {
+    await openMokaStep(harness, brews);
+    dialogButtonOf('Delete method').click();
+    await harness.fixture.whenStable();
+    const post = http.expectOne(DELETE_MOKA);
+    if (answer.status === 200) post.flush(answer.body);
+    else post.flush(answer.body, { status: answer.status, statusText: 'Error' });
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(methods));
+    await harness.fixture.whenStable();
+  }
+
+  function dialogButtonOf(text: string): HTMLButtonElement {
+    return buttonWithText(dialogContainer(), text);
+  }
+
+  it('Moka Pot with one brew, deleted in the dialog: the filter goes back to "All methods", the list reloads and one toast shows (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(
+      harness,
+      [MOKA_BREW],
+      { status: 200, body: { reassignedBrewCount: 1 } },
+      HOSTED_LIST,
+    );
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('Moka Pot with no brews, deleted with the inline "Delete method": the filter is reset and the list reloads (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(harness, [], { status: 200, body: { reassignedBrewCount: 0 } }, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('Moka Pot answered 404 METHOD_NOT_FOUND in the dialog: the filter is reset (R71, R38)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(harness, [], { status: 404, body: { code: 'METHOD_NOT_FOUND' } }, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+  });
+
+  it('Moka Pot deleted in another tab: the methods dialog opened and its list without Moka Pot resets the filter, with no toast (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a Back to an entry that still holds the deleted method replaces it with the URL of the list on screen, without a request (R71)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=5',
+      '/api/brews?methodId=5&sort=NEWEST&page=1',
+    );
+    buttonWithText(harness.fixture.nativeElement, 'Clear all').click();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    await harness.fixture.whenStable();
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    await TestBed.inject(Router).navigateByUrl('/journal?methodId=5');
+    await harness.fixture.whenStable();
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/journal');
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: {},
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+  });
+
+  it('a Back to an entry with another param loads the list without the method and replaces the URL (R71)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=5',
+      '/api/brews?methodId=5&sort=NEWEST&page=1',
+    );
+    buttonWithText(harness.fixture.nativeElement, 'Clear all').click();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    await harness.fixture.whenStable();
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    await TestBed.inject(Router).navigateByUrl('/journal?methodId=5&roast=DARK');
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/journal?roast=DARK');
+  });
+
+  it('a method kept in the list stays as the filter and the URL, with no navigation (R71, B35)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=4',
+      '/api/brews?methodId=4&sort=NEWEST&page=1',
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(chipTexts(harness.fixture.nativeElement)).toContain('AeroPress');
+  });
+
+  it('a failed methods reload keeps the filter until a later list answers without the method (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush({}, { status: 503, statusText: 'Service Unavailable' });
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(chipTexts(harness.fixture.nativeElement)).toContain('Moka Pot');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
   });
 });
