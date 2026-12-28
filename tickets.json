@@ -6601,7 +6601,8 @@
       "blockedBy": [
         "S32.5"
       ],
-      "key": "BREW-304"
+      "key": "BREW-304",
+      "done": true
     },
     {
       "id": "S32.7",
