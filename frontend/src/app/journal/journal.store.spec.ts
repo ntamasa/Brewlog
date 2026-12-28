@@ -484,6 +484,20 @@ describe('JournalStore', () => {
         expect(store.urlReplace()).toBe(false);
         expect(list).toHaveBeenCalledTimes(1);
       });
+
+      it('urlCorrected replaces the entry with the same query and loads nothing (R71)', () => {
+        store.setQuery({ ...DEFAULT_QUERY, roast: 'DARK' });
+        const query = store.query();
+
+        store.urlCorrected();
+
+        expect(store.urlReplace()).toBe(true);
+        expect(store.query()).toEqual(query);
+        expect(store.query()).not.toBe(query);
+        expect(store.status()).toBe('ready');
+        expect(list).toHaveBeenCalledTimes(1);
+        expect(store.items()).toHaveLength(12);
+      });
     });
 
     describe('setSearch', () => {

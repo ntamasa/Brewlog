@@ -262,3 +262,18 @@ export const ringOf = (button: Locator) =>
       marginTop: s.marginTop,
     };
   });
+
+// deletes the brews, then the method
+export async function removeWithBrews(
+  page: Page,
+  method: { id: number; brewIds: number[] },
+): Promise<void> {
+  for (const id of method.brewIds) {
+    const deleted = await page.request.delete(`/api/brews/${id}`);
+    expect(deleted.status()).toBe(204);
+  }
+  const removed = await page.request.post(`/api/methods/${method.id}/delete`, {
+    data: { reassignments: [] },
+  });
+  expect(removed.status()).toBe(200);
+}

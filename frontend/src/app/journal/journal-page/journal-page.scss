@@ -82,6 +82,11 @@ h1[tabindex='-1']:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-gutter);
 }
+// while the list loads, the page stays tall enough for the grid top to reach its place (R8)
+.brew-grid[aria-busy='true'] {
+  align-content: start;
+  min-height: calc(100vh - 65px - var(--spacing-md));
+}
 
 .list-foot {
   display: flex;
@@ -215,6 +220,10 @@ h1[tabindex='-1']:focus-visible {
   .brew-grid {
     grid-template-columns: 1fr;
     gap: var(--spacing-md);
+  }
+
+  .brew-grid[aria-busy='true'] {
+    min-height: calc(100vh - 57px - var(--spacing-md));
   }
 
   .list-foot {

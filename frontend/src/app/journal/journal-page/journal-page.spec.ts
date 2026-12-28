@@ -26,6 +26,7 @@ import { enGB } from 'date-fns/locale';
 import { BehaviorSubject, map, of } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import { MethodStore } from '../../methods/method.store';
 import { BREWLOG_DATE_FORMATS } from '../../core/date-formats';
 import { BREWLOG_FORM_FIELD_OPTIONS } from '../../core/form-field-options';
 import { registerIcons } from '../../core/icons';
@@ -202,6 +203,29 @@ async function answerMethods(
   TestBed.flushEffects();
   await harness.fixture.whenStable();
 }
+
+// jsdom has neither, and paging calls both (R8). Returns the scrollIntoView mock
+function stubPagingScroll(reducedMotion: () => boolean = () => false): Mock {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reducedMotion() && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+  return scrollIntoView;
+}
+
+function unstubPagingScroll(): void {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  vi.unstubAllGlobals();
+}
+
 describe('JournalPage', () => {
   let http: HttpTestingController;
   let toaster: { show: Mock };
@@ -1151,6 +1175,13 @@ describe('JournalPage', () => {
       matchingCount: 3,
       totalCount: 41,
     };
+    const NO_MATCHES: BrewPage = {
+      items: [],
+      page: 1,
+      totalPages: 0,
+      matchingCount: 0,
+      totalCount: 41,
+    };
 
     async function openJournal(
       url: string,
@@ -1173,6 +1204,64 @@ describe('JournalPage', () => {
     function chipTexts(element: HTMLElement): string[] {
       return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
     }
+
+    function noResultsPanel(element: HTMLElement): HTMLElement {
+      return must(element, 'section.panel');
+    }
+
+    it('says "these filters" in the no-results panel when only a filter is set and nothing matches (R11)', async () => {
+      const harness = await openJournal(
+        '/journal?roast=DARK',
+        '/api/brews?roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(must(element, '.count').textContent).toContain('0 of 41 brews');
+      const panel = noResultsPanel(element);
+      expect(must(panel, 'h2').textContent.trim()).toBe('No brews match');
+      expect(must(panel, 'p.muted').textContent.trim()).toBe(
+        'Nothing in your journal matches these filters. Try loosening or removing one.',
+      );
+      expect(buttonWithText(element, 'Clear search and filters')).toBeTruthy();
+    });
+
+    it('says "these filters" too when the search is only spaces, which counts as no search (B17, R11)', async () => {
+      const harness = await openJournal(
+        '/journal?roast=DARK',
+        '/api/brews?roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      vi.useFakeTimers();
+      try {
+        TestBed.inject(JournalStore).setSearch('   ');
+        vi.advanceTimersByTime(250);
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(NO_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(must(noResultsPanel(element), 'p.muted').textContent.trim()).toBe(
+          'Nothing in your journal matches these filters. Try loosening or removing one.',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('names the search in the no-results panel when a search and a filter match nothing (R11)', async () => {
+      const harness = await openJournal(
+        '/journal?q=kenya&roast=DARK',
+        '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(must(noResultsPanel(element), 'p.muted').textContent.trim()).toBe(
+        'Nothing in your journal matches “kenya” with these filters. Try a different name or loosen a filter.',
+      );
+    });
 
     it('sends each filter and the sort chosen in the toolbar, then shows the matches, the count, the footer, the chips, no pagination and the URL', async () => {
       const harness = await openJournal(
@@ -1281,6 +1370,200 @@ describe('JournalPage', () => {
 
       expect(element.querySelector('.chips-row')).toBeNull();
       expect(must(element, '.count').textContent).toContain('41 brews');
+    });
+    describe('focus after removing filters (R72)', () => {
+      // "used": focused, then clicked; the list request stays open until the test answers it
+      async function use(harness: RouterTestingHarness, button: HTMLElement): Promise<void> {
+        button.focus();
+        button.click();
+        await harness.fixture.whenStable();
+      }
+
+      it('moves the focus from a removed method chip to the next × at once, and keeps it when the list answers (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&methodId=2&roast=DARK&minRating=4',
+          '/api/brews?q=kenya&methodId=2&roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+        const roast = must(element, 'button[aria-label="Remove roast filter Dark"]');
+
+        await use(harness, must(element, 'button[aria-label="Remove method filter Pour Over"]'));
+        expect(document.activeElement).toBe(roast);
+
+        http
+          .expectOne('/api/brews?q=kenya&roast=DARK&minRating=4&sort=NEWEST&page=1')
+          .flush(THREE_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+        expect(document.activeElement).toBe(roast);
+      });
+
+      it('moves the focus from a removed minimum rating chip to the × before it at once (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&methodId=2&roast=DARK&minRating=4',
+          '/api/brews?q=kenya&methodId=2&roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+      });
+
+      it('moves the focus to the heading at once when the last chip is removed (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK',
+          '/api/brews?roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove roast filter Dark"]'));
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading at once on "Clear all" in the chip row (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear all'));
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading at once on "Clear search and filters" in the no-results panel (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          NO_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear search and filters'));
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('keeps the focus on the × when the list fails after the chip is removed (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?methodId=2&roast=DARK',
+          '/api/brews?methodId=2&roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+        const roast = must(element, 'button[aria-label="Remove roast filter Dark"]');
+
+        await use(harness, must(element, 'button[aria-label="Remove method filter Pour Over"]'));
+        http
+          .expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1')
+          .flush({}, { status: 503, statusText: 'Service Unavailable' });
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('We couldn’t load your brews');
+        expect(document.activeElement).toBe(roast);
+      });
+
+      it('keeps the focus on the heading when the list fails after "Clear all" (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear all'));
+        http
+          .expectOne('/api/brews?sort=NEWEST&page=1')
+          .flush({}, { status: 503, statusText: 'Service Unavailable' });
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('We couldn’t load your brews');
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('keeps the focus on the heading when the list fails after "Clear search and filters" (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?q=kenya&roast=DARK',
+          '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+          NO_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, buttonWithText(element, 'Clear search and filters'));
+        http
+          .expectOne('/api/brews?sort=NEWEST&page=1')
+          .flush({}, { status: 503, statusText: 'Service Unavailable' });
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('We couldn’t load your brews');
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading when the list that answers a removed chip is an empty journal (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(empty());
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('Your journal is waiting');
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading when the search field has the focus and the list that answers a removed chip is an empty journal (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        must(element, '#q').focus();
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(empty());
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('keeps the focus on the × when the list that answers a removed chip shows no matches (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(NO_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('No brews match');
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+      });
     });
   });
   describe('URL sync', () => {
@@ -1402,7 +1685,11 @@ describe('JournalPage', () => {
       await answerPastLast(harness);
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 4 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 4 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
       expect(TestBed.inject(Router).url).toBe('/journal?page=4');
     });
 
@@ -1451,7 +1738,11 @@ describe('JournalPage', () => {
       await harness.fixture.whenStable();
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: {}, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: {},
+        replaceUrl: true,
+        scroll: 'manual',
+      });
       expect(TestBed.inject(Router).url).toBe('/journal');
       expect(noBrewsRequest()).toBe(true);
       const loader = TestbedHarnessEnvironment.loader(harness.fixture);
@@ -1519,7 +1810,7 @@ describe('JournalPage', () => {
       await harness.fixture.whenStable();
 
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 2 } });
+      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 2 }, scroll: 'manual' });
       expect(navigate.mock.calls[0][1]).not.toHaveProperty('replaceUrl');
       expect(noBrewsRequest()).toBe(true);
     });
@@ -1538,23 +1829,11 @@ describe('JournalPage', () => {
       let scrollIntoView: Mock;
 
       beforeEach(() => {
-        scrollIntoView = vi.fn();
-        Element.prototype.scrollIntoView = scrollIntoView;
-        vi.stubGlobal('matchMedia', (query: string) => ({
-          matches: reducedMotion && query === '(prefers-reduced-motion: reduce)',
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }));
+        scrollIntoView = stubPagingScroll(() => reducedMotion);
       });
 
       afterEach(() => {
-        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
-        vi.unstubAllGlobals();
+        unstubPagingScroll();
         reducedMotion = false;
       });
 
@@ -1606,6 +1885,281 @@ describe('JournalPage', () => {
 
         expect(scrollIntoView).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('focus after paging and Try again (R72)', () => {
+    let scrollIntoView: Mock;
+
+    beforeEach(() => {
+      scrollIntoView = stubPagingScroll();
+    });
+
+    afterEach(() => {
+      unstubPagingScroll();
+    });
+
+    // "used": focused, then clicked; the list request stays open until the test answers it
+    async function use(harness: RouterTestingHarness, button: HTMLElement): Promise<void> {
+      button.focus();
+      button.click();
+      await harness.fixture.whenStable();
+      expect(document.activeElement).toBe(document.body);
+    }
+
+    async function openFirstPage(): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function openPage2(): Promise<RouterTestingHarness> {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?page=2', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      await harness.fixture.whenStable();
+      return harness;
+    }
+
+    async function choose(harness: RouterTestingHarness, selector: string, text: string) {
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatSelectHarness.with({ selector }))).clickOptions({ text });
+    }
+
+    it('focuses the name of the first card on page 2 after page button 2 is used, and scrolls with preventScroll (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      try {
+        http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        const name = must(element, 'app-brew-card .stretched-link');
+        expect(name.textContent.trim()).toBe('Brew 13');
+        expect(document.activeElement).toBe(name);
+        expect(focus.mock.contexts.at(-1)).toBe(name);
+        expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it('focuses the first card after "›" from page 1 (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '›'));
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      expect(document.activeElement).toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement?.textContent.trim()).toBe('Brew 13');
+    });
+
+    it('focuses "Brew 1" after "‹" from page 2 (R72)', async () => {
+      const harness = await openPage2();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '‹'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+      expect(document.activeElement?.textContent.trim()).toBe('Brew 1');
+    });
+
+    it('focuses the heading when the page answers with no cards and "No brews match" shows (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?roast=DARK', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=2').flush({
+        items: [],
+        page: 2,
+        totalPages: 0,
+        matchingCount: 0,
+        totalCount: 41,
+      });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('No brews match');
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when the page answers with no cards and "Your journal is waiting" shows (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?roast=DARK', JournalPage);
+      await answerMethods(http, harness);
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=2').flush({
+        items: [],
+        page: 2,
+        totalPages: 0,
+        matchingCount: 0,
+        totalCount: 0,
+      });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('Your journal is waiting');
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when "Try again" succeeds with a page of brews (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when "Try again" succeeds with an empty journal (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http.expectOne('/api/brews?sort=NEWEST&page=1').flush(empty());
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses the heading when "Try again" succeeds and "No brews match" shows (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal?roast=DARK', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush({
+        items: [],
+        page: 1,
+        totalPages: 0,
+        matchingCount: 0,
+        totalCount: 41,
+      });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('No brews match');
+      expect(document.activeElement).toBe(must(element, 'h1'));
+    });
+
+    it('focuses "Try again" when the list fails after paging (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, '2'));
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=2')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(element.textContent).toContain('We couldn’t load your brews');
+      expect(document.activeElement).toBe(buttonWithText(element, 'Try again'));
+    });
+
+    it('focuses the new "Try again" when it fails once more (R72)', async () => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/journal', JournalPage);
+      await answerMethods(http, harness);
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      await harness.fixture.whenStable();
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      await use(harness, buttonWithText(element, 'Try again'));
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=1')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(buttonWithText(element, 'Try again'));
+    });
+
+    it('keeps the focus where the user put it while the page loads, when it is not on the body (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      const search = must(element, '#q');
+
+      await use(harness, buttonWithText(element, '2'));
+      search.focus();
+      http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(search);
+    });
+
+    it('keeps the focus on the search when page 2 fails the same way (R72)', async () => {
+      const harness = await openFirstPage();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      const search = must(element, '#q');
+
+      await use(harness, buttonWithText(element, '2'));
+      search.focus();
+      http
+        .expectOne('/api/brews?sort=NEWEST&page=2')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(search);
+    });
+
+    it('moves no focus to a card or the heading on the first list of a URL with a page, or on a new sort (R72)', async () => {
+      const harness = await openPage2();
+      const element: HTMLElement = harness.fixture.nativeElement;
+      expect(document.activeElement).not.toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
+
+      await choose(harness, '#f-sort', 'Highest rated');
+      http.expectOne('/api/brews?sort=HIGHEST&page=1').flush(page(1, 12, 1));
+      TestBed.flushEffects();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(must(element, 'app-brew-card .stretched-link'));
+      expect(document.activeElement).not.toBe(must(element, 'h1'));
     });
   });
 });
@@ -2436,7 +2990,11 @@ describe('JournalPage delete a brew', () => {
 
       await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 3 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
     });
 
     it('Delete brew on page 4 when every brew is gone steps back to page 3 and replaces the URL entry', async () => {
@@ -2456,7 +3014,11 @@ describe('JournalPage delete a brew', () => {
 
       await vi.waitFor(() => expect(router.url).toBe('/journal?page=3'));
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith([], { queryParams: { page: 3 }, replaceUrl: true });
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { page: 3 },
+        replaceUrl: true,
+        scroll: 'manual',
+      });
     });
 
     it('Delete brew on page 2 reloads page 2 and keeps the URL on page 2', async () => {
@@ -3815,6 +4377,26 @@ describe('JournalPage on phone', () => {
       http.expectNone((request) => request.url.startsWith('/api/'));
     },
   );
+  it('keeps the focus on "Clear all" in the "Filter & sort" sheet, which stays on screen (R72)', async () => {
+    const harness = await openPhoneJournal();
+    filtersButton(harness.fixture.nativeElement).click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-bottom-sheet-container')).not.toBeNull(),
+    );
+
+    const sheet = document.querySelector<HTMLElement>('mat-bottom-sheet-container')!;
+    const clearAll = buttonWithText(sheet, 'Clear all');
+    clearAll.focus();
+    clearAll.click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement).toBe(clearAll);
+  });
 });
 
 // BREW-60: the "Brew methods" dialog opened from the journal
@@ -6798,5 +7380,292 @@ describe('JournalPage: overlays follow the screen width (R66, B33)', () => {
     expect(calendarShown()).toBe(false);
     expect(listShown()).toBe(false);
     noApiRequest();
+  });
+});
+
+describe('JournalPage: the filtered method is gone (R71, B35)', () => {
+  let http: HttpTestingController;
+  let toaster: { show: Mock };
+
+  const DELETE_MOKA = { method: 'POST', url: '/api/methods/5/delete' };
+  const DARK_SORTED = '/api/brews?roast=DARK&sort=HIGHEST&page=1';
+  const U = '/journal?methodId=5&roast=DARK&sort=HIGHEST&page=2';
+  const U_REQUEST = '/api/brews?methodId=5&roast=DARK&sort=HIGHEST&page=2';
+
+  beforeEach(() => {
+    http = configureOverlayTest(desktopBreakpoints);
+    toaster = TestBed.inject(Toaster) as unknown as { show: Mock };
+  });
+
+  function isBrewsGet(request: { method: string; url: string }): boolean {
+    return request.method === 'GET' && request.url.startsWith('/api/brews');
+  }
+
+  function dialogContainer(): HTMLElement {
+    return must(document.body, 'mat-dialog-container');
+  }
+
+  function chipTexts(element: HTMLElement): string[] {
+    return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
+  }
+
+  // the journal with its methods answered and its first list answered with `body`
+  async function openFiltered(
+    url: string,
+    request: string,
+    body: BrewPage = page(1, 12, 1),
+  ): Promise<RouterTestingHarness> {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, JournalPage);
+    http.expectOne('/api/methods').flush([...HOSTED_LIST, HOSTED_MOKA]);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne(request).flush(body);
+    await harness.fixture.whenStable();
+    return harness;
+  }
+
+  // "Manage methods" in the header, its own GET answered with `methods`
+  async function openDialog(
+    harness: RouterTestingHarness,
+    methods: BrewMethod[] = [...HOSTED_LIST, HOSTED_MOKA],
+  ): Promise<void> {
+    buttonWithText(harness.fixture.nativeElement, 'Manage methods').click();
+    http.expectOne('/api/methods').flush(methods);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Brew methods'));
+  }
+
+  // Moka Pot's trash clicked and its brews answered: the delete step is open
+  async function openMokaStep(harness: RouterTestingHarness, brews: MethodBrew[]): Promise<void> {
+    dialogContainer()
+      .querySelector<HTMLButtonElement>('button[aria-label="Delete Moka Pot"]')!
+      .click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/methods/5/brews').flush(brews);
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(dialogContainer().textContent).toContain('Delete “Moka Pot”?'));
+  }
+
+  // the Reset (R71): the selects, the chips, the one URL write and the corrected list
+  function expectReset(harness: RouterTestingHarness, navigate: unknown): void {
+    const element: HTMLElement = harness.fixture.nativeElement;
+    expect(must(element, '#f-method').textContent).toContain('All methods');
+    expect(must(element, '#f-sort').textContent).toContain('Highest rated');
+    expect(chipTexts(element)).toEqual(['Dark roast']);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { roast: 'DARK', sort: 'HIGHEST' },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+    expect(TestBed.inject(Router).url).toBe('/journal?roast=DARK&sort=HIGHEST');
+  }
+
+  // the dialog's delete of Moka Pot, answered with `status`; the methods reload answers `methods`
+  async function deleteMoka(
+    harness: RouterTestingHarness,
+    brews: MethodBrew[],
+    answer: { status: number; body: object },
+    methods: BrewMethod[],
+  ): Promise<void> {
+    await openMokaStep(harness, brews);
+    dialogButtonOf('Delete method').click();
+    await harness.fixture.whenStable();
+    const post = http.expectOne(DELETE_MOKA);
+    if (answer.status === 200) post.flush(answer.body);
+    else post.flush(answer.body, { status: answer.status, statusText: 'Error' });
+    await vi.waitFor(() => http.expectOne('/api/methods').flush(methods));
+    await harness.fixture.whenStable();
+  }
+
+  function dialogButtonOf(text: string): HTMLButtonElement {
+    return buttonWithText(dialogContainer(), text);
+  }
+
+  it('Moka Pot with one brew, deleted in the dialog: the filter goes back to "All methods", the list reloads and one toast shows (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(
+      harness,
+      [MOKA_BREW],
+      { status: 200, body: { reassignedBrewCount: 1 } },
+      HOSTED_LIST,
+    );
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('Moka Pot with no brews, deleted with the inline "Delete method": the filter is reset and the list reloads (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(harness, [], { status: 200, body: { reassignedBrewCount: 0 } }, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('Moka Pot answered 404 METHOD_NOT_FOUND in the dialog: the filter is reset (R71, R38)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness);
+    await deleteMoka(harness, [], { status: 404, body: { code: 'METHOD_NOT_FOUND' } }, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+  });
+
+  it('Moka Pot deleted in another tab: the methods dialog opened and its list without Moka Pot resets the filter, with no toast (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await openDialog(harness, HOSTED_LIST);
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a Back to an entry that still holds the deleted method replaces it with the URL of the list on screen, without a request (R71)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=5',
+      '/api/brews?methodId=5&sort=NEWEST&page=1',
+    );
+    buttonWithText(harness.fixture.nativeElement, 'Clear all').click();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    await harness.fixture.whenStable();
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    await TestBed.inject(Router).navigateByUrl('/journal?methodId=5');
+    await harness.fixture.whenStable();
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/journal');
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: {},
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+  });
+
+  it('a Back to an entry with another param loads the list without the method and replaces the URL (R71)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=5',
+      '/api/brews?methodId=5&sort=NEWEST&page=1',
+    );
+    buttonWithText(harness.fixture.nativeElement, 'Clear all').click();
+    http.expectOne('/api/brews?sort=NEWEST&page=1').flush(page(1, 12, 1));
+    await harness.fixture.whenStable();
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await TestBed.inject(Router).navigateByUrl('/journal?methodId=5&roast=DARK');
+    await harness.fixture.whenStable();
+    http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/journal?roast=DARK');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { roast: 'DARK' },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+  });
+
+  it('after the method is gone, the search, roast, minimum rating and sort stay and page 1 loads with no toast (R71, B35)', async () => {
+    const harness = await openFiltered(
+      '/journal?q=kenya&methodId=5&roast=DARK&minRating=4&sort=HIGHEST&page=2',
+      '/api/brews?q=kenya&methodId=5&roast=DARK&minRating=4&sort=HIGHEST&page=2',
+      page(13, 12, 2),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http
+      .expectOne('/api/brews?q=kenya&roast=DARK&minRating=4&sort=HIGHEST&page=1')
+      .flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    const element: HTMLElement = harness.fixture.nativeElement;
+    expect((must(element, '#q') as HTMLInputElement).value).toBe('kenya');
+    expect(must(element, '#f-method').textContent).toContain('All methods');
+    expect(must(element, '#f-min').textContent).toContain('4+ beans');
+    expect(must(element, '#f-sort').textContent).toContain('Highest rated');
+    expect(chipTexts(element)).toEqual(['“kenya”', 'Dark roast', '4+ beans']);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { q: 'kenya', roast: 'DARK', minRating: 4, sort: 'HIGHEST' },
+      replaceUrl: true,
+      scroll: 'manual',
+    });
+    expect(toaster.show).not.toHaveBeenCalled();
+  });
+
+  it('a method kept in the list stays as the filter and the URL, with no navigation (R71, B35)', async () => {
+    const harness = await openFiltered(
+      '/journal?methodId=4',
+      '/api/brews?methodId=4&sort=NEWEST&page=1',
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(chipTexts(harness.fixture.nativeElement)).toContain('AeroPress');
+  });
+
+  it('a failed methods reload keeps the filter until a later list answers without the method (R71, B35)', async () => {
+    const harness = await openFiltered(U, U_REQUEST);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush({}, { status: 503, statusText: 'Service Unavailable' });
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expect(http.match(isBrewsGet)).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(chipTexts(harness.fixture.nativeElement)).toContain('Moka Pot');
+
+    TestBed.inject(MethodStore).load();
+    http.expectOne('/api/methods').flush(HOSTED_LIST);
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+    http.expectOne(DARK_SORTED).flush(page(1, 12, 1));
+    TestBed.flushEffects();
+    await harness.fixture.whenStable();
+
+    expectReset(harness, navigate);
   });
 });

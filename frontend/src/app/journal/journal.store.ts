@@ -112,6 +112,10 @@ export const JournalStore = signalStore(
       markLoading(): void {
         patchState(store, { status: 'loading' });
       },
+      // R71: nothing loads; the new query object makes the page's URL effect run and replace the entry
+      urlCorrected(): void {
+        patchState(store, { query: { ...store.query() }, urlReplace: true });
+      },
       setSort(sort: SortKey): void {
         load({ query: { ...store.query(), sort, page: 1 } });
       },

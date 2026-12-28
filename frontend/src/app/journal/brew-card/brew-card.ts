@@ -29,7 +29,7 @@ export class BrewCard {
     this.menuButton().nativeElement.focus();
   }
 
-  focusName(): void {
-    this.nameButton().nativeElement.focus();
+  focusName(options?: FocusOptions): void {
+    this.nameButton().nativeElement.focus(options);
   }
 }

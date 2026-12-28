@@ -77,8 +77,8 @@
         <app-filter-chips
           [query]="store.query()"
           [methods]="methodStore.methods()"
-          (remove)="store.removeFilter($event)"
-          (clearAll)="store.clearFilters()"
+          (remove)="onRemoveFilter($event)"
+          (clearAll)="onClearFilters()"
         />
         <div #gridTop class="grid-top" aria-hidden="true"></div>
       }
@@ -114,7 +114,7 @@
               The Brewlog server didn’t respond. Check that the backend is running, then try again.
               Your entries are safe.
             </p>
-            <button matButton="filled" type="button" (click)="store.reload()">
+            <button matButton="filled" type="button" #tryAgain (click)="onTryAgain()">
               <mat-icon svgIcon="refresh" class="icon icon-sm" aria-hidden="true"></mat-icon>Try
               again
             </button>
@@ -144,14 +144,18 @@
                 </div>
                 <h2 class="t-headline-md">No brews match</h2>
                 <p class="muted">
-                  Nothing in your journal matches “{{ store.query().q.trim() }}” with these filters.
-                  Try a different name or loosen a filter.
+                  @if (store.query().q.trim() !== '') {
+                    Nothing in your journal matches “{{ store.query().q.trim() }}” with these
+                    filters. Try a different name or loosen a filter.
+                  } @else {
+                    Nothing in your journal matches these filters. Try loosening or removing one.
+                  }
                 </p>
                 <button
                   matButton="outlined"
                   type="button"
                   class="btn-secondary"
-                  (click)="store.clearFilters()"
+                  (click)="onClearFilters()"
                 >
                   Clear search and filters
                 </button>

@@ -2,7 +2,12 @@
   <div class="chips chips-row" aria-label="Active filters">
     @if (search() !== '') {
       <span class="chip"
-        >“{{ search() }}”<button type="button" aria-label="Clear search" (click)="remove.emit('q')">
+        >“{{ search() }}”<button
+          type="button"
+          aria-label="Clear search"
+          #closeButton
+          (click)="remove.emit('q')"
+        >
           <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
       ></span>
     }
@@ -12,6 +17,7 @@
         }}<button
           type="button"
           [attr.aria-label]="'Remove method filter ' + methodName()"
+          #closeButton
           (click)="remove.emit('methodId')"
         >
           <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
@@ -22,6 +28,7 @@
         >{{ roastLabel() }} roast<button
           type="button"
           [attr.aria-label]="'Remove roast filter ' + roastLabel()"
+          #closeButton
           (click)="remove.emit('roast')"
         >
           <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button
@@ -33,6 +40,7 @@
         }}<button
           type="button"
           aria-label="Remove minimum rating filter"
+          #closeButton
           (click)="remove.emit('minRating')"
         >
           <mat-icon svgIcon="close" class="icon" aria-hidden="true" /></button

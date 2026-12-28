@@ -2,11 +2,13 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
   boxOf,
   ringOf,
+  createMethodWithBrews,
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
   expectPopoverLook,
   expectStacked,
+  removeWithBrews,
   uniqueName,
   waitForSheetSettled,
 } from "./support";
@@ -2773,6 +2775,99 @@ test.describe("journal URL", () => {
         const response = await page.request.delete(`/api/brews/${id}`);
         expect(response.status()).toBe(204);
       }
+    }
+  });
+
+  // the grid top's distance from the top of the viewport, once it has stopped moving for 250 ms
+  async function gridTopAtRest(page: Page): Promise<number | null> {
+    const top = () =>
+      page
+        .locator(".grid-top")
+        .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const before = await top();
+    await page.waitForTimeout(250);
+    return (await top()) === before ? before : null;
+  }
+
+  // every list request answers 400 ms late, so the skeletons stay on the page while it scrolls
+  async function slowList(page: Page): Promise<void> {
+    await page.route(/\/api\/brews\?/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.continue();
+    });
+  }
+
+  // 25 brews named "<p> 01" … "<p> 25" in a new method, so a search for <p> has two pages
+  async function createPagingBrews(page: Page, p: string) {
+    return createMethodWithBrews(
+      page,
+      uniqueName("Paging"),
+      Array.from({ length: 25 }, (_, index) => ({
+        name: `${p} ${String(index + 1).padStart(2, "0")}`,
+        beanName: "AA Kiambu",
+        origin: "Kenya",
+        brewDate: "2026-10-25",
+      })),
+    );
+  }
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`paging puts the grid top 16 px below the header, reduced motion: ${reducedMotion}`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion });
+      const p = uniqueName(`Paging ${testInfo.project.name}`);
+      const method = await createPagingBrews(page, p);
+      const gridTop = testInfo.project.name === "phone" ? 73 : 81;
+      try {
+        await page.goto(`/journal?q=${encodeURIComponent(p)}`);
+        await expect(page.locator("app-brew-card")).toHaveCount(12);
+        await slowList(page);
+
+        await page.getByRole("button", { name: "Next page" }).click();
+        await expect(page.getByText("Showing 13–24 of 25")).toBeVisible();
+        await expect(
+          page.locator("app-brew-card").first().locator(".stretched-link"),
+        ).toBeFocused();
+        await expect(page).toHaveURL(/page=2$/);
+        await expect.poll(() => gridTopAtRest(page)).toBe(gridTop);
+
+        await page.getByRole("button", { name: "Previous page" }).click();
+        await expect(page.getByText("Showing 1–12 of 25")).toBeVisible();
+        await expect(
+          page.locator("app-brew-card").first().locator(".stretched-link"),
+        ).toBeFocused();
+        await expect.poll(() => gridTopAtRest(page)).toBe(gridTop);
+      } finally {
+        await removeWithBrews(page, method);
+      }
+    });
+  }
+
+  test("typing in Search keeps the scroll place", async ({
+    page,
+  }, testInfo) => {
+    const p = uniqueName(`Paging ${testInfo.project.name}`);
+    const method = await createPagingBrews(page, p);
+    try {
+      await page.goto(`/journal?q=${encodeURIComponent(p.slice(0, -1))}`);
+      await expect(page.locator("app-brew-card")).toHaveCount(12);
+      await slowList(page);
+      await page.evaluate(() => window.scrollTo(0, 120));
+
+      await page.locator("#q").fill(p);
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get("q"))
+        .toBe(p);
+      await expect(page.locator("app-brew-card")).toHaveCount(12);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThanOrEqual(100);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeLessThanOrEqual(140);
+    } finally {
+      await removeWithBrews(page, method);
     }
   });
 });

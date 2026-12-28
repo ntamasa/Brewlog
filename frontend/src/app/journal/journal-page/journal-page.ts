@@ -42,7 +42,7 @@ import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-d
 import { FilterChips } from '../filter-chips/filter-chips';
 import { FiltersSheet } from '../filters-sheet/filters-sheet';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
-import { queryFromParams, queryToParams, sanitizeQuery } from '../journal-query';
+import { FilterKey, queryFromParams, queryToParams, sanitizeQuery } from '../journal-query';
 import { JournalStore } from '../journal.store';
 import { Pagination } from '../pagination/pagination';
 
@@ -99,9 +99,13 @@ export class JournalPage implements OnInit {
   // the form's close animation is running: a new form may replace it
   private formClosing = false;
   private readonly focusPending = signal(false);
+  // R72: where the focus goes once the list has answered, if it is on no element then
+  private readonly listFocus = signal<'card' | 'heading' | null>(null);
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
+  private readonly chips = viewChild(FilterChips);
+  private readonly tryAgain = viewChild('tryAgain', { read: ElementRef });
   // the counterparts of the create form's opener and of the methods' opener, one per width (R66)
   private readonly addBrew = viewChild.required('addBrew', { read: ElementRef });
   private readonly fab = viewChild.required('fab', { read: ElementRef });
@@ -149,10 +153,19 @@ export class JournalPage implements OnInit {
       const params = queryToParams(this.store.query());
       const replaceUrl = this.store.urlReplace();
       if (sameParams(this.route.snapshot.queryParams, params)) return;
-      void this.router.navigate(
-        [],
-        replaceUrl ? { queryParams: params, replaceUrl: true } : { queryParams: params },
-      );
+      void this.router.navigate([], {
+        queryParams: params,
+        // the router must not scroll to the top: the page keeps its place, or paging scrolls it (R8)
+        scroll: 'manual',
+        ...(replaceUrl ? { replaceUrl: true } : {}),
+      });
+    });
+    // R71, B35: every freshly loaded methods list drops a filter on a method it doesn't have
+    effect(() => {
+      if (!this.urlReady() || this.methodStore.status() !== 'ready') return;
+      const { query, dropped } = sanitizeQuery(this.store.query(), this.methodStore.methods());
+      if (dropped.length === 0) return;
+      untracked(() => this.store.setQuery({ ...query, page: 1 }, { replaceUrl: true }));
     });
     // a close without saving focuses at once; a save waits until the reloaded list is in
     effect(() => {
@@ -160,6 +173,14 @@ export class JournalPage implements OnInit {
         this.focusPending.set(false);
         afterNextRender(() => this.returnFocus(), { injector: this.injector });
       }
+    });
+    // R72: paging, "Try again" and an empty journal remove the focused control; the focus moves
+    // once the list has answered
+    effect(() => {
+      const target = this.listFocus();
+      if (target === null || this.store.status() === 'loading') return;
+      this.listFocus.set(null);
+      afterNextRender(() => this.focusList(target), { injector: this.injector });
     });
     // a crossing of 768 px moves the open form and methods into the other container (R66, B33)
     let firstRun = true;
@@ -205,7 +226,13 @@ export class JournalPage implements OnInit {
     }
     // the first query always loads, also when it equals an earlier visit's; later ones
     // (Back, Forward, links, our own URL writes) only when the query really changed
-    if (this.urlReady() && sameQuery(query, this.store.query())) return;
+    if (this.urlReady() && sameQuery(query, this.store.query())) {
+      // the list is already the right one; only the URL can still hold a param it doesn't have (R71)
+      if (!sameParams(this.route.snapshot.queryParams, queryToParams(query))) {
+        this.store.urlCorrected();
+      }
+      return;
+    }
     this.store.setQuery(query, { replaceUrl: true });
     this.urlReady.set(true);
   }
@@ -458,10 +485,44 @@ export class JournalPage implements OnInit {
 
   protected onPageChange(page: number): void {
     this.store.setPage(page);
+    this.listFocus.set('card');
     const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 'auto'
       : 'smooth';
     this.gridTop()?.nativeElement.scrollIntoView({ block: 'start', behavior });
+  }
+
+  // R72: the used × or button is gone, so the focus moves at once, without waiting for the list.
+  // An empty journal then removes the chips too: listFocus catches the focus once the list answers
+  protected onRemoveFilter(key: FilterKey): void {
+    this.store.removeFilter(key); // first: the status is 'loading' when the effect runs
+    this.listFocus.set('heading');
+    afterNextRender(
+      () => {
+        if (!this.chips()?.focusAfter(key)) this.heading().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected onTryAgain(): void {
+    this.store.reload(); // first: the status is 'loading' when the effect runs
+    this.listFocus.set('heading');
+  }
+
+  // the user has moved the focus while the list loaded: it stays there
+  private focusList(target: 'card' | 'heading'): void {
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const card = this.cards().at(0);
+    if (this.store.status() === 'error') this.tryAgain()?.nativeElement.focus();
+    else if (target === 'card' && card) card.focusName({ preventScroll: true });
+    else this.heading().nativeElement.focus();
+  }
+
+  protected onClearFilters(): void {
+    this.store.clearFilters();
+    this.heading().nativeElement.focus();
   }
 
   protected openMethods(): void {
