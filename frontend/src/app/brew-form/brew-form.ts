@@ -230,6 +230,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   keepEditing(): void {
+    if (this.saving() || this.quickAddPending()) return;
     const target = this.returnTo;
     this.confirmingDiscard.set(false);
     afterNextRender(
@@ -245,6 +246,7 @@ export class BrewForm implements ErrorStateMatcher, OnInit {
   }
 
   discard(): void {
+    if (this.saving() || this.quickAddPending()) return;
     this.closed.emit();
   }
 
