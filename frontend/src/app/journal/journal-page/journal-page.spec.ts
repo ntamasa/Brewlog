@@ -1446,6 +1446,63 @@ describe('JournalPage', () => {
         expect(element.textContent).toContain('We couldn’t load your brews');
         expect(document.activeElement).toBe(roast);
       });
+
+      it('moves the focus to the heading when the list that answers a removed chip is an empty journal (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(empty());
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('Your journal is waiting');
+        expect(element.querySelector('.chips-row')).toBeNull();
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('moves the focus to the heading when the search field has the focus and the list that answers a removed chip is an empty journal (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        must(element, '#q').focus();
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(empty());
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(document.activeElement).toBe(must(element, 'h1'));
+      });
+
+      it('keeps the focus on the × when the list that answers a removed chip shows no matches (R72)', async () => {
+        const harness = await openJournal(
+          '/journal?roast=DARK&minRating=4',
+          '/api/brews?roast=DARK&minRating=4&sort=NEWEST&page=1',
+          THREE_MATCHES,
+        );
+        const element: HTMLElement = harness.fixture.nativeElement;
+
+        await use(harness, must(element, 'button[aria-label="Remove minimum rating filter"]'));
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(NO_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(element.textContent).toContain('No brews match');
+        expect(document.activeElement).toBe(
+          must(element, 'button[aria-label="Remove roast filter Dark"]'),
+        );
+      });
     });
   });
   describe('URL sync', () => {
