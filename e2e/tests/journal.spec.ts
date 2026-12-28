@@ -5,6 +5,7 @@ import {
   expectBackdrop,
   expectBodyType,
   expectFloatShadow,
+  expectPopoverLook,
   expectStacked,
   uniqueName,
   waitForSheetSettled,
@@ -286,6 +287,44 @@ test.describe("journal toolbar layout", () => {
     await expect(sort).toBeVisible();
     await expect(sort).toHaveAccessibleName("Sort");
     await expect(sort).toContainText("Newest first");
+  });
+
+  test("the toolbar's Sort list looks like the design's listbox", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop");
+    await openJournalWithBrew(page, testInfo.project.name);
+
+    await page.locator("#f-sort").click();
+    const panel = page.locator(".mat-mdc-select-panel");
+    await expect(panel).toBeVisible();
+    await expectPopoverLook(panel);
+
+    const options = page.getByRole("option");
+    await expect(options).toHaveCount(4);
+    for (const option of await options.all()) {
+      const height = (await option.boundingBox())!.height;
+      expect(Math.abs(height - 40)).toBeLessThanOrEqual(0.5);
+    }
+
+    // the highlighted option, not the focused one: mat-select keeps the DOM focus on its trigger
+    const newest = page.getByRole("option", {
+      name: "Newest first",
+      exact: true,
+    });
+    const oldest = page.getByRole("option", {
+      name: "Oldest first",
+      exact: true,
+    });
+    await page.mouse.move(0, 0);
+    await expect(newest).toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(newest)).content).toBe("none");
+    await page.keyboard.press("ArrowDown");
+    await expect(oldest).toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).not.toHaveClass(/mat-mdc-option-active/);
+    await expect(newest).toHaveAttribute("aria-selected", "true");
+    await expect(newest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   });
 
   test("hides the Sort select on phone, and shows Search as #q named Search brew names with no caption", async ({

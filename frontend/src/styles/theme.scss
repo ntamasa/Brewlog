@@ -160,6 +160,21 @@ html {
       trigger-text-weight: var(--font-weight-body-md),
       trigger-text-line-height: 1.6,
       trigger-text-tracking: normal,
+      container-elevation-shadow: $float-shadow,
+    )
+  );
+
+  @include mat.option-overrides(
+    (
+      label-text-font: var(--font-body-md),
+      label-text-size: var(--text-body-md),
+      label-text-weight: var(--font-weight-body-md),
+      label-text-line-height: 1.6,
+      label-text-tracking: normal,
+      hover-state-layer-color: var(--color-surface-sunken),
+      focus-state-layer-color: var(--color-surface-sunken),
+      selected-state-layer-color: transparent,
+      selected-state-label-text-color: var(--color-on-surface),
     )
   );
 
@@ -211,6 +226,8 @@ html {
     (
       calendar-date-selected-state-background-color: var(--color-primary),
       calendar-date-selected-state-text-color: var(--color-on-primary),
+      calendar-container-elevation-shadow: $float-shadow,
+      calendar-container-shape: var(--radius-sm),
     )
   );
 
@@ -235,6 +252,7 @@ html {
   @include mat.sidenav-overrides(
     (
       container-background-color: var(--color-surface),
+      container-text-color: var(--color-on-surface),
       container-width: var(--spacing-drawer-width),
       container-shape: 0,
       container-elevation-shadow: $float-shadow,
@@ -460,6 +478,28 @@ html {
   display: block;
 }
 
+// select lists are the design's listbox (brew-form.html, .listbox), the calendar has the same edge.
+// Three classes: Material's own radius rule for lists has two and loads later
+.cdk-overlay-pane .mat-mdc-select-panel.mdc-menu-surface {
+  max-height: 320px;
+  margin: var(--spacing-xs) 0;
+  padding: var(--spacing-xs);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+}
+.mat-mdc-select-panel .mat-mdc-option {
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+}
+// Material rings the highlighted option however the list was opened. The select itself keeps the
+// DOM focus, so the ring shows only while that is keyboard focus; the sunken fill always stays
+html:not(:has(mat-select:focus-visible)) .mat-mdc-option-active .mat-focus-indicator::before {
+  content: none;
+}
+.cdk-overlay-pane .mat-datepicker-content {
+  border: 1px solid var(--color-outline);
+}
+
 // the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet
 .brewlog-sheet-dialog .mat-mdc-dialog-surface {
   border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -497,6 +537,11 @@ html {
       text-label-text-size: var(--text-body-sm),
     )
   );
+}
+
+// the toast's shadow has no Material token. Two classes: Material's one-class rule loads later
+.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+  box-shadow: $float-shadow;
 }
 
 // phone: the toast is 16 px from the top and the sides, and as wide as its text (R69). Material's own
