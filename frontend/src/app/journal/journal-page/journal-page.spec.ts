@@ -1151,6 +1151,13 @@ describe('JournalPage', () => {
       matchingCount: 3,
       totalCount: 41,
     };
+    const NO_MATCHES: BrewPage = {
+      items: [],
+      page: 1,
+      totalPages: 0,
+      matchingCount: 0,
+      totalCount: 41,
+    };
 
     async function openJournal(
       url: string,
@@ -1173,6 +1180,64 @@ describe('JournalPage', () => {
     function chipTexts(element: HTMLElement): string[] {
       return Array.from(element.querySelectorAll('.chip')).map((c) => c.textContent.trim());
     }
+
+    function noResultsPanel(element: HTMLElement): HTMLElement {
+      return must(element, 'section.panel');
+    }
+
+    it('says "these filters" in the no-results panel when only a filter is set and nothing matches (R11)', async () => {
+      const harness = await openJournal(
+        '/journal?roast=DARK',
+        '/api/brews?roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(must(element, '.count').textContent).toContain('0 of 41 brews');
+      const panel = noResultsPanel(element);
+      expect(must(panel, 'h2').textContent.trim()).toBe('No brews match');
+      expect(must(panel, 'p.muted').textContent.trim()).toBe(
+        'Nothing in your journal matches these filters. Try loosening or removing one.',
+      );
+      expect(buttonWithText(element, 'Clear search and filters')).toBeTruthy();
+    });
+
+    it('says "these filters" too when the search is only spaces, which counts as no search (B17, R11)', async () => {
+      const harness = await openJournal(
+        '/journal?roast=DARK',
+        '/api/brews?roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      vi.useFakeTimers();
+      try {
+        TestBed.inject(JournalStore).setSearch('   ');
+        vi.advanceTimersByTime(250);
+        http.expectOne('/api/brews?roast=DARK&sort=NEWEST&page=1').flush(NO_MATCHES);
+        TestBed.flushEffects();
+        await harness.fixture.whenStable();
+
+        expect(must(noResultsPanel(element), 'p.muted').textContent.trim()).toBe(
+          'Nothing in your journal matches these filters. Try loosening or removing one.',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('names the search in the no-results panel when a search and a filter match nothing (R11)', async () => {
+      const harness = await openJournal(
+        '/journal?q=kenya&roast=DARK',
+        '/api/brews?q=kenya&roast=DARK&sort=NEWEST&page=1',
+        NO_MATCHES,
+      );
+      const element: HTMLElement = harness.fixture.nativeElement;
+
+      expect(must(noResultsPanel(element), 'p.muted').textContent.trim()).toBe(
+        'Nothing in your journal matches “kenya” with these filters. Try a different name or loosen a filter.',
+      );
+    });
 
     it('sends each filter and the sort chosen in the toolbar, then shows the matches, the count, the footer, the chips, no pagination and the URL', async () => {
       const harness = await openJournal(
