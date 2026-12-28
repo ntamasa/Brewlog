@@ -1,0 +1,114 @@
+<div class="step-head">
+  <button
+    matIconButton
+    type="button"
+    class="back"
+    aria-label="Back to methods"
+    [disabled]="deleting()"
+    disabledInteractive
+    [tabIndex]="deleting() ? -1 : 0"
+    (click)="cancel()"
+  >
+    <mat-icon svgIcon="chevron-left" class="icon" aria-hidden="true" />
+  </button>
+  <h2 #title class="t-headline-md" tabindex="-1">Delete “{{ method().name }}”?</h2>
+  <button
+    matIconButton
+    type="button"
+    class="close"
+    aria-label="Close"
+    [disabled]="deleting()"
+    disabledInteractive
+    [tabIndex]="deleting() ? -1 : 0"
+    (click)="onClose()"
+  >
+    <mat-icon svgIcon="close" class="icon" aria-hidden="true" />
+  </button>
+</div>
+
+<p class="lede t-body-sm">{{ lede() }}</p>
+
+<div class="bulk">
+  <span class="field-label" id="dl-all-label">Move all brews to</span>
+  <mat-form-field>
+    <mat-select
+      id="dl-all"
+      aria-labelledby="dl-all-label"
+      [value]="bulkTarget() ?? protectedId()"
+      [disabled]="deleting()"
+      (selectionChange)="setAll($event.value)"
+    >
+      @for (option of targetOptions(); track option.id) {
+        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+      }
+    </mat-select>
+    <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+  </mat-form-field>
+</div>
+
+<ul class="rb-list" aria-label="Brews to move">
+  @for (brew of brews(); track brew.id) {
+    <li class="rb-row">
+      <div class="rb-info">
+        <strong>{{ brew.name }}</strong>
+        <span>{{ brew.beanName }} · {{ brew.origin }} · {{ formatDate(brew.brewDate) }}</span>
+      </div>
+      <div class="rb-pick">
+        @if (target(brew.id) !== protectedId()) {
+          <span class="dot" aria-hidden="true"></span>
+        }
+        <mat-form-field>
+          <mat-select
+            [aria-label]="'Move “' + brew.name + '” to'"
+            [value]="target(brew.id)"
+            [disabled]="deleting()"
+            (selectionChange)="setTarget(brew.id, $event.value)"
+          >
+            @for (option of targetOptions(); track option.id) {
+              <mat-option [value]="option.id">{{ option.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-icon matIconSuffix svgIcon="chevron-down" class="icon-sm" aria-hidden="true" />
+        </mat-form-field>
+      </div>
+    </li>
+  }
+</ul>
+
+<p class="summary t-body-sm" aria-live="polite">{{ summary() }}</p>
+
+@if (error()) {
+  <div class="banner-error" role="alert" tabindex="-1">
+    <mat-icon svgIcon="alert" class="icon" aria-hidden="true" />
+    <div><strong>Couldn’t delete the method</strong>Nothing was changed. Try again.</div>
+  </div>
+}
+
+<div class="dialog-actions">
+  <button
+    matButton="outlined"
+    type="button"
+    class="btn-secondary"
+    [disabled]="deleting()"
+    disabledInteractive
+    [tabIndex]="deleting() ? -1 : 0"
+    (click)="cancel()"
+  >
+    Keep method
+  </button>
+  <button
+    matButton="filled"
+    type="button"
+    class="btn-danger"
+    [disabled]="deleting()"
+    disabledInteractive
+    [attr.aria-busy]="deleting() ? 'true' : null"
+    (click)="onConfirm()"
+  >
+    @if (deleting()) {
+      <span class="spinner" aria-hidden="true"></span>Deleting…
+    } @else {
+      Delete method
+    }
+  </button>
+</div>

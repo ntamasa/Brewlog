@@ -1,0 +1,72 @@
+:host {
+  display: block;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.method-value {
+  display: inline-flex;
+  align-items: center;
+  // on the baseline the icon would push the line, and so the field, 5 px higher
+  vertical-align: top;
+  gap: var(--spacing-sm);
+}
+
+.method-value .mat-icon,
+.mat-mdc-option .mat-icon {
+  color: var(--color-tertiary);
+}
+
+.add-method {
+  display: grid;
+  // The column may now get narrower than the name field's own width (Material's 180px), so the box fits a 320 px sheet
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-tertiary);
+  border-radius: var(--radius-sm);
+  background: var(--color-tertiary-soft);
+}
+
+.add-method .row {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.add-method .row mat-form-field {
+  flex: 1;
+}
+
+.add-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.sep {
+  height: 1px;
+  margin: var(--spacing-xs) 0;
+  background: var(--color-outline);
+}
+
+.mat-mdc-option.add {
+  color: var(--color-tertiary);
+  font-weight: var(--font-weight-label-md);
+}
+
+.mat-mdc-option.mdc-list-item--selected {
+  font-weight: var(--font-weight-title-md);
+}
+
+.mat-mdc-option.mdc-list-item--selected::after {
+  content: '';
+  flex: none;
+  margin-left: var(--spacing-md);
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary);
+}

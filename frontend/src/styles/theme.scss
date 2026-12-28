@@ -1,0 +1,557 @@
+@use '@angular/material' as mat;
+@use './theme-colors';
+
+// the design's only shadow, under every floating layer (DESIGN.md → Elevation & Depth)
+$float-shadow: 0 24px 64px -24px color-mix(in srgb, var(--color-primary) 35%, transparent);
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: theme-colors.$primary-palette,
+        tertiary: theme-colors.$tertiary-palette,
+        theme-type: light,
+      ),
+      typography: (
+        plain-family: Inter,
+        brand-family: 'Cormorant Garamond',
+      ),
+      density: 0,
+    )
+  );
+
+  @include mat.theme-overrides(
+    (
+      primary: var(--color-primary),
+      on-primary: var(--color-on-primary),
+      on-tertiary: var(--color-on-primary),
+      on-error: var(--color-on-primary),
+      inverse-on-surface: var(--color-on-primary),
+      secondary: var(--color-secondary),
+      tertiary: var(--color-tertiary),
+      tertiary-container: var(--color-tertiary-soft),
+      on-tertiary-container: var(--color-on-surface),
+      on-background: var(--color-on-surface),
+      on-surface: var(--color-on-surface),
+      background: var(--color-neutral),
+      surface: var(--color-surface),
+      surface-container-lowest: var(--color-surface),
+      surface-container-low: var(--color-surface),
+      surface-container: var(--color-surface),
+      surface-container-high: var(--color-surface),
+      surface-container-highest: var(--color-surface),
+      on-surface-variant: var(--color-on-surface-muted),
+      outline: var(--color-outline),
+      outline-variant: var(--color-outline),
+      error: var(--color-error),
+      on-error-container: var(--color-error),
+      error-container: var(--color-error-soft),
+      inverse-surface: var(--color-primary),
+    )
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--radius-sm),
+      outlined-container-shape: var(--radius-sm),
+      text-container-shape: var(--radius-sm),
+      filled-container-height: var(--spacing-control-height),
+      outlined-container-height: var(--spacing-control-height),
+      text-container-height: var(--spacing-control-height),
+      filled-label-text-size: var(--text-label-md),
+      outlined-label-text-size: var(--text-label-md),
+      text-label-text-size: var(--text-label-md),
+      filled-label-text-weight: var(--font-weight-label-md),
+      outlined-label-text-weight: var(--font-weight-label-md),
+      text-label-text-weight: var(--font-weight-label-md),
+      filled-label-text-tracking: normal,
+      outlined-label-text-tracking: normal,
+      text-label-text-tracking: normal,
+      filled-horizontal-padding: var(--spacing-lg),
+      outlined-horizontal-padding: var(--spacing-lg),
+      text-horizontal-padding: var(--spacing-md),
+      filled-icon-offset: 0,
+      outlined-icon-offset: 0,
+      text-icon-offset: 0,
+      filled-container-color: var(--color-primary),
+      filled-label-text-color: var(--color-on-primary),
+      outlined-outline-color: var(--color-outline),
+      outlined-label-text-color: var(--color-on-surface),
+      text-label-text-color: var(--color-on-surface),
+      filled-disabled-container-color: var(--color-primary),
+      filled-disabled-label-text-color: var(--color-on-primary),
+      outlined-disabled-outline-color: var(--color-outline),
+      outlined-disabled-label-text-color: var(--color-on-surface),
+      text-disabled-label-text-color: var(--color-on-surface),
+    )
+  );
+
+  @include mat.icon-button-overrides(
+    (
+      container-shape: var(--radius-sm),
+      state-layer-size: var(--spacing-control-height),
+      icon-size: 20px,
+      icon-color: var(--color-on-surface),
+      state-layer-color: var(--color-on-surface),
+      disabled-icon-color: var(--color-on-surface),
+    )
+  );
+
+  @include mat.fab-overrides(
+    (
+      container-color: var(--color-primary),
+      foreground-color: var(--color-on-primary),
+      state-layer-color: var(--color-on-primary),
+      container-shape: var(--radius-full),
+      container-elevation-shadow: 0 16px 40px -16px
+        color-mix(in srgb, var(--color-primary) 60%, transparent),
+      hover-container-elevation-shadow: 0 16px 40px -16px
+        color-mix(in srgb, var(--color-primary) 60%, transparent),
+      focus-container-elevation-shadow: 0 16px 40px -16px
+        color-mix(in srgb, var(--color-primary) 60%, transparent),
+      pressed-container-elevation-shadow: 0 16px 40px -16px
+        color-mix(in srgb, var(--color-primary) 60%, transparent),
+    )
+  );
+
+  @include mat.form-field-overrides(
+    (
+      outlined-outline-color: var(--color-outline),
+      outlined-hover-outline-color: var(--color-outline-strong),
+      outlined-focus-outline-color: var(--color-tertiary),
+      outlined-error-outline-color: var(--color-error),
+      outlined-error-hover-outline-color: var(--color-error),
+      outlined-error-focus-outline-color: var(--color-error),
+      outlined-input-text-color: var(--color-on-surface),
+      outlined-input-text-placeholder-color: var(--color-on-surface-muted),
+      outlined-disabled-input-text-color: var(--color-on-surface),
+      outlined-disabled-outline-color: var(--color-outline),
+      disabled-input-text-placeholder-color: var(--color-on-surface-muted),
+      disabled-leading-icon-color: var(--color-on-surface-muted),
+      disabled-trailing-icon-color: var(--color-on-surface-muted),
+      error-text-color: var(--color-error),
+      outlined-outline-width: 1px,
+      outlined-focus-outline-width: 1px,
+      outlined-container-shape: var(--radius-sm),
+      container-height: var(--spacing-control-height),
+      container-vertical-padding: 10px,
+      container-text-size: var(--text-body-md),
+      container-text-font: var(--font-body-md),
+      container-text-weight: var(--font-weight-body-md),
+      container-text-line-height: 1.6,
+      container-text-tracking: normal,
+      subscript-text-size: var(--text-body-sm),
+      subscript-text-font: var(--font-body-sm),
+      subscript-text-weight: var(--font-weight-body-sm),
+      subscript-text-line-height: 1.5,
+      subscript-text-tracking: normal,
+    )
+  );
+
+  @include mat.select-overrides(
+    (
+      enabled-trigger-text-color: var(--color-on-surface),
+      disabled-trigger-text-color: var(--color-on-surface),
+      enabled-arrow-color: var(--color-on-surface-muted),
+      focused-arrow-color: var(--color-tertiary),
+      panel-background-color: var(--color-surface),
+      trigger-text-font: var(--font-body-md),
+      trigger-text-size: var(--text-body-md),
+      trigger-text-weight: var(--font-weight-body-md),
+      trigger-text-line-height: 1.6,
+      trigger-text-tracking: normal,
+      container-elevation-shadow: $float-shadow,
+    )
+  );
+
+  @include mat.option-overrides(
+    (
+      label-text-font: var(--font-body-md),
+      label-text-size: var(--text-body-md),
+      label-text-weight: var(--font-weight-body-md),
+      label-text-line-height: 1.6,
+      label-text-tracking: normal,
+      hover-state-layer-color: var(--color-surface-sunken),
+      focus-state-layer-color: var(--color-surface-sunken),
+      selected-state-layer-color: transparent,
+      selected-state-label-text-color: var(--color-on-surface),
+    )
+  );
+
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--color-surface),
+      container-shape: var(--radius-md),
+      subhead-color: var(--color-on-surface),
+      supporting-text-color: var(--color-on-surface-muted),
+      container-elevation-shadow: $float-shadow,
+    )
+  );
+
+  @include mat.bottom-sheet-overrides(
+    (
+      container-background-color: var(--color-surface),
+      container-shape: var(--radius-md),
+    )
+  );
+
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--color-primary),
+      supporting-text-color: var(--color-on-primary),
+      container-shape: var(--radius-sm),
+    )
+  );
+
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--color-surface),
+      outlined-outline-color: var(--color-outline),
+      outlined-container-shape: var(--radius-md),
+    )
+  );
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--radius-sm),
+      background-color: var(--color-surface),
+      divider-color: var(--color-outline),
+      text-color: var(--color-on-surface),
+      selected-state-background-color: var(--color-primary),
+      selected-state-text-color: var(--color-on-primary),
+    )
+  );
+
+  @include mat.datepicker-overrides(
+    (
+      calendar-date-selected-state-background-color: var(--color-primary),
+      calendar-date-selected-state-text-color: var(--color-on-primary),
+      calendar-container-elevation-shadow: $float-shadow,
+      calendar-container-shape: var(--radius-sm),
+    )
+  );
+
+  @include mat.menu-overrides(
+    (
+      container-color: var(--color-surface),
+      container-shape: var(--radius-sm),
+      container-elevation-shadow: $float-shadow,
+      item-label-text-font: var(--font-body-md),
+      item-label-text-size: var(--text-label-md),
+      item-label-text-weight: var(--font-weight-body-md),
+      item-label-text-line-height: 1.6,
+      item-label-text-tracking: normal,
+      item-icon-color: var(--color-on-surface),
+      item-icon-size: 16px,
+      item-spacing: var(--spacing-sm),
+      item-with-icon-leading-spacing: var(--spacing-md),
+      item-with-icon-trailing-spacing: var(--spacing-md),
+    )
+  );
+
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: var(--color-surface),
+      container-text-color: var(--color-on-surface),
+      container-width: var(--spacing-drawer-width),
+      container-shape: 0,
+      container-elevation-shadow: $float-shadow,
+      scrim-color: var(--color-backdrop),
+    )
+  );
+}
+
+@include mat.strong-focus-indicators(
+  (
+    border-style: solid,
+    border-width: 2px,
+    border-radius: var(--radius-sm),
+    border-color: var(--color-tertiary),
+  )
+);
+
+.hero {
+  --mat-focus-indicator-border-color: var(--color-on-scrim);
+}
+
+// The design's 1 px transparent border, which Material's filled and text buttons don't have.
+// Two classes: Material's one-class `border: none` loads later and would win a tie
+.mdc-button.mat-mdc-unelevated-button,
+.mdc-button.mat-mdc-button {
+  border: 1px solid transparent;
+
+  // these fill the box inside the border: out by 1 px, so the hover look covers the whole button
+  // and the focus ring keeps its 2 px gap (R45)
+  .mat-mdc-button-ripple,
+  .mat-mdc-button-persistent-ripple,
+  .mat-focus-indicator {
+    inset: -1px;
+  }
+}
+
+.btn-accent {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--color-tertiary),
+      filled-label-text-color: var(--color-on-primary),
+      filled-disabled-container-color: var(--color-tertiary),
+      filled-disabled-label-text-color: var(--color-on-primary),
+    )
+  );
+}
+
+.btn-danger {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--color-error),
+      filled-label-text-color: var(--color-on-primary),
+      filled-disabled-container-color: var(--color-error),
+      filled-disabled-label-text-color: var(--color-on-primary),
+    )
+  );
+}
+
+// two classes: Material's one-class `background: transparent` loads later and would win a tie
+.btn-secondary.mat-mdc-outlined-button {
+  background-color: var(--color-surface);
+}
+
+// The icons in buttons. Material gives them 18px or 24px and lets the box grow to one line of text,
+// so the glyph is off-centre. Three classes beat its later-loaded two-class rules
+.mat-mdc-button-base .mat-icon.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+}
+.mat-mdc-button-base .mat-icon.icon-sm {
+  width: 16px;
+  height: 16px;
+}
+.mat-mdc-fab .mat-icon.icon {
+  width: 24px;
+  height: 24px;
+}
+.mat-mdc-button-base .mat-icon.icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.btn-on-scrim {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-color: var(--color-on-scrim),
+      outlined-outline-color: color-mix(in srgb, var(--color-on-scrim) 55%, transparent),
+      outlined-state-layer-color: var(--color-on-scrim),
+      outlined-disabled-label-text-color: var(--color-on-scrim),
+      outlined-disabled-outline-color: color-mix(in srgb, var(--color-on-scrim) 55%, transparent),
+    )
+  );
+}
+
+/* Busy and blocked buttons keep their own colours at 75%; the progress cursor is only while busy. */
+.mat-mdc-button-base.mat-mdc-button-disabled {
+  opacity: 0.75;
+}
+.mat-mdc-button-base.mat-mdc-button-disabled[aria-busy='true'] {
+  cursor: progress;
+}
+/* Blocked buttons can't be clicked, like native disabled ones; busy ones keep the pointer for the progress cursor. */
+.mat-mdc-button-base.mat-mdc-button-disabled:not([aria-busy='true']) {
+  pointer-events: none;
+}
+
+/* The date picker's calendar toggle keeps its normal look; its disabled arrows keep Material's grey. */
+.mat-datepicker-toggle {
+  @include mat.icon-button-overrides(
+    (
+      disabled-icon-color: var(--color-on-surface-muted),
+    )
+  );
+}
+.mat-datepicker-toggle .mat-mdc-button-disabled {
+  opacity: 1;
+}
+.mat-datepicker-content {
+  @include mat.icon-button-overrides(
+    (
+      disabled-icon-color: color-mix(in srgb, var(--color-on-surface) 38%, transparent),
+    )
+  );
+}
+.mat-datepicker-content .mat-mdc-button-disabled {
+  opacity: 1;
+}
+
+/* Form fields: the box, error fill, focus ring, subscript spacing and select arrow have no Material token. */
+.mat-mdc-form-field .mat-mdc-text-field-wrapper {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-sm);
+  padding: 0 14px;
+  transition: box-shadow 160ms ease;
+}
+.mat-mdc-form-field.mat-focused .mat-mdc-text-field-wrapper {
+  box-shadow: 0 0 0 3px var(--color-tertiary-soft);
+}
+.mat-mdc-form-field.mat-form-field-invalid .mat-mdc-text-field-wrapper {
+  background-color: var(--color-error-soft);
+}
+/* Prefixed with .mat-mdc-form-field: Material's own same-specificity rules load later and would win. */
+.mat-mdc-form-field .mat-mdc-form-field-hint-wrapper,
+.mat-mdc-form-field .mat-mdc-form-field-error-wrapper {
+  padding: 0;
+}
+.mat-mdc-form-field .mat-mdc-form-field-hint,
+.mat-mdc-form-field .mat-mdc-form-field-error {
+  margin-top: var(--spacing-xs);
+}
+/* no field has a second hint at the end of the row, so the hint gets the whole row */
+.mat-mdc-form-field .mat-mdc-form-field-hint-spacer {
+  display: none;
+}
+/* the hint fills the field, like the design's .field-help, and is not only as wide as its text */
+.mat-mdc-form-field .mat-mdc-form-field-hint {
+  flex: 1 1 auto;
+}
+/* the Search icon: 14 px from the edge, 20 px wide, 8 px before the text */
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix {
+  padding: 0;
+}
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix > .mat-icon {
+  width: 20px;
+  height: 20px;
+  padding: 0 var(--spacing-sm) 0 14px;
+}
+.mat-mdc-form-field .mat-mdc-select-arrow-wrapper {
+  display: none;
+}
+
+/* Segmented control: equal-width segments, espresso selection from the theme, no checkmark. */
+.mat-button-toggle-group.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 100%;
+  padding: var(--spacing-xxs);
+  gap: var(--spacing-xxs);
+  background-color: var(--color-surface);
+  @include mat.button-toggle-overrides(
+    (
+      height: 38px,
+      background-color: transparent,
+      disabled-state-text-color: var(--color-on-surface),
+      disabled-state-background-color: transparent,
+      disabled-selected-state-text-color: var(--color-on-primary),
+      disabled-selected-state-background-color: var(--color-primary),
+    )
+  );
+}
+.mat-button-toggle-group.segmented .mat-button-toggle {
+  border-radius: var(--radius-sm);
+}
+.mat-button-toggle-group.segmented .mat-button-toggle + .mat-button-toggle {
+  border-left: 0;
+}
+.mat-button-toggle-group.segmented .mat-button-toggle .mat-button-toggle-label-content {
+  padding: 0;
+}
+.mat-button-toggle-group.segmented .swatch {
+  margin-right: var(--spacing-sm);
+}
+
+// The card's ⋮ menu is the design's popover (components.css, .menu). These have no Material token.
+// Two classes or more: Material's one-class rules load later and would win a tie
+.cdk-overlay-pane .mat-mdc-menu-panel {
+  min-width: 168px;
+  border: 1px solid var(--color-outline);
+}
+.mat-mdc-menu-panel .mat-mdc-menu-content {
+  padding: var(--spacing-xs);
+}
+.mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+}
+// a block, so the glyph fills its 16 px box and isn't moved by the line height
+.mat-mdc-menu-panel .mat-mdc-menu-item .mat-icon svg {
+  display: block;
+}
+
+// select lists are the design's listbox (brew-form.html, .listbox), the calendar has the same edge.
+// Three classes: Material's own radius rule for lists has two and loads later
+.cdk-overlay-pane .mat-mdc-select-panel.mdc-menu-surface {
+  max-height: 320px;
+  margin: var(--spacing-xs) 0;
+  padding: var(--spacing-xs);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+}
+.mat-mdc-select-panel .mat-mdc-option {
+  min-height: 40px;
+  border-radius: var(--radius-sm);
+}
+// Material rings the highlighted option however the list was opened. The select itself keeps the
+// DOM focus, so the ring shows only while that is keyboard focus; the sunken fill always stays
+html:not(:has(mat-select:focus-visible)) .mat-mdc-option-active .mat-focus-indicator::before {
+  content: none;
+}
+.cdk-overlay-pane .mat-datepicker-content {
+  border: 1px solid var(--color-outline);
+}
+
+// the methods over the phone form sheet (R65): a dialog, shaped and placed like a bottom sheet
+.brewlog-sheet-dialog .mat-mdc-dialog-surface {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+// Material shapes sheets only on wide screens and sets its own body-large text; ours is the body's
+.brewlog-sheet .mat-bottom-sheet-container {
+  padding: 0;
+  max-height: 90vh;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  font: inherit;
+  letter-spacing: inherit;
+  box-shadow: $float-shadow;
+  // Material caps sheets from 960 px wide; on tablets the sheet is the screen's width (R42)
+  min-width: 100vw;
+  max-width: none;
+}
+
+// the backdrop of sheets and dialogs is the design's espresso at 50%, not Material's black.
+// .cdk-overlay-dark-backdrop is the class of a dialog opened without a backdropClass
+.brewlog-backdrop,
+.cdk-overlay-dark-backdrop {
+  background: var(--color-backdrop);
+}
+
+// the brew form sheet is 90% of the viewport high (R42)
+.brew-form-sheet .mat-bottom-sheet-container {
+  height: 90vh;
+}
+
+.chips-row .mat-mdc-button {
+  @include mat.button-overrides(
+    (
+      text-container-height: 32px,
+      text-label-text-size: var(--text-body-sm),
+    )
+  );
+}
+
+// the toast's shadow has no Material token. Two classes: Material's one-class rule loads later
+.mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+  box-shadow: $float-shadow;
+}
+
+// phone: the toast is 16 px from the top and the sides, and as wide as its text (R69). Material's own
+// styles load after this file, so .cdk-overlay-pane is there to win the tie
+@media (max-width: 767px) {
+  .cdk-overlay-pane .mat-mdc-snack-bar-container {
+    margin: var(--spacing-md);
+  }
+  .cdk-overlay-pane .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+    width: auto;
+    min-width: 0;
+  }
+}

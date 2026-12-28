@@ -1,0 +1,169 @@
+:host {
+  display: block;
+  padding: var(--spacing-2xl);
+}
+
+/* In a dialog, Material sets `display: contents` on this element, which drops its padding. After a
+   move from the sheet that rule loads later and would win a tie, so this one has a class more. */
+:host(.mat-mdc-dialog-component-host) {
+  display: block;
+}
+
+.sheet-handle {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-outline-strong);
+  margin: var(--spacing-sm) auto 0;
+}
+
+.handle-host {
+  display: none;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  color: var(--color-tertiary);
+}
+
+.kicker .t-caps {
+  color: var(--color-on-surface-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kicker .close {
+  align-self: flex-start;
+  margin: -10px -10px 0 auto;
+  color: var(--color-on-surface);
+}
+
+/* R47 keeps initial focus on ×: no state-layer fill from focus, ring only on :focus-visible (DESIGN.md Focus rings). */
+.kicker .close {
+  --mat-icon-button-focus-state-layer-opacity: 0;
+  --mat-focus-indicator-display: none;
+}
+
+/* Material's focus fill rule beats its hover rule; while hovered, focus uses the hover opacity. */
+.kicker .close:hover {
+  --mat-icon-button-focus-state-layer-opacity: var(
+    --mat-icon-button-hover-state-layer-opacity,
+    var(--mat-sys-hover-state-layer-opacity)
+  );
+}
+
+.kicker .close:focus-visible {
+  outline: 2px solid var(--color-tertiary);
+  outline-offset: 2px;
+}
+
+.name {
+  margin: var(--spacing-lg) 0 var(--spacing-xs);
+  overflow-wrap: anywhere;
+}
+
+.origin-line {
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--spacing-xl) 0;
+  border-top: 1px solid var(--color-outline);
+}
+
+.facts > div {
+  display: grid;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-md) 0;
+  border-bottom: 1px solid var(--color-outline);
+}
+
+.facts > div:nth-child(odd) {
+  padding-right: var(--spacing-lg);
+  border-right: 1px solid var(--color-outline);
+}
+
+.facts > div:nth-child(even) {
+  padding-left: var(--spacing-lg);
+}
+
+.facts dt {
+  color: var(--color-on-surface-muted);
+}
+
+.facts dd {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin: 0;
+  font-size: var(--text-body-md);
+  overflow-wrap: anywhere;
+}
+
+.rating-text {
+  white-space: nowrap;
+}
+
+.notes .t-caps {
+  color: var(--color-tertiary);
+  margin-bottom: var(--spacing-sm);
+}
+
+.body {
+  white-space: pre-line;
+  font-size: var(--text-body-lg);
+  line-height: 1.7;
+}
+
+.empty {
+  color: var(--color-on-surface-muted);
+  font-style: italic;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--spacing-xl);
+  padding-top: var(--spacing-lg);
+  border-top: 1px solid var(--color-outline);
+}
+
+.danger,
+.danger mat-icon {
+  color: var(--color-error);
+}
+
+@media (max-width: 767px) {
+  :host {
+    padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-lg);
+  }
+
+  .handle-host {
+    display: block;
+    margin-bottom: var(--spacing-md);
+  }
+
+  .handle-host .sheet-handle {
+    display: block;
+  }
+
+  .name {
+    font-size: var(--text-headline-md);
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--spacing-sm);
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}

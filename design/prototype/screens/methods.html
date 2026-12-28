@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brewlog: Brew methods</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+  .icon-btn[aria-busy="true"] { opacity: .75; cursor: progress; }
+  .methods { width: min(560px, calc(100vw - 2 * var(--spacing-md))); }
+  .methods .lede { color: var(--color-on-surface-muted); margin-top: var(--spacing-xs); }
+  .add-row { display: flex; gap: var(--spacing-sm); margin: var(--spacing-lg) 0 var(--spacing-xs); }
+  .add-row .input { flex: 1; }
+  .m-list { list-style: none; margin: var(--spacing-lg) 0 0; padding: 0; border-top: 1px solid var(--color-outline); }
+  .m-row { display: flex; align-items: center; gap: var(--spacing-md); min-height: 60px; padding: var(--spacing-sm) 0; border-bottom: 1px solid var(--color-outline); }
+  .m-row > .icon { color: var(--color-tertiary); width: 28px; height: 28px; }
+  .m-row .name { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .m-row .name strong { font-weight: var(--font-weight-title-md); font-size: var(--text-body-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-row .name span { font-size: var(--text-body-sm); color: var(--color-on-surface-muted); }
+  .m-row .actions { display: flex; gap: var(--spacing-xxs); color: var(--color-on-surface-muted); }
+  .m-row .actions .del:hover { color: var(--color-error); background: var(--color-error-soft); }
+  .m-row .locked { display: inline-flex; align-items: center; gap: var(--spacing-xs); color: var(--color-on-surface-muted); padding-right: var(--spacing-sm); }
+  .m-row.editing { background: var(--color-neutral); margin: 0 calc(-1 * var(--spacing-md)); padding: var(--spacing-sm) var(--spacing-md); }
+  .m-row.editing .input { flex: 1; }
+  .m-row.editing { align-items: flex-start; }
+  .m-row.editing > .icon { margin-top: calc((var(--spacing-control-height) - 28px) / 2); }
+  .m-row.editing .rename-field { flex: 1; min-width: 0; }
+  .m-row .tag { font-size: var(--text-label-caps); }
+  .confirm-row { display: grid; gap: var(--spacing-md); padding: var(--spacing-md); margin: 0 calc(-1 * var(--spacing-md)); background: var(--color-error-soft); border-bottom: 1px solid var(--color-outline); }
+  .confirm-row p strong { font-weight: var(--font-weight-title-md); }
+  .confirm-row .btns { display: flex; justify-content: flex-end; gap: var(--spacing-sm); }
+  .load-error { margin-top: var(--spacing-lg); }
+  .load-error .btn { margin-top: var(--spacing-md); }
+  .confirm-row .field-error { margin-top: calc(-1 * var(--spacing-xs)); }
+  .step-head { display: flex; align-items: flex-start; gap: var(--spacing-xs); }
+  .step-head h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .step-head .back { margin: -10px 0 0 -10px; }
+  .step-head .close { margin: -10px -10px 0 0; }
+  .step .lede { color: var(--color-on-surface-muted); margin-top: var(--spacing-sm); }
+  .bulk { display: flex; align-items: center; gap: var(--spacing-md); margin-top: var(--spacing-lg); flex-wrap: wrap; }
+  .bulk .field-label { margin: 0; }
+  .bulk .select-wrap { width: 220px; }
+  .summary { font-size: var(--text-body-sm); color: var(--color-on-surface-muted); margin-top: var(--spacing-sm); }
+  .rb-list { list-style: none; margin: var(--spacing-md) 0 0; padding: 0; border-top: 1px solid var(--color-outline); border-bottom: 1px solid var(--color-outline); max-height: 336px; overflow: auto; }
+  .rb-row { display: flex; align-items: center; gap: var(--spacing-md); min-height: 64px; padding: var(--spacing-sm) 0; }
+  .rb-row + .rb-row { border-top: 1px solid var(--color-outline); }
+  .rb-info { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .summary { overflow-wrap: anywhere; }
+  .rb-info strong { font-weight: var(--font-weight-title-md); font-size: var(--text-body-md); }
+  .rb-info span { font-size: var(--text-body-sm); color: var(--color-on-surface-muted); }
+  .rb-pick { display: flex; align-items: center; gap: var(--spacing-sm); width: 210px; flex: none; }
+  .rb-pick .select-wrap { flex: 1; }
+  .rb-pick .select { min-height: 40px; }
+  .rb-pick .dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--color-tertiary); visibility: hidden; flex: none; }
+  .rb-row.changed .dot { visibility: visible; }
+  .step .banner-error { margin-top: var(--spacing-md); }
+  .step .dialog-actions { margin-top: var(--spacing-lg); }
+  .hint { font-size: var(--text-body-sm); color: var(--color-on-surface-muted); }
+  .methods .dialog-actions { margin-top: var(--spacing-lg); }
+  @media (max-width: 767px) {
+    .methods { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 90vh; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+    .m-row.editing, .confirm-row { margin: 0 calc(-1 * var(--spacing-lg)); padding-left: var(--spacing-lg); padding-right: var(--spacing-lg); }
+    .m-row.editing { flex-wrap: wrap; }
+    .m-row.editing > .icon { display: none; }
+    .m-row.editing .input { flex-basis: 100%; }
+    .m-row.editing .rename-field { flex-basis: 100%; }
+    .m-row.editing .btn { flex: 1; }
+    .confirm-row .btns .btn { flex: 1; }
+    .methods .dialog-actions { flex-direction: row; }
+    .methods .step .dialog-actions { flex-direction: column-reverse; }
+    .rb-row { flex-wrap: wrap; gap: var(--spacing-xs) var(--spacing-md); }
+    .rb-pick { width: 100%; }
+    .bulk .select-wrap { width: 100%; }
+    .rb-list { max-height: 44vh; }
+  }
+</style>
+</head>
+<body>
+<script src="../icons.js"></script>
+<iframe class="app-frame" src="brews.html" title="Journal (background)" aria-hidden="true" tabindex="-1"></iframe>
+<div class="backdrop"></div>
+
+<div class="dialog methods float-shadow" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="dialog-head" style="margin-bottom:0" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
+    <div>
+      <h2 id="m-title" class="t-headline-md" tabindex="-1">Brew methods</h2>
+      <p class="lede t-body-sm">Renaming updates every brew that uses the method. Deleting moves those brews to “Other”.</p>
+    </div>
+    <a class="icon-btn" href="brews.html" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></a>
+  </div>
+
+  <form class="field" onsubmit="return false" data-field="add" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
+    <div class="add-row">
+      <label class="sr-only" for="new-m">New method name</label>
+      <input class="input" id="new-m" placeholder="Add a method, e.g. Chemex" aria-describedby="new-m-err">
+      <button class="btn btn-primary" id="new-m-add"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>Add</button>
+    </div>
+    <p class="field-error" id="new-m-err" data-states="duplicate"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>“Pour Over” already exists. Method names must be unique.</p>
+    <p class="field-error" data-states="save-error"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Couldn’t save the method. Try again.</p>
+  </form>
+
+  <div class="banner-error load-error" role="alert" data-states="error error-retrying">
+    <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+    <div><strong>We couldn’t load your methods</strong>The Brewlog server didn’t respond. Check that the backend is running, then try again.
+      <div><button class="btn btn-primary" id="retry"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>Try again</button></div>
+    </div>
+  </div>
+
+  <ul class="m-list" aria-label="Methods" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-espresso"/></svg><div class="name"><strong>Espresso</strong><span>9 brews</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Espresso"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Espresso"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row" data-states="default long-name delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg><div class="name"><strong>Pour Over</strong><span>14 brews</span></div>
+      <div class="actions"><a class="icon-btn" href="?state=renaming" aria-label="Rename Pour Over"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></a><button class="icon-btn del" aria-label="Delete Pour Over"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row editing" data-states="renaming"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg>
+      <label class="sr-only" for="rename">Rename Pour Over</label>
+      <input class="input is-focus" id="rename" value="Pour Over (V60)">
+      <button class="btn btn-ghost">Cancel</button><button class="btn btn-primary">Save</button></li>
+    <li class="m-row editing" data-states="rename-brews-loading"><svg class="icon" aria-hidden="true"><use href="#i-pour-over"/></svg>
+      <label class="sr-only" for="rename-po">Rename Pour Over</label>
+      <input class="input" id="rename-po" value="Pour Over (V60)" disabled>
+      <a class="btn btn-ghost" href="?state=default">Cancel</a><button class="btn btn-primary" aria-busy="true" aria-disabled="true">Save</button></li>
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-french-press"/></svg><div class="name"><strong>French Press</strong><span>4 brews</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename French Press"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete French Press"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-aeropress"/></svg><div class="name"><strong>AeroPress</strong><span>6 brews</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete AeroPress"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-moka-pot"/></svg><div class="name"><strong>Moka Pot</strong><span>3 brews</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Moka Pot"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><a class="icon-btn del" href="?state=delete-reassign" aria-label="Delete Moka Pot"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></a></div></li>
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-cold-brew"/></svg><div class="name"><strong>Cold Brew</strong><span>2 brews</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Cold Brew"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Cold Brew"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row" data-states="added" style="background:var(--color-tertiary-soft);margin:0 calc(-1 * var(--spacing-md));padding-left:var(--spacing-md);padding-right:var(--spacing-md)"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Chemex</strong><span>0 brews · added by you</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Chemex"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Chemex"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row editing" data-states="rename-row-error"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg>
+      <div class="field has-error rename-field"><label class="sr-only" for="rename-err">Rename Kalita Wave</label>
+        <input class="input" id="rename-err" value="espresso" aria-describedby="rename-err-msg">
+        <p class="field-error" id="rename-err-msg"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>“Espresso” already exists. Method names must be unique.</p></div>
+      <button class="btn btn-ghost">Cancel</button><button class="btn btn-primary">Save</button></li>
+    <li class="m-row editing" data-states="rename-row-saving"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg>
+      <label class="sr-only" for="rename-kw">Rename Kalita Wave</label>
+      <input class="input" id="rename-kw" value="Kalita Wave 185" disabled>
+      <button class="btn btn-ghost">Cancel</button><button class="btn btn-primary" aria-busy="true" aria-disabled="true">Save</button></li>
+    <li class="m-row" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Kalita Wave</strong><span>0 brews · added by you</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Kalita Wave"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><a class="icon-btn del" href="?state=delete-confirm" aria-label="Delete Kalita Wave"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></a></div></li>
+    <li class="m-row" data-states="long-name"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong title="ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs">ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs</strong><span>0 brews · added by you</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="confirm-row" role="alert" data-states="delete-confirm delete-inline-deleting">
+      <p><strong>Delete “Kalita Wave”?</strong> No brews use it. This can’t be undone.</p>
+      <div class="btns"><a class="btn btn-secondary" href="?state=default">Keep</a><button class="btn btn-danger" id="inline-del">Delete method</button></div>
+    </li>
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Siphon</strong><span>1 brew · added by you</span></div>
+      <div class="actions"><button class="icon-btn" aria-label="Rename Siphon"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Siphon"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>
+    <li class="m-row"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><div class="name"><strong>Other</strong><span>2 brews</span></div>
+      <span class="locked t-caps" title="“Other” can’t be renamed or deleted"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"/></svg>Protected</span></li>
+  </ul>
+  <p class="hint" style="margin-top:var(--spacing-md)" data-states="default long-name renaming delete-confirm duplicate added save-error gone adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">“Other” is always available and catches brews from deleted methods.</p>
+
+  <div class="dialog-actions" data-states="default long-name renaming delete-confirm duplicate added save-error gone error error-retrying adding rename-row-saving rename-row-error delete-inline-deleting rename-brews-loading delete-brews-loading delete-load-error">
+    <a class="btn btn-secondary" href="brews.html">Done</a>
+  </div>
+
+  <!-- Step view: confirm a rename that changes brews -->
+  <section class="step" aria-labelledby="rn-title" data-states="rename-confirm rename-saving rename-error step-long-name">
+    <div class="step-head">
+      <a class="icon-btn back" href="?state=renaming" aria-label="Back to methods"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></a>
+      <h2 id="rn-title" class="t-headline-md">Rename “Pour Over” to “Pour Over (V60)”?</h2>
+      <a class="icon-btn close" href="brews.html" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></a>
+    </div>
+    <p class="lede t-body-sm"><span class="n-brews">14 brews use</span> this method and will show the new name:</p>
+    <ul class="rb-list" id="rn-list" aria-label="Brews that will show the new name"></ul>
+    <div class="banner-error" role="alert" tabindex="-1" data-states="rename-error">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div><strong>Couldn’t save the method</strong>Nothing was changed. Try again.</div>
+    </div>
+    <div class="dialog-actions">
+      <a class="btn btn-secondary" href="?state=renaming">Cancel</a>
+      <button class="btn btn-primary" data-states="rename-confirm rename-error step-long-name">Rename for all 14 brews</button>
+      <button class="btn btn-primary" aria-busy="true" aria-disabled="true" data-states="rename-saving"><span class="spinner" aria-hidden="true"></span>Renaming…</button>
+    </div>
+  </section>
+
+  <!-- Step view: delete a method that brews use, with per-brew reassignment -->
+  <section class="step" aria-labelledby="dl-title" data-states="delete-reassign delete-mixed deleting delete-error">
+    <div class="step-head">
+      <a class="icon-btn back" href="?state=default" aria-label="Back to methods"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></a>
+      <h2 id="dl-title" class="t-headline-md">Delete “<span class="m-name">Moka Pot</span>”?</h2>
+      <a class="icon-btn close" href="brews.html" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></a>
+    </div>
+    <p class="lede t-body-sm"><span class="n-brews">3 brews use</span> this method. Choose where each one goes; any you leave on “Other” move there. Deleting the method can’t be undone.</p>
+    <div class="bulk">
+      <label class="field-label" for="dl-all">Move all brews to</label>
+      <div class="select-wrap"><select class="select" id="dl-all"></select><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+    </div>
+    <p class="summary" id="dl-summary" aria-live="polite"></p>
+    <ul class="rb-list" id="dl-list" aria-label="Brews to move"></ul>
+    <div class="banner-error" role="alert" tabindex="-1" data-states="delete-error">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div><strong>Couldn’t delete the method</strong>Nothing was changed. Try again.</div>
+    </div>
+    <div class="dialog-actions">
+      <a class="btn btn-secondary" href="?state=default">Keep method</a>
+      <button class="btn btn-danger" data-states="delete-reassign delete-mixed delete-error">Delete method</button>
+      <button class="btn btn-danger" aria-busy="true" aria-disabled="true" data-states="deleting"><span class="spinner" aria-hidden="true"></span>Deleting…</button>
+    </div>
+  </section>
+</div>
+
+<div class="toast float-shadow" role="status" data-states="added"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>“Chemex” added</div>
+<div class="toast float-shadow" role="status" data-states="delete-load-error"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Couldn’t load the brews of “Moka Pot”. Try again.</div>
+<div class="toast float-shadow" role="status" data-states="gone"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>That method no longer exists. The list has been refreshed.</div>
+
+<script>
+  (function () {
+    var state = new URLSearchParams(location.search).get('state') || 'default';
+    document.querySelectorAll('[data-states]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-states').split(' ').indexOf(state) === -1;
+    });
+    var moka = [['Sunday Moka', 'Santos Bourbon · Brazil', '26 Oct 2026'], ['Stovetop Saturday', 'Cerrado Natural · Brazil', '14 Oct 2026'], ['Grandpa’s Bialetti', 'Sul de Minas · Brazil', '2 Oct 2026']];
+    var pour = [['Kenyan Morning', 'Kiambu AA · Kenya', '28 Oct 2026'], ['Gesha Experiment', 'La Esmeralda Gesha · Panama', '19 Oct 2026'], ['Yirgacheffe Bloom', 'Konga Washed · Ethiopia', '10 Oct 2026'],
+      ['Rwanda Red Bourbon', 'Huye Mountain · Rwanda', '30 Sep 2026'], ['Guji Honey', 'Hambela · Ethiopia', '24 Sep 2026'], ['Tarrazú Light', 'Don Mayo · Costa Rica', '18 Sep 2026'],
+      ['Burundi Kayanza', 'Gakenke · Burundi', '9 Sep 2026'], ['Sumatra Clean Cup', 'Wahana · Indonesia', '2 Sep 2026'], ['Panama Natural', 'Elida Estate · Panama', '27 Aug 2026'],
+      ['Kenya Peaberry', 'Nyeri Peaberry · Kenya', '20 Aug 2026'], ['Colombia Decaf', 'Sugarcane EA · Colombia', '11 Aug 2026'], ['Sidamo Morning', 'Bensa · Ethiopia', '3 Aug 2026'],
+      ['Huehue Sunday', 'La Esperanza · Guatemala', '25 Jul 2026'], ['Chiapas Bright', 'Finca Chanjul · Mexico', '6 Jul 2026']];
+    var all = ['AeroPress', 'Cold Brew', 'Espresso', 'French Press', 'Kalita Wave', 'Moka Pot', 'Pour Over', 'Siphon', 'Other'];
+    var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var opts = function (except, sel) { return all.filter(function (m) { return m !== except; }).map(function (m) { return '<option' + (m === sel ? ' selected' : '') + '>' + m + '</option>'; }).join(''); };
+    var info = function (b) { return '<div class="rb-info"><strong>' + esc(b[0]) + '</strong><span>' + esc(b[1]) + ' · ' + b[2] + '</span></div>'; };
+    var plural = function (n) { return n === 1 ? '1 brew uses' : n + ' brews use'; };
+
+    if (['rename-confirm', 'rename-saving', 'rename-error'].indexOf(state) > -1) {
+      document.getElementById('rn-list').innerHTML = pour.map(function (b) { return '<li class="rb-row">' + info(b) + '</li>'; }).join('');
+    }
+    if (state === 'step-long-name') {
+      document.getElementById('rn-title').textContent = 'Rename “Pour Over” to “ChemexSixCupClassicWoodCollarMorningBatchBrewerXLs”?';
+      var long = ['SundayMorningSlowPourWithTheBlueKettleAndFreshlyGroundBeansFromTheLocalRoasteryOnTheCornerStreetAgain', 'Kiambu AA · Kenya', '28 Oct 2026'];
+      document.getElementById('rn-list').innerHTML = [long].concat(pour.slice(1)).map(function (b) { return '<li class="rb-row">' + info(b) + '</li>'; }).join('');
+    }
+    if (['delete-reassign', 'delete-mixed', 'deleting', 'delete-error'].indexOf(state) > -1) {
+      var mixed = state === 'delete-mixed';
+      var name = mixed ? 'Pour Over' : 'Moka Pot', list = mixed ? pour : moka;
+      var dest = mixed ? { 1: 'Kalita Wave', 3: 'Kalita Wave', 7: 'Kalita Wave', 10: 'AeroPress' } : {};
+      document.querySelector('.step .m-name').textContent = name;
+      document.querySelectorAll('section[aria-labelledby="dl-title"] .n-brews').forEach(function (el) { el.textContent = plural(list.length); });
+      document.getElementById('dl-all').innerHTML = opts(name, 'Other');
+      document.getElementById('dl-list').innerHTML = list.map(function (b, i) {
+        var to = dest[i] || 'Other';
+        return '<li class="rb-row' + (to !== 'Other' ? ' changed' : '') + '">' + info(b) +
+          '<div class="rb-pick"><span class="dot" aria-hidden="true"></span><div class="select-wrap"><select class="select" aria-label="Move “' + esc(b[0]) + '” to">' + opts(name, to) + '</select><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></div></div></li>';
+      }).join('');
+      var counts = {}; list.forEach(function (b, i) { var t = dest[i] || 'Other'; counts[t] = (counts[t] || 0) + 1; });
+      document.getElementById('dl-summary').textContent = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).map(function (k) { return counts[k] + ' to ' + k; }).join(' · ');
+      if (state === 'deleting') document.querySelectorAll('.step select').forEach(function (el) { el.disabled = true; });
+    }
+    if (["adding","rename-row-saving","delete-inline-deleting"].indexOf(state) > -1) {
+      // A request is in flight: every other sender and row action in the dialog is blocked (own label, 75%, not clickable).
+      var block = function (el) { el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1'); };
+      document.querySelectorAll('.m-list .actions .icon-btn').forEach(block);
+      var add = document.getElementById('new-m-add');
+      if (state === 'adding') {
+        var a = document.getElementById('new-m'); a.value = 'Chemex'; a.disabled = true;
+        add.setAttribute('aria-busy', 'true'); add.setAttribute('aria-disabled', 'true');
+      } else {
+        block(add);
+      }
+      if (state === 'delete-inline-deleting') { var d = document.getElementById('inline-del'); d.setAttribute('aria-busy', 'true'); d.setAttribute('aria-disabled', 'true'); }
+    }
+    if (state === 'rename-brews-loading' || state === 'delete-brews-loading') {
+      // The brews load is in flight: row actions and "+ Add" are blocked; "Cancel", "Done" and × stay enabled.
+      var off = function (el) { el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1'); };
+      document.querySelectorAll('.m-list .actions .icon-btn').forEach(off);
+      off(document.getElementById('new-m-add'));
+      if (state === 'delete-brews-loading') {
+        var t = document.querySelector('[aria-label="Delete Moka Pot"]');
+        t.setAttribute('aria-busy', 'true'); t.removeAttribute('tabindex');
+      }
+    }
+    if (state === 'delete-load-error') document.querySelector('[aria-label="Delete Moka Pot"]').classList.add('is-focus');
+    if (state === 'save-error') { var j = document.getElementById('new-m'); j.value = 'Chemex'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
+    if (state === 'duplicate') { var i = document.getElementById('new-m'); i.value = 'pour over'; document.querySelector('[data-field="add"]').classList.add('has-error'); }
+    if (["rename-saving","deleting","adding","rename-row-saving","delete-inline-deleting"].indexOf(state) > -1) {
+      // A change request is in flight: every other control of the overlay is blocked, close, cancel, keep and back included (Esc and backdrop do nothing).
+      document.querySelectorAll('.dialog .btn, .dialog .icon-btn').forEach(function (el) {
+        if (el.hidden || el.closest('[hidden]') || el.getAttribute('aria-busy') === 'true') return;
+        el.setAttribute('aria-disabled', 'true'); el.setAttribute('tabindex', '-1');
+      });
+    }
+    if (state === 'error-retrying') {
+      // A load is in flight: only "Try again" is busy (own label, no spinner); "Done" and × stay enabled.
+      var r = document.getElementById('retry'); r.setAttribute('aria-busy', 'true'); r.setAttribute('aria-disabled', 'true');
+    }
+  })();
+</script>
+</body>
+</html>
