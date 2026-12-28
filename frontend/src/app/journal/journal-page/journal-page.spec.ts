@@ -203,6 +203,29 @@ async function answerMethods(
   TestBed.flushEffects();
   await harness.fixture.whenStable();
 }
+
+// jsdom has neither, and paging calls both (R8). Returns the scrollIntoView mock
+function stubPagingScroll(reducedMotion: () => boolean = () => false): Mock {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reducedMotion() && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+  return scrollIntoView;
+}
+
+function unstubPagingScroll(): void {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  vi.unstubAllGlobals();
+}
+
 describe('JournalPage', () => {
   let http: HttpTestingController;
   let toaster: { show: Mock };
@@ -1806,23 +1829,11 @@ describe('JournalPage', () => {
       let scrollIntoView: Mock;
 
       beforeEach(() => {
-        scrollIntoView = vi.fn();
-        Element.prototype.scrollIntoView = scrollIntoView;
-        vi.stubGlobal('matchMedia', (query: string) => ({
-          matches: reducedMotion && query === '(prefers-reduced-motion: reduce)',
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }));
+        scrollIntoView = stubPagingScroll(() => reducedMotion);
       });
 
       afterEach(() => {
-        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
-        vi.unstubAllGlobals();
+        unstubPagingScroll();
         reducedMotion = false;
       });
 
@@ -1878,6 +1889,16 @@ describe('JournalPage', () => {
   });
 
   describe('focus after paging and Try again (R72)', () => {
+    let scrollIntoView: Mock;
+
+    beforeEach(() => {
+      scrollIntoView = stubPagingScroll();
+    });
+
+    afterEach(() => {
+      unstubPagingScroll();
+    });
+
     // "used": focused, then clicked; the list request stays open until the test answers it
     async function use(harness: RouterTestingHarness, button: HTMLElement): Promise<void> {
       button.focus();
@@ -1914,6 +1935,7 @@ describe('JournalPage', () => {
       const element: HTMLElement = harness.fixture.nativeElement;
 
       await use(harness, buttonWithText(element, '2'));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
       const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       try {
         http.expectOne('/api/brews?sort=NEWEST&page=2').flush(page(13, 12, 2));
@@ -1930,7 +1952,7 @@ describe('JournalPage', () => {
       }
     });
 
-    it('focuses the first card after "›" from page 1, and after "‹" from page 2 it focuses "Brew 1" (R72)', async () => {
+    it('focuses the first card after "›" from page 1 (R72)', async () => {
       const harness = await openFirstPage();
       const element: HTMLElement = harness.fixture.nativeElement;
 
