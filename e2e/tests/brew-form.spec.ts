@@ -8,8 +8,10 @@ import {
   expectBodyType,
   expectFloatShadow,
   expectOneLine,
+  expectPopoverLook,
   expectStacked,
   LONG_NAME,
+  ringOf,
   uniqueName,
   waitForSheetSettled,
 } from "./support";
@@ -320,6 +322,13 @@ test.describe("brew form", () => {
 
     await drawer.getByRole("combobox").click();
     await expect(panel).toBeVisible();
+    await expectPopoverLook(panel);
+    expect(await panel.evaluate((el) => getComputedStyle(el).maxHeight)).toBe(
+      "320px",
+    );
+    expect(
+      await panel.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
 
     const pourOver = page.getByRole("option", {
       name: "Pour Over",
@@ -341,12 +350,70 @@ test.describe("brew form", () => {
     expect(
       await aeroPress.evaluate((el) => getComputedStyle(el).fontWeight),
     ).toBe("400");
+    const aeroLabel = aeroPress.locator(".mdc-list-item__primary-text");
+    expect(
+      await aeroLabel.evaluate((el) => getComputedStyle(el).fontSize),
+    ).toBe("15px");
+    expect(
+      await aeroLabel.evaluate((el) => getComputedStyle(el).letterSpacing),
+    ).toBe("normal");
+    const aeroHeight = (await aeroPress.boundingBox())!.height;
+    expect(Math.abs(aeroHeight - 40)).toBeLessThanOrEqual(0.5);
     const aeroIcon = aeroPress.locator("mat-icon");
     expect(await aeroIcon.evaluate((el) => getComputedStyle(el).color)).toBe(
       "rgb(180, 83, 42)",
     );
 
     expect(await panel.locator(".mat-pseudo-checkbox").count()).toBe(0);
+  });
+
+  test("the method list shows the focus ring only when opened with the keyboard", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const drawer = await openFormFromJournal(page, phone);
+    const select = drawer.locator("#method-btn");
+    const panel = page.locator(".mat-mdc-select-panel");
+    const active = page.locator(".mat-mdc-select-panel .mat-mdc-option-active");
+    const pourOver = page.getByRole("option", {
+      name: "Pour Over",
+      exact: true,
+    });
+
+    // opened by click or tap: the highlighted option keeps its sunken fill and draws no ring
+    await (phone ? select.tap() : select.click());
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(active)).content).toBe("none");
+
+    await pourOver.click();
+    await expect(panel).toBeHidden();
+    await (phone ? select.tap() : select.click());
+    await expect(pourOver).toHaveClass(/mat-mdc-option-active/);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    expect((await ringOf(active)).content).toBe("none");
+    await pourOver.click();
+    await expect(panel).toBeHidden();
+
+    // opened from the keyboard: the same highlighted option shows the ring
+    await drawer.locator("#origin").focus();
+    await page.keyboard.press("Tab");
+    await expect(select).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(pourOver).toHaveClass(/mat-mdc-option-active/);
+    await expect(active).toHaveCSS("background-color", "rgb(239, 232, 220)");
+    const ring = await ringOf(active);
+    expect({
+      content: ring.content,
+      width: ring.width,
+      style: ring.style,
+      color: ring.color,
+    }).toEqual({
+      content: '""',
+      width: "2px",
+      style: "solid",
+      color: "rgb(180, 83, 42)",
+    });
   });
 
   test("draws the roast as three equal segments and marks Light with no checkmark", async ({
@@ -765,6 +832,50 @@ test.describe("brew form", () => {
     await expect(next).toHaveCSS("opacity", "1");
     await expect(next).toHaveCSS("color", grey);
   });
+  test("the form's title and labels are on-surface", async ({
+    page,
+  }, testInfo) => {
+    const phone = isPhone(testInfo.project.name);
+    const drawer = await openFormFromJournal(page, phone);
+    await drawer.getByRole("combobox").click();
+    await page
+      .getByRole("option", { name: "Add new method…", exact: true })
+      .click();
+
+    const espresso = "rgb(43, 29, 22)";
+    await expect(drawer.getByRole("heading", { name: "Log a brew" })).toHaveCSS(
+      "color",
+      espresso,
+    );
+    await expect(
+      drawer.locator(".field-label", { hasText: "New method name" }),
+    ).toHaveCSS("color", espresso);
+    const labels = drawer.locator(".field-label");
+    for (const label of await labels.all())
+      await expect(label).toHaveCSS("color", espresso);
+    await expect(drawer.getByText("Not rated", { exact: true })).toHaveCSS(
+      "color",
+      espresso,
+    );
+    await expect(
+      drawer.getByText("Everything is required except tasting notes."),
+    ).toHaveCSS("color", "rgb(107, 90, 78)");
+  });
+
+  test("the date picker's popup has an outline, 2 px corners and the float shadow", async ({
+    page,
+  }, testInfo) => {
+    const drawer = await openFormFromJournal(
+      page,
+      isPhone(testInfo.project.name),
+    );
+
+    await drawer
+      .locator('[data-field="date"] .mat-datepicker-toggle button')
+      .click();
+    await expectPopoverLook(page.locator(".mat-datepicker-content"));
+  });
+
   test("gives the phone form sheet the design's backdrop and shadow, named Log a brew", async ({
     page,
   }, testInfo) => {

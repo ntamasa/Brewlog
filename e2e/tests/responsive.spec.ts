@@ -3,6 +3,7 @@ import { deleteAllBrews } from "../cleanup";
 import {
   boxOf,
   createMethodWithBrews,
+  expectFloatShadow,
   methodsContainer,
   openMethodsDialog,
   uniqueName,
@@ -1203,6 +1204,11 @@ test.describe("methods over the phone form sheet", () => {
       await deleteInDialog(dialog, method);
 
       const toast = await settledToast(page, `“${method}” deleted`);
+      await expectFloatShadow(toast);
+      const toastLabel = toast.locator(".toast");
+      await expect(toastLabel).toHaveCSS("font-size", "14px");
+      await expect(toastLabel).toHaveCSS("font-weight", "500");
+      await expect(toastLabel).toHaveCSS("line-height", "18.2px");
       const top = async () => (await toast.boundingBox())!.y;
       await expect.poll(top).toBeGreaterThanOrEqual(15);
       await expect.poll(top).toBeLessThanOrEqual(17);
@@ -1289,6 +1295,12 @@ test.describe("methods over the phone form sheet", () => {
           return box ? box.y + box.height : null;
         })
         .toBeGreaterThan(852);
+      const surface = await settledToast(page, `“${method}” deleted`);
+      await expectFloatShadow(surface);
+      const surfaceText = surface.locator(".toast");
+      await expect(surfaceText).toHaveCSS("font-size", "14px");
+      await expect(surfaceText).toHaveCSS("font-weight", "500");
+      await expect(surfaceText).toHaveCSS("line-height", "18.2px");
     } finally {
       await removeMethod(page, id);
     }
