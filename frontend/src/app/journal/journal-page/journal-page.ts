@@ -42,7 +42,7 @@ import { BrewDetailDialog, BrewDetailResult } from '../brew-detail-dialog/brew-d
 import { FilterChips } from '../filter-chips/filter-chips';
 import { FiltersSheet } from '../filters-sheet/filters-sheet';
 import { JournalToolbar } from '../journal-toolbar/journal-toolbar';
-import { queryFromParams, queryToParams, sanitizeQuery } from '../journal-query';
+import { FilterKey, queryFromParams, queryToParams, sanitizeQuery } from '../journal-query';
 import { JournalStore } from '../journal.store';
 import { Pagination } from '../pagination/pagination';
 
@@ -102,6 +102,7 @@ export class JournalPage implements OnInit {
   private readonly cards = viewChildren(BrewCard);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly gridTop = viewChild<ElementRef<HTMLElement>>('gridTop');
+  private readonly chips = viewChild(FilterChips);
   // the counterparts of the create form's opener and of the methods' opener, one per width (R66)
   private readonly addBrew = viewChild.required('addBrew', { read: ElementRef });
   private readonly fab = viewChild.required('fab', { read: ElementRef });
@@ -464,6 +465,22 @@ export class JournalPage implements OnInit {
       ? 'auto'
       : 'smooth';
     this.gridTop()?.nativeElement.scrollIntoView({ block: 'start', behavior });
+  }
+
+  // R72: the used × or button is gone, so the focus moves at once, without waiting for the list
+  protected onRemoveFilter(key: FilterKey): void {
+    this.store.removeFilter(key);
+    afterNextRender(
+      () => {
+        if (!this.chips()?.focusAfter(key)) this.heading().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected onClearFilters(): void {
+    this.store.clearFilters();
+    this.heading().nativeElement.focus();
   }
 
   protected openMethods(): void {

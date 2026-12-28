@@ -77,8 +77,8 @@
         <app-filter-chips
           [query]="store.query()"
           [methods]="methodStore.methods()"
-          (remove)="store.removeFilter($event)"
-          (clearAll)="store.clearFilters()"
+          (remove)="onRemoveFilter($event)"
+          (clearAll)="onClearFilters()"
         />
         <div #gridTop class="grid-top" aria-hidden="true"></div>
       }
@@ -155,7 +155,7 @@
                   matButton="outlined"
                   type="button"
                   class="btn-secondary"
-                  (click)="store.clearFilters()"
+                  (click)="onClearFilters()"
                 >
                   Clear search and filters
                 </button>
